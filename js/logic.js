@@ -1,0 +1,92 @@
+// Reine Logik ohne Firebase: Tage, Streaks, Ziel-Fortschritt.
+// Wird von der App und von den Tests (test/logic.test.mjs) genutzt.
+
+/** Lokaler Kalendertag als 'YYYY-MM-DD' */
+export function dayKey(date = new Date()) {
+  const d = new Date(date);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Tag-Schlüssel um n Tage verschieben (mittags gerechnet, damit Zeitumstellungen egal sind) */
+export function addDays(key, n) {
+  const [y, m, d] = key.split('-').map(Number);
+  return dayKey(new Date(y, m - 1, d + n, 12));
+}
+
+/** Anzahl Tage von a bis b (b - a) */
+export function daysBetween(a, b) {
+  const t = (k) => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((t(b) - t(a)) / 86400000);
+}
+
+export const emptyStats = () => ({ current: 0, best: 0, lastDay: null, total: 0, lastGoonAt: null });
+
+/** Neue Statistik nach einem Eintrag am Tag `today` */
+export function applyGoon(stats, today, now = Date.now()) {
+  const s = { ...emptyStats(), ...stats };
+  let current;
+  if (s.lastDay === today) current = Math.max(1, s.current);
+  else if (s.lastDay && addDays(s.lastDay, 1) === today) current = s.current + 1;
+  else current = 1;
+  return { current, best: Math.max(s.best, current), lastDay: today, total: s.total + 1, lastGoonAt: now };
+}
+
+/** Aktuell gültige Streak: verfällt, wenn gestern und heute nichts eingetragen wurde */
+export function liveStreak(stats, today = dayKey()) {
+  if (!stats?.lastDay) return 0;
+  if (stats.lastDay === today || addDays(stats.lastDay, 1) === today) return stats.current || 0;
+  return 0;
+}
+
+/** Ist die Streak noch zu retten (gestern eingetragen, heute noch nicht)? */
+export function streakAtRisk(stats, today = dayKey()) {
+  return !!stats?.lastDay && addDays(stats.lastDay, 1) === today && (stats.current || 0) > 0;
+}
+
+/** Ist ein Ziel an diesem Tag aktiv? */
+export function goalActiveOn(goal, day) {
+  return day >= goal.startDay && day <= goal.endDay;
+}
+
+/**
+ * Status eines Ziels.
+ *  count:  Alle Einträge der Teilnehmer im Zeitraum zählen zusammen.
+ *  streak: Jeder Teilnehmer muss an jedem Tag des Zeitraums eintragen.
+ * Rückgabe: { state: 'active'|'done'|'failed', value, target, pct, openToday: [uid] }
+ */
+export function goalStatus(goal, today = dayKey()) {
+  const members = goal.members || [];
+  if (goal.type === 'count') {
+    const value = members.reduce((sum, u) => sum + (goal.counts?.[u] || 0), 0);
+    const target = goal.target;
+    const state = value >= target ? 'done' : today > goal.endDay ? 'failed' : 'active';
+    return { state, value, target, pct: Math.min(1, value / target), openToday: [] };
+  }
+  // streak
+  const target = daysBetween(goal.startDay, goal.endDay) + 1;
+  const has = (u, d) => (goal.days?.[u] || []).includes(d);
+  let failed = false;
+  let complete = 0; // Tage, an denen alle eingetragen haben
+  for (let d = goal.startDay; d <= goal.endDay && d <= today; d = addDays(d, 1)) {
+    const all = members.every((u) => has(u, d));
+    if (all) complete++;
+    else if (d < today) failed = true;
+  }
+  const openToday = goalActiveOn(goal, today) ? members.filter((u) => !has(u, today)) : [];
+  const state = failed ? 'failed' : complete >= target ? 'done' : 'active';
+  return { state, value: complete, target, pct: Math.min(1, complete / target), openToday };
+}
+
+/** Benutzername prüfen: 3–20 Zeichen, a–z, 0–9, _ und . */
+export function normalizeUsername(name) {
+  return String(name || '').trim().toLowerCase();
+}
+export function validUsername(name) {
+  return /^[a-z0-9_.]{3,20}$/.test(normalizeUsername(name));
+}
+
+/** ID einer Freundschaft: beide UIDs sortiert */
+export function friendshipId(a, b) {
+  return a < b ? `${a}_${b}` : `${b}_${a}`;
+}

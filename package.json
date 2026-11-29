@@ -1,0 +1,10 @@
+{
+  "name": "clevergoon",
+  "private": true,
+  "type": "module",
+  "description": "CleverGoon – ein Knopf, deine Streak, deine Goon Buddys",
+  "scripts": {
+    "start": "npx --yes http-server -c-1 -p 5173 .",
+    "test": "node --test test/*.test.mjs"
+  }
+}

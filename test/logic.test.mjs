@@ -1,0 +1,63 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { addDays, applyGoon, daysBetween, friendshipId, goalStatus, liveStreak, streakAtRisk, validUsername } from '../js/logic.js';
+
+test('Tage rechnen', () => {
+  assert.equal(addDays('2026-02-28', 1), '2026-03-01');
+  assert.equal(addDays('2026-03-29', 1), '2026-03-30'); // Zeitumstellung
+  assert.equal(addDays('2026-01-01', -1), '2025-12-31');
+  assert.equal(daysBetween('2026-01-01', '2026-01-08'), 7);
+});
+
+test('Streak wächst, bleibt am selben Tag und reißt nach einer Lücke', () => {
+  let s = applyGoon({}, '2026-11-01');
+  assert.deepEqual([s.current, s.best, s.total], [1, 1, 1]);
+  s = applyGoon(s, '2026-11-01');
+  assert.deepEqual([s.current, s.total], [1, 2]);
+  s = applyGoon(s, '2026-11-02');
+  s = applyGoon(s, '2026-11-03');
+  assert.equal(s.current, 3);
+  s = applyGoon(s, '2026-11-05');
+  assert.deepEqual([s.current, s.best, s.total], [1, 3, 5]);
+});
+
+test('Live-Streak und Warnung', () => {
+  const s = { current: 4, lastDay: '2026-11-10' };
+  assert.equal(liveStreak(s, '2026-11-10'), 4);
+  assert.equal(liveStreak(s, '2026-11-11'), 4);
+  assert.equal(liveStreak(s, '2026-11-12'), 0);
+  assert.equal(streakAtRisk(s, '2026-11-11'), true);
+  assert.equal(streakAtRisk(s, '2026-11-10'), false);
+  assert.equal(liveStreak(null), 0);
+});
+
+test('Anzahl-Ziel', () => {
+  const g = { type: 'count', target: 10, startDay: '2026-11-01', endDay: '2026-11-07', members: ['a', 'b'], counts: { a: 4, b: 3 } };
+  assert.equal(goalStatus(g, '2026-11-03').state, 'active');
+  assert.equal(goalStatus(g, '2026-11-03').value, 7);
+  assert.equal(goalStatus(g, '2026-11-08').state, 'failed');
+  assert.equal(goalStatus({ ...g, counts: { a: 6, b: 5 } }, '2026-11-03').state, 'done');
+  // Wer austritt, zählt nicht mehr mit
+  assert.equal(goalStatus({ ...g, members: ['a'] }, '2026-11-03').value, 4);
+});
+
+test('Streak-Ziel', () => {
+  const g = { type: 'streak', target: 3, startDay: '2026-11-01', endDay: '2026-11-03', members: ['a', 'b'],
+    days: { a: ['2026-11-01', '2026-11-02'], b: ['2026-11-01'] } };
+  let st = goalStatus(g, '2026-11-02');
+  assert.equal(st.state, 'active');
+  assert.equal(st.value, 1);
+  assert.deepEqual(st.openToday, ['b']);
+  assert.equal(goalStatus(g, '2026-11-03').state, 'failed'); // b hat den 2. verpasst
+  const ok = { ...g, days: { a: ['2026-11-01', '2026-11-02', '2026-11-03'], b: ['2026-11-01', '2026-11-02', '2026-11-03'] } };
+  assert.equal(goalStatus(ok, '2026-11-03').state, 'done');
+  assert.equal(goalStatus(ok, '2026-11-10').state, 'done');
+});
+
+test('Benutzernamen und Freundschafts-ID', () => {
+  assert.equal(validUsername('Goon_King.1'), true);
+  assert.equal(validUsername('ab'), false);
+  assert.equal(validUsername('mit leerzeichen'), false);
+  assert.equal(friendshipId('b', 'a'), 'a_b');
+  assert.equal(friendshipId('a', 'b'), 'a_b');
+});

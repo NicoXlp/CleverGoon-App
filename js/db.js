@@ -1,0 +1,233 @@
+// Datenschicht: Firebase Auth + Firestore.
+//
+// Datenmodell (Firestore):
+//   users/{uid}                 { uid, username, usernameLower, createdAt, stats:{current,best,lastDay,total,lastGoonAt} }
+//   users/{uid}/goons/{id}      { at, day, prev:{...stats}, goals:[{id,type,newDay}] }   – nur für einen selbst lesbar
+//   usernames/{usernameLower}   { uid }                                                  – sorgt für eindeutige Namen
+//   friendships/{uidA_uidB}     { users:[a,b], status:'pending'|'accepted', requestedBy, createdAt, acceptedAt }
+//   goals/{id}                  { title, type:'count'|'streak', target, startDay, endDay, members:[uid],
+//                                 createdBy, createdAt, counts:{uid:n}, days:{uid:[day]} }
+
+import { applyGoon, dayKey, emptyStats, friendshipId, goalActiveOn, normalizeUsername, validUsername } from './logic.js';
+
+const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
+
+let fs, au, db, auth;
+
+export async function initFirebase(config, { emulator = false } = {}) {
+  const [appMod, fsMod, authMod] = await Promise.all([
+    import(FB + 'firebase-app.js'),
+    import(FB + 'firebase-firestore.js'),
+    import(FB + 'firebase-auth.js'),
+  ]);
+  fs = fsMod; au = authMod;
+  const app = appMod.getApps()[0] || appMod.initializeApp(config);
+  try {
+    db = fs.initializeFirestore(app, emulator ? {} : {
+      localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }),
+    });
+  } catch { db = fs.getFirestore(app); }
+  auth = au.getAuth(app);
+  if (emulator) {
+    au.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    fs.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  }
+  try { await au.setPersistence(auth, au.browserLocalPersistence); } catch { /* egal */ }
+  try { await au.getRedirectResult(auth); } catch (e) { console.warn('Redirect-Login', e); }
+}
+
+// ─── Anmeldung ──────────────────────────────────────────────────────────────
+
+export const onAuth = (cb) => au.onAuthStateChanged(auth, cb);
+export const currentUser = () => auth.currentUser;
+export const signIn = (email, pw) => au.signInWithEmailAndPassword(auth, email.trim(), pw);
+export const signUp = (email, pw) => au.createUserWithEmailAndPassword(auth, email.trim(), pw);
+export const resetPassword = (email) => au.sendPasswordResetEmail(auth, email.trim());
+export const signOut = () => au.signOut(auth);
+
+export async function signInGoogle() {
+  const provider = new au.GoogleAuthProvider();
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone) return au.signInWithRedirect(auth, provider); // Popups gehen in installierten Apps oft nicht
+  try {
+    return await au.signInWithPopup(auth, provider);
+  } catch (e) {
+    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment'].includes(e.code)) {
+      return au.signInWithRedirect(auth, provider);
+    }
+    throw e;
+  }
+}
+
+/** Verständliche Fehlermeldungen */
+export function authError(e) {
+  const map = {
+    'auth/invalid-email': 'Die E-Mail-Adresse sieht nicht richtig aus.',
+    'auth/missing-password': 'Bitte gib ein Passwort ein.',
+    'auth/weak-password': 'Das Passwort muss mindestens 6 Zeichen haben.',
+    'auth/email-already-in-use': 'Mit dieser E-Mail gibt es schon ein Konto. Melde dich einfach an.',
+    'auth/invalid-credential': 'E-Mail oder Passwort stimmt nicht.',
+    'auth/wrong-password': 'E-Mail oder Passwort stimmt nicht.',
+    'auth/user-not-found': 'Zu dieser E-Mail gibt es kein Konto.',
+    'auth/too-many-requests': 'Zu viele Versuche. Warte kurz und probier es dann noch mal.',
+    'auth/popup-closed-by-user': 'Die Google-Anmeldung wurde abgebrochen.',
+    'auth/cancelled-popup-request': 'Die Google-Anmeldung wurde abgebrochen.',
+    'auth/network-request-failed': 'Keine Verbindung zum Internet.',
+    'auth/unauthorized-domain': 'Diese Adresse ist in Firebase noch nicht freigegeben (Authentication → Einstellungen → Autorisierte Domains).',
+    'auth/operation-not-allowed': 'Diese Anmeldeart ist in Firebase noch nicht aktiviert.',
+  };
+  return map[e?.code] || e?.message || 'Da ist etwas schiefgelaufen.';
+}
+
+// ─── Profil ─────────────────────────────────────────────────────────────────
+
+const userRef = (uid) => fs.doc(db, 'users', uid);
+
+export function watchMe(uid, cb) {
+  return fs.onSnapshot(userRef(uid), (s) => cb(s.exists() ? s.data() : null), (e) => console.error('Profil', e));
+}
+
+/** Benutzernamen reservieren und Profil anlegen. Wirft Error mit Klartext. */
+export async function createProfile(uid, username) {
+  const name = String(username).trim();
+  const lower = normalizeUsername(name);
+  if (!validUsername(lower)) throw new Error('3–20 Zeichen: Buchstaben, Zahlen, _ und Punkt.');
+  const nameRef = fs.doc(db, 'usernames', lower);
+  try {
+    await fs.runTransaction(db, async (tx) => {
+      const taken = await tx.get(nameRef);
+      if (taken.exists()) throw Object.assign(new Error('taken'), { code: 'taken' });
+      tx.set(nameRef, { uid });
+      tx.set(userRef(uid), { uid, username: name, usernameLower: lower, createdAt: Date.now(), stats: emptyStats() });
+    });
+  } catch (e) {
+    if (e.code === 'taken' || e.code === 'permission-denied') throw new Error(`„${name}“ ist leider schon vergeben.`);
+    throw e;
+  }
+}
+
+/** Benutzer nach Namensanfang suchen */
+export async function searchUsers(prefix, myUid) {
+  const p = normalizeUsername(prefix);
+  if (p.length < 2) return [];
+  const q = fs.query(fs.collection(db, 'users'), fs.where('usernameLower', '>=', p), fs.where('usernameLower', '<=', p + ''), fs.limit(10));
+  const snap = await fs.getDocs(q);
+  return snap.docs.map((d) => d.data()).filter((u) => u.uid !== myUid);
+}
+
+/** Profile mehrerer Nutzer live beobachten (in 30er-Paketen, Firestore-Grenze für 'in') */
+export function watchUsers(uids, cb) {
+  const result = {};
+  const unsubs = [];
+  for (let i = 0; i < uids.length; i += 30) {
+    const chunk = uids.slice(i, i + 30);
+    unsubs.push(fs.onSnapshot(fs.query(fs.collection(db, 'users'), fs.where('uid', 'in', chunk)), (snap) => {
+      chunk.forEach((u) => delete result[u]);
+      snap.docs.forEach((d) => { result[d.id] = d.data(); });
+      cb({ ...result });
+    }, (e) => console.error('Buddy-Profile', e)));
+  }
+  if (!uids.length) queueMicrotask(() => cb({}));
+  return () => unsubs.forEach((u) => u());
+}
+
+// ─── Goons ──────────────────────────────────────────────────────────────────
+
+const goonsCol = (uid) => fs.collection(db, 'users', uid, 'goons');
+
+/**
+ * Eintrag speichern. Als Batch statt Transaktion, damit es auch offline sofort klappt.
+ * `me` = aktuelles Profil, `goals` = meine Ziele (für den gemeinsamen Fortschritt).
+ */
+export async function logGoon(me, goals) {
+  const now = Date.now();
+  const today = dayKey(now);
+  const prev = { ...emptyStats(), ...me.stats };
+  const next = applyGoon(prev, today, now);
+  const newDay = prev.lastDay !== today;
+  const affected = goals.filter((g) => goalActiveOn(g, today) && g.members.includes(me.uid));
+
+  const batch = fs.writeBatch(db);
+  const ref = fs.doc(goonsCol(me.uid));
+  batch.set(ref, { at: now, day: today, prev, goals: affected.map((g) => ({ id: g.id, type: g.type, newDay })) });
+  batch.update(userRef(me.uid), { stats: next });
+  for (const g of affected) {
+    const gRef = fs.doc(db, 'goals', g.id);
+    if (g.type === 'count') batch.update(gRef, { [`counts.${me.uid}`]: fs.increment(1) });
+    else if (newDay) batch.update(gRef, { [`days.${me.uid}`]: fs.arrayUnion(today) });
+  }
+  const done = batch.commit();
+  // Offline wartet commit() bis zur Verbindung – die Änderung ist aber lokal schon sichtbar.
+  await Promise.race([done, new Promise((r) => setTimeout(r, 1500))]);
+  done.catch((e) => console.error('Eintrag nicht gespeichert', e));
+  return { id: ref.id, stats: next };
+}
+
+/** Letzten Eintrag rückgängig machen */
+export async function undoGoon(uid, goonId) {
+  const ref = fs.doc(goonsCol(uid), goonId);
+  const snap = await fs.getDoc(ref);
+  if (!snap.exists()) return;
+  const g = snap.data();
+  const batch = fs.writeBatch(db);
+  batch.delete(ref);
+  batch.update(userRef(uid), { stats: g.prev });
+  for (const goal of g.goals || []) {
+    const gRef = fs.doc(db, 'goals', goal.id);
+    if (goal.type === 'count') batch.update(gRef, { [`counts.${uid}`]: fs.increment(-1) });
+    else if (goal.newDay) batch.update(gRef, { [`days.${uid}`]: fs.arrayRemove(g.day) });
+  }
+  await batch.commit().catch(async (e) => {
+    // Ziel wurde evtl. inzwischen gelöscht oder verlassen → nur den Eintrag selbst zurücknehmen
+    console.warn('Rückgängig mit Zielen fehlgeschlagen', e);
+    const b2 = fs.writeBatch(db);
+    b2.delete(ref);
+    b2.update(userRef(uid), { stats: g.prev });
+    await b2.commit();
+  });
+}
+
+/** Eigene Einträge (die letzten `max`) live */
+export function watchMyGoons(uid, cb, max = 400) {
+  const q = fs.query(goonsCol(uid), fs.orderBy('at', 'desc'), fs.limit(max));
+  return fs.onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.error('Goons', e));
+}
+
+// ─── Buddys ─────────────────────────────────────────────────────────────────
+
+const friendRef = (a, b) => fs.doc(db, 'friendships', friendshipId(a, b));
+
+export function watchFriendships(uid, cb) {
+  const q = fs.query(fs.collection(db, 'friendships'), fs.where('users', 'array-contains', uid));
+  return fs.onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.error('Buddys', e));
+}
+
+export function requestBuddy(myUid, otherUid) {
+  const users = [myUid, otherUid].sort();
+  return fs.setDoc(friendRef(myUid, otherUid), { users, status: 'pending', requestedBy: myUid, createdAt: Date.now() });
+}
+
+export const acceptBuddy = (myUid, otherUid) => fs.updateDoc(friendRef(myUid, otherUid), { status: 'accepted', acceptedAt: Date.now() });
+export const removeBuddy = (myUid, otherUid) => fs.deleteDoc(friendRef(myUid, otherUid));
+
+// ─── Ziele ──────────────────────────────────────────────────────────────────
+
+export function watchGoals(uid, cb) {
+  const q = fs.query(fs.collection(db, 'goals'), fs.where('members', 'array-contains', uid));
+  return fs.onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.error('Ziele', e));
+}
+
+/**
+ * Neues Ziel. Anzahl-Ziele zählen ab jetzt. Bei Streak-Zielen gilt der heutige Tag schon
+ * für alle, die heute bereits eingetragen haben (`doneToday`).
+ */
+export async function createGoal({ title, type, target, startDay, endDay, members, createdBy, doneToday = [] }) {
+  const counts = {}; const days = {};
+  for (const u of members) { counts[u] = 0; days[u] = type === 'streak' && doneToday.includes(u) ? [startDay] : []; }
+  const ref = fs.doc(fs.collection(db, 'goals'));
+  await fs.setDoc(ref, { title, type, target, startDay, endDay, members, createdBy, createdAt: Date.now(), counts, days });
+  return ref.id;
+}
+
+export const deleteGoal = (id) => fs.deleteDoc(fs.doc(db, 'goals', id));
+export const leaveGoal = (id, uid) => fs.updateDoc(fs.doc(db, 'goals', id), { members: fs.arrayRemove(uid) });
