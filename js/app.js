@@ -683,7 +683,7 @@ function viewHome() {
         <div class="goon-glow"></div>
         <div class="goon-orbit"></div>
         <span class="goon-wave"></span><span class="goon-wave w2"></span>
-        <button class="goon" id="goonBtn" type="button" ${S.busy ? 'disabled' : ''} aria-label="Goon eintragen">${GLAZE}<span class="g-emoji" aria-hidden="true">💦</span></button>
+        <button class="goon" id="goonBtn" type="button" ${S.busy ? 'disabled' : ''} aria-label="Goon eintragen">${GLAZE}</button>
         ${todayCount ? `<span class="goon-check" aria-label="Heute ${todayCount}× eingetragen">✓${todayCount > 1 ? ` ${todayCount}×` : ''}</span>` : ''}
       </div>
       <div class="today-count">Heute: <b>${todayCount}×</b> · Insgesamt: <b>${st.total || 0}×</b></div>

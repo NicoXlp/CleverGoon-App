@@ -471,8 +471,6 @@ label.field > span { padding-left: 4px; }
   background: radial-gradient(closest-side, rgba(255, 255, 255, .35), transparent);
   pointer-events: none; z-index: -1;
 }
-/* 💦 im Knopf: kleiner, genau mittig, halb durchsichtig – lenkt nicht vom Zuckerguss ab */
-.goon .g-emoji { position: relative; z-index: 2; font-size: calc(var(--s) * .2); line-height: 1; opacity: .5; }
 
 /* Zuckerguss: eine durchgehende Form – Decke oben, lange Nasen laufen über die Kugel herunter */
 .goon .glaze { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
