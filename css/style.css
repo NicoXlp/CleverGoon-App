@@ -383,6 +383,8 @@ label.field > span { padding-left: 4px; }
 
 .err { color: var(--danger); font-size: 14px; min-height: 1.2em; }
 .err:empty { min-height: 0; }
+/* Leere Trefferliste der Buddy-Suche nimmt keinen Platz ein – das Suchfeld sitzt mittig in der Kachel */
+#results:empty { display: none; }
 
 .avatar {
   width: 42px; height: 42px; border-radius: 50%; flex: none; display: grid; place-items: center;
