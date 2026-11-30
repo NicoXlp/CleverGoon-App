@@ -438,72 +438,60 @@ label.field > span { padding-left: 4px; }
 .hint.warn { color: color-mix(in srgb, var(--flame) 85%, var(--text)); font-weight: 650; }
 .hint.ok { color: var(--success); font-weight: 650; }
 
-/* Der Knopf: moderne Glaskugel im Liquid-Glass-Stil – weicher Verlauf ohne Schwarz, feiner Glasrand
-   statt Glanzfleck, farbiger Schein statt hartem Schatten. Farben kommen aus dem Farbschema. */
-.goon-wrap { display: grid; justify-items: center; gap: 18px; padding: 22px 0 8px; }
-.goon-stage { --s: min(64vw, 248px); position: relative; width: var(--s); height: var(--s); }
-/* farbiger, weicher Schein unter der Kugel (steht still) */
-.goon-glow {
-  position: absolute; left: 6%; right: 6%; top: 34%; bottom: -16%; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 48%, transparent), color-mix(in srgb, var(--accent-2) 16%, transparent) 60%, transparent);
-}
+/* ─── Der Knopf – im selben Liquid-Glass-Stil wie Kacheln, Navigationsleiste und Knöpfe der App ───
+   Glasscheibe mit farbigem Ring; Symbol und Schrift in der Akzentfarbe. Farben aus dem Farbschema,
+   Schrift wie in der ganzen App. */
+.goon-wrap { display: grid; justify-items: center; gap: 18px; padding: 20px 0 8px; }
+.goon-stage { --s: min(62vw, 236px); position: relative; width: var(--s); height: var(--s); }
 .goon {
   position: absolute; inset: 0; border-radius: 50%;
-  display: grid; place-content: center; justify-items: center;
-  color: #fff;
-  background:
-    radial-gradient(120% 90% at 28% 12%, color-mix(in srgb, var(--accent) 62%, white) 0%, transparent 58%),
-    linear-gradient(165deg, var(--accent) 15%, color-mix(in srgb, var(--accent) 58%, var(--accent-2)) 100%);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, .55),
-    inset 0 -18px 34px color-mix(in srgb, var(--accent-2) 32%, transparent),
-    0 1px 2px rgba(0, 0, 0, .10),
-    0 24px 46px -20px color-mix(in srgb, var(--accent) 80%, transparent);
+  display: grid; place-items: center;
+  color: var(--text);
   transition: transform .45s var(--spring);
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
-  isolation: isolate; overflow: visible; /* sichtbar: der Zuckerguss läuft über den Rand */
+  isolation: isolate;
 }
-/* feiner, leuchtender Glasrand – wie bei den Kacheln */
+.goon .g-core {
+  position: relative; display: grid; place-content: center; justify-items: center; gap: 8px;
+  border-radius: 50%;
+}
+.goon .g-icon { width: calc(var(--s) * .26); height: calc(var(--s) * .26); display: block; }
+.goon .g-icon svg { width: 100%; height: 100%; }
+.goon .g-label { font-size: calc(var(--s) * .072); font-weight: 750; letter-spacing: -.01em; line-height: 1.1; }
+
+/* Glasmaterial – genau wie Kacheln und Navigationsleiste */
+.goon {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(185%); backdrop-filter: blur(22px) saturate(185%);
+  box-shadow: var(--glass-shadow), var(--glass-inner);
+}
 .goon::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; z-index: 3; pointer-events: none;
-  background: linear-gradient(150deg, rgba(255, 255, 255, .9), rgba(255, 255, 255, .14) 34%, rgba(255, 255, 255, .04) 62%, rgba(255, 255, 255, .5));
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; z-index: 3; pointer-events: none;
+  background: linear-gradient(140deg, var(--glass-rim-1), var(--glass-rim-2) 32%, var(--glass-rim-2) 62%, var(--glass-rim-1));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor; mask-composite: exclude;
 }
-/* zarter Lichtschimmer unten, als fiele Licht durch das Glas */
 .goon::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none;
-  background: radial-gradient(55% 32% at 50% 96%, rgba(255, 255, 255, .22), transparent 70%);
+  background: radial-gradient(120% 60% at 20% 0%, var(--glass-tint), transparent 55%);
 }
 
-/* Zuckerguss: eine durchgehende Form – Decke oben, lange Nasen laufen über die Kugel herunter */
-.goon .glaze { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
-/* Beschriftung unter dem Zuckerguss */
-/* Schreibschrift „Pacifico“ (SIL Open Font License, liegt in fonts/ – kein Laden von fremden Servern) */
-@font-face {
-  font-family: "Pacifico";
-  src: url("../fonts/pacifico-latin-400.woff2") format("woff2");
-  font-weight: 400; font-style: normal; font-display: swap;
-}
-.goon .g-label {
-  position: absolute; left: 6%; right: 6%; top: 69%; z-index: 2;
-  font-family: "Pacifico", var(--font);
-  font-size: calc(var(--s) * .1); font-weight: 400; line-height: 1.2; text-align: center; white-space: nowrap;
-  color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .12), 0 3px 14px rgba(0, 0, 0, .22);
-}
+/* Farbring mit Symbol und Schrift in der Akzentfarbe */
+.goon .g-core { width: 80%; height: 80%; color: var(--accent); box-shadow: inset 0 0 0 calc(var(--s) * .028) var(--accent); }
+
 .goon:active { transform: scale(.93); transition-duration: .12s; }
 .goon:disabled { cursor: default; }
 .goon:focus-visible { outline: 3px solid var(--accent); outline-offset: 6px; }
 .goon-stage.pop .goon { animation: pop .6s var(--spring); }
 /* Wellen beim Drücken */
-.goon-wave { position: absolute; inset: 0; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 45%, white); opacity: 0; pointer-events: none; }
+.goon-wave { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; pointer-events: none; }
 .goon-stage.pop .goon-wave { animation: wave 1s ease-out; }
 .goon-stage.pop .goon-wave.w2 { animation-delay: .16s; }
 /* Spritzer beim Drücken */
 .goon-drop {
   position: absolute; left: 50%; top: 50%; width: var(--d, 10px); height: var(--d, 10px); margin: calc(var(--d, 10px) / -2);
-  border-radius: 50% 50% 50% 0; background: var(--cream); pointer-events: none;
-  box-shadow: inset -1px -1px 2px rgba(0, 0, 0, .12), 0 1px 3px rgba(0, 0, 0, .15);
+  border-radius: 50% 50% 50% 0; background: var(--accent); pointer-events: none;
+  box-shadow: inset 1px 1px 1px rgba(255, 255, 255, .45);
   animation: drop .8s cubic-bezier(.2, .7, .3, 1) forwards;
 }
 /* Häkchen „heute dabei“: kleine, feine Plakette */
