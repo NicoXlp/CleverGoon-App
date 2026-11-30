@@ -638,14 +638,54 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 @keyframes checkIn { from { transform: scale(0); } }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
 
-/* ═══ Breite Bildschirme: Startseite zweispaltig ═══ */
+/* ═══ Startseite (wie im Vermietertagebuch): oben „Neues“, darunter zwei Spalten ab Tablet-Breite ═══ */
+.home-grid, .home-col { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.section-title .link { font-size: 15px; font-weight: 600; color: var(--accent); }
+.section-title .st-when { font-size: 14px; font-weight: 600; color: var(--text-2); margin-left: 8px; letter-spacing: 0; }
+.section-title { justify-content: flex-start; gap: 6px; }
+.section-title .link { margin-left: auto; }
+.goal-mini .grow { display: grid; gap: 8px; }
+.goal-mini .bar { height: 8px; }
 @media (min-width: 900px) {
-  .view.home { max-width: 960px; grid-template-columns: 1fr 1fr; column-gap: 22px; }
-  .view.home > .top { grid-column: 1 / -1; }
-  .view.home > .goon-wrap { grid-column: 1; grid-row: 2 / span 4; align-self: center; }
-  .view.home > :not(.top):not(.goon-wrap) { grid-column: 2; }
-  .view.home .goon-stage { --s: 300px; }
+  .view.home { max-width: 1040px; }
+  .home-grid { grid-template-columns: 1fr 1.1fr; gap: 0 22px; }
+  .view.home .goon-stage { --s: 280px; }
 }
+
+/* Kachel „Neues“ (wie im Vermietertagebuch) */
+.news-card { padding: 16px 16px 6px; }
+.news-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.news-head h2 { margin: 0; font-size: 20px; font-weight: 750; flex: 1; letter-spacing: -.01em; }
+.news-badge { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-btn); color: var(--on-accent); }
+.news-badge.old { background: var(--fill); color: var(--text-2); }
+.news-badge.important, .news-badge.old.important { background: #ff9f0a; color: #1a1000; }
+.news-list { display: grid; }
+.news-item { display: flex; gap: 12px; padding: 10px 0; }
+.news-item + .news-item { border-top: 1px solid var(--sep); }
+.news-ico { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; flex: none; font-size: 19px; background: var(--fill); }
+.news-item .main { flex: 1; min-width: 0; }
+.news-item .title { font-weight: 650; }
+.news-item .small { line-height: 1.3; margin-top: 1px; }
+.news-btn { margin-top: 5px; font-size: 14px; font-weight: 650; color: var(--accent); padding: 0; min-height: 0; }
+.news-scroll {
+  max-height: 330px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: thin; scrollbar-color: transparent transparent;
+}
+.news-scroll:hover { scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transparent; }
+.news-scroll::-webkit-scrollbar { width: 6px; }
+.news-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
+.news-scroll:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 25%, transparent); }
+.news-scroll.more { -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent); mask-image: linear-gradient(to bottom, #000 82%, transparent); }
+.news-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+.news-entry + .news-entry { margin-top: 8px; padding-top: 12px; border-top: 1px dashed var(--sep); }
+.news-meta { display: flex; align-items: center; gap: 10px; margin: 2px 0 2px; }
+@media (min-width: 900px) {
+  .news-list { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 18px; }
+  .news-item + .news-item { border-top: 0; }
+  .news-scroll { max-height: 250px; }
+}
+@media (max-height: 540px) and (max-width: 600px) { .news-scroll { max-height: 200px; } }
+@media (max-width: 340px) { .news-head .small { display: none; } }
 
 /* ═══ iPad, Tablet & PC: Navigationsleiste senkrecht am rechten Rand, mittig in der Höhe ═══
    (Handys – auch quer – behalten die Leiste unten.) Der Inhalt bekommt rechts Platz. */
@@ -808,3 +848,7 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 .bp-photo .sess-photo { margin-top: 8px; }
 .sheet .card.list { background: var(--fill); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .sheet .card.list::before, .sheet .card.list::after { display: none; }
+
+/* Mitteilungen: einzelne Arten eingerückt unter dem Hauptschalter */
+.push-prefs { display: grid; gap: 8px; margin-top: -4px; }
+.push-prefs .toggle-row { margin-left: 14px; font-weight: 550; font-size: 15px; }

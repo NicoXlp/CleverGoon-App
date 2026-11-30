@@ -1,7 +1,7 @@
 // Service Worker: Offline-Cache, damit CleverGoon auch ohne Netz startet
-const CACHE = 'clevergoon-v28';
+const CACHE = 'clevergoon-v30';
 const ASSETS = [
-  './', './index.html', './css/style.css', './js/app.js', './js/db.js', './js/logic.js', './js/config.js', './js/compat.js',
+  './', './index.html', './css/style.css', './js/app.js', './js/db.js', './js/logic.js', './js/config.js', './js/compat.js', './js/news.js',
   './manifest.webmanifest', './icons/logo.png', './icons/favicon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 

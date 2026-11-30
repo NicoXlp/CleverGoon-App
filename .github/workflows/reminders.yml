@@ -1,0 +1,38 @@
+name: Mitteilungen (Neues & Streak-Erinnerung)
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'   # alle 15 Minuten (GitHub startet geplante Läufe manchmal etwas später)
+  # Direkt nach jeder Veröffentlichung der App: neue „Neues“-Meldungen sofort ankündigen
+  workflow_run:
+    workflows: ['Auf GitHub Pages veröffentlichen']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Test-Mitteilung an alle Geräte mit eingeschalteten Mitteilungen schicken'
+        type: boolean
+        default: false
+
+concurrency:
+  group: mitteilungen
+  cancel-in-progress: false
+
+jobs:
+  send:
+    # Läuft, sobald der Push-Dienst eingeschaltet ist (Variable WORKER_ENABLED = true).
+    # Ohne das Secret FIREBASE_SERVICE_ACCOUNT beendet sich das Skript einfach (Anleitung im README).
+    if: ${{ vars.WORKER_ENABLED == 'true' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --omit=dev --no-audit --no-fund
+      - run: node scripts/send-reminders.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_TEST: ${{ inputs.test && '1' || '' }}

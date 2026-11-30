@@ -94,6 +94,7 @@ export default {
       await Promise.all(docs.map(async (d) => {
         const sub = fromFields(d.fields || {});
         if (!sub.endpoint || !sub.keys?.p256dh || !sub.keys?.auth) return;
+        if (sub.prefs?.buddies === false) return; // hat Mitteilungen zu Buddy-Sessions abgeschaltet
         try {
           const res = await sendPush({ endpoint: sub.endpoint, keys: sub.keys }, msg, vapid, { fetchImpl });
           if (res.ok) sent++;

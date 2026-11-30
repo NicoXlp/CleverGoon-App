@@ -5,6 +5,7 @@ const FIREBASE_CONFIG = CONFIG_FILE.FIREBASE_CONFIG ?? null;
 const VAPID_PUBLIC_KEY = CONFIG_FILE.VAPID_PUBLIC_KEY ?? null;
 const PUSH_WORKER_URL = CONFIG_FILE.PUSH_WORKER_URL ?? null;
 import * as db from './db.js';
+import { NEWS } from './news.js';
 import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, validUsername } from './logic.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -800,7 +801,6 @@ function viewHome() {
   const todayCount = S.goons.filter((g) => g.day === today).length;
   const days = new Set(S.goons.map((g) => g.day));
   const buddies = acceptedBuddies();
-  const buddiesToday = buddies.filter((u) => profile(u).stats?.lastDay === today).length;
 
   let hint;
   if (doneToday) hint = `<div class="hint ok">Heute bist du dabei ✓</div>`;
@@ -813,6 +813,8 @@ function viewHome() {
   const activeGoals = S.goals.filter((g) => goalStatus(g, today).state === 'active');
   return `
     ${header(fmtLong(today), `${greeting()}, ${esc(S.me.displayName || S.me.username)} 👋`, `<button class="me-btn" type="button" data-go="profile" aria-label="Profil">${avatar(S.me)}</button>`)}
+    ${newsCard()}
+    <div class="home-grid"><div class="home-col">
     <section class="goon-wrap">
       <div class="goon-stage" id="goonStage">
         <span class="goon-wave"></span><span class="goon-wave w2"></span>
@@ -826,12 +828,84 @@ function viewHome() {
         <div class="lbl">Rekord: ${plural(st.best || 0, 'Tag', 'Tage')}</div>${hint}</div>
     </section>
     <section class="card"><div class="week">${week}</div></section>
-    ${buddies.length ? `<section class="card link row" data-go="buddies">
-        <div class="avatars">${buddies.slice(0, 5).map((u) => avatar(profile(u), 'sm')).join('')}</div>
-        <div class="grow small"><b>${buddiesToday} von ${buddies.length}</b> ${buddies.length === 1 ? 'Buddy war' : 'Buddys waren'} heute schon dabei</div><span class="chev">›</span>
-      </section>` : `<section class="card link row" data-go="buddies"><div class="grow small">Noch allein unterwegs? <b>Füg deine Goon Buddys hinzu</b> 🤝</div><span class="chev">›</span></section>`}
-    ${activeGoals.length ? `<section class="card link row" data-go="goals"><div class="grow small">🎯 <b>${plural(activeGoals.length, 'aktives Ziel', 'aktive Ziele')}</b> · ${esc(activeGoals[0].title)}${activeGoals.length > 1 ? ' …' : ''}</div><span class="chev">›</span></section>` : ''}
+    </div><div class="home-col">
+    ${homeBuddies(buddies, today)}
+    ${homeGoals(activeGoals, today)}
+    ${homeSessions()}
+    </div></div>
   `;
+}
+
+// ── Startseite: Kacheln ──
+const sectionTitle = (title, go, label = 'Alle') => `<h2 class="section-title">${title}${go ? `<button class="link" type="button" data-go="${go}">${label}</button>` : ''}</h2>`;
+
+/** „Neues“ wie im Vermietertagebuch: neueste Meldung oben, ältere per Scrollen in der Kachel */
+function newsCard() {
+  if (!NEWS.length) return '';
+  const entry = (n, i) => `<div class="news-entry">
+      <div class="news-meta"><span class="news-badge ${i ? 'old' : ''} ${/wichtig/i.test(n.label || '') ? 'important' : ''}">${esc(n.label || '✨ Neue Funktionen')}</span><span class="small muted">${esc(fmtLongDate(n.date))}</span></div>
+      <div class="news-list">${n.items.map((it) => `<div class="news-item"><span class="news-ico">${it.icon}</span>
+        <div class="main"><div class="title">${esc(it.title)}</div><div class="small muted">${esc(it.text)}</div>
+        ${it.go ? `<button class="link news-btn" type="button" data-go="${esc(it.go)}">${esc(it.btn || 'Ansehen')} ›</button>` : ''}</div></div>`).join('')}</div>
+    </div>`;
+  return `<section class="card news-card">
+    <div class="news-head"><h2>Neues</h2>${NEWS.length > 1 ? `<span class="small muted">${NEWS.length} Updates · scrollen für ältere</span>` : ''}</div>
+    <div class="news-scroll ${NEWS.length > 1 ? 'more' : ''}" tabindex="0" aria-label="Neuigkeiten">${NEWS.map(entry).join('')}</div>
+  </section>`;
+}
+const fmtLongDate = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }); };
+// Scroll-Position der Neuigkeiten über ein Neuzeichnen hinweg behalten; Schatten unten weg, wenn man unten ist
+let newsScrollTop = 0;
+document.addEventListener('scroll', (e) => {
+  const el = e.target;
+  if (el?.classList?.contains('news-scroll')) { newsScrollTop = el.scrollTop; el.classList.toggle('more', el.scrollTop + el.clientHeight < el.scrollHeight - 4); }
+}, true);
+
+/** Kachel „Buddys“: wer war heute schon dabei, Streak, online */
+function homeBuddies(buddies, today) {
+  if (!buddies.length) {
+    return `${sectionTitle('Buddys')}
+      <section class="card empty"><span class="big">🤝</span>Noch allein unterwegs? Such deine Freunde über ihren Benutzernamen.
+        <br><button class="btn sm" type="button" data-go="buddies" style="margin-top:12px">Buddys finden</button></section>`;
+  }
+  const list = buddies.map((u) => ({ u, p: profile(u), s: liveStreak(profile(u).stats, today) }))
+    .sort((a, b) => (b.p.stats?.lastDay === today) - (a.p.stats?.lastDay === today) || b.s - a.s);
+  const done = list.filter((x) => x.p.stats?.lastDay === today).length;
+  return `${sectionTitle(`Buddys <span class="st-when">${done} von ${list.length} heute dabei</span>`, 'buddies')}
+    <section class="card list">${list.slice(0, 5).map(({ u, p, s }) => `<div class="item tap" data-buddy="${u}">${avatar(p)}
+      <div class="grow"><div class="name">${esc(dn(p))}</div><div class="sub">${p.stats?.lastDay === today ? '✓ heute dabei' : presenceOf(u)?.online ? '<span class="presence on">Online</span>' : 'zuletzt ' + ago(p.stats?.lastGoonAt)}</div></div>
+      <span class="badge flame">🔥 ${s}</span></div>`).join('')}
+      ${list.length > 5 ? `<button class="btn link block" type="button" data-go="buddies">Alle ${list.length} Buddys ›</button>` : ''}</section>`;
+}
+
+/** Kachel „Buddy-Ziele“: aktive gemeinsame Ziele mit Fortschritt */
+function homeGoals(active, today) {
+  if (!active.length) {
+    return `${sectionTitle('Buddy-Ziele', 'goals')}
+      <section class="card empty"><span class="big">🎯</span>Kein aktives Ziel. Nehmt euch gemeinsam etwas vor!
+        <br><button class="btn sm" type="button" data-newgoal style="margin-top:12px">Ziel anlegen</button></section>`;
+  }
+  return `${sectionTitle('Buddy-Ziele', 'goals')}
+    <section class="card list">${active.slice(0, 3).map((g) => {
+      const st = goalStatus(g, today);
+      const left = daysBetween(today, g.endDay);
+      const val = g.type === 'count' ? `${st.value} / ${st.target}` : `${st.value} / ${plural(st.target, 'Tag', 'Tage')}`;
+      return `<div class="item tap goal-mini" data-go="goals"><div class="grow">
+        <div class="row between"><div class="name">${g.type === 'count' ? '🔢' : '🔥'} ${esc(g.title)}</div><span class="small muted">${left === 0 ? 'letzter Tag' : `noch ${plural(left + 1, 'Tag', 'Tage')}`}</span></div>
+        <div class="bar"><i style="width:${st.pct * 100}%"></i></div>
+        <div class="row between small"><span class="muted">${val}</span><span class="avatars">${g.members.slice(0, 5).map((u) => avatar(profile(u), 'sm')).join('')}</span></div>
+      </div></div>`;
+    }).join('')}
+    ${active.length > 3 ? `<button class="btn link block" type="button" data-go="goals">Alle ${active.length} Ziele ›</button>` : ''}</section>`;
+}
+
+/** Kachel „Deine Goon-Sessions“: die letzten Sessions mit ihren Details */
+function homeSessions() {
+  const list = S.goons.slice(0, 4);
+  return `${sectionTitle('Deine Goon-Sessions', list.length ? 'profile' : '', 'Alle')}
+    <section class="card list">${list.map((g) => `<div class="item tap" data-sess="${g.id}"><div class="grow"><div class="name">${whenLabel(g.at)}</div>
+      ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div><span class="chev">›</span></div>`).join('')
+      || '<div class="empty"><span class="big">💦</span>Noch keine Goon-Sessions. Drück oben auf den Knopf!</div>'}</section>`;
 }
 
 function splash(stage) {
@@ -850,6 +924,12 @@ function splash(stage) {
 
 bind.home = () => {
   $$('[data-go]', $app).forEach((el) => el.onclick = () => switchTab(el.dataset.go));
+  $$('[data-buddy]', $app).forEach((el) => el.onclick = () => openBuddyProfile(el.dataset.buddy));
+  $$('[data-sess]', $app).forEach((el) => el.onclick = () => { const g = S.goons.find((x) => x.id === el.dataset.sess); if (g) openSessionDetails(g); });
+  $('[data-newgoal]', $app)?.addEventListener('click', () => { switchTab('goals'); setTimeout(openGoalDialog, 120); });
+  // Neuigkeiten: Scroll-Position nach dem Neuzeichnen wiederherstellen
+  const ns = $('.news-scroll', $app);
+  if (ns && newsScrollTop) { ns.scrollTop = newsScrollTop; ns.classList.toggle('more', ns.scrollTop + ns.clientHeight < ns.scrollHeight - 4); }
   const btn = $('#goonBtn');
   btn.onclick = async () => {
     if (S.busy) return;
@@ -1053,6 +1133,8 @@ const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in win
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const pushOn = () => LS.get('pushOn', false) && pushSupported() && Notification.permission === 'granted';
+/** Welche Mitteilungen dieses Gerät bekommen möchte (wie im Vermietertagebuch einzeln abschaltbar) */
+const pushPrefs = () => ({ buddies: true, news: true, streak: true, ...LS.get('pushPrefs', {}) });
 function b64uToBytes(s) {
   const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
   return Uint8Array.from(b, (c) => c.charCodeAt(0));
@@ -1075,9 +1157,9 @@ async function enablePush() {
   if (perm !== 'granted') { toast('Mitteilungen wurden nicht erlaubt. Du kannst sie in den Einstellungen deines Geräts einschalten.', { ms: 6000 }); return false; }
   try {
     const sub = await currentSubscription(true);
-    await db.savePushSub(S.user.uid, sub.toJSON());
+    await db.savePushSub(S.user.uid, sub.toJSON(), pushPrefs());
     LS.set('pushOn', true);
-    toast('🔔 Du bekommst jetzt eine Mitteilung, wenn deine Buddys eine Goon-Session anlegen');
+    toast('🔔 Mitteilungen sind an – du kannst unten auswählen, welche du bekommen möchtest');
     return true;
   } catch (e) {
     console.error('Push einschalten', e);
@@ -1098,7 +1180,7 @@ async function disablePush({ quiet = false } = {}) {
 /** Beim Start: Abo auffrischen (Browser erneuern es manchmal) */
 async function refreshPush() {
   if (EMU || !pushOn() || !VAPID_PUBLIC_KEY) return;
-  try { const sub = await currentSubscription(true); await db.savePushSub(S.user.uid, sub.toJSON()); } catch (e) { console.warn('Push auffrischen', e); }
+  try { const sub = await currentSubscription(true); await db.savePushSub(S.user.uid, sub.toJSON(), pushPrefs()); } catch (e) { console.warn('Push auffrischen', e); }
 }
 /** Buddys benachrichtigen lassen (der Push-Dienst prüft die Anmeldung und schickt an alle bestätigten Buddys) */
 async function sendBuddyPush(event) {
@@ -1598,7 +1680,12 @@ function viewProfile() {
     </section>
 
     <h2 class="section-title">Mitteilungen</h2>
-    ${toggle('pushOnT', '🔔 Wenn Buddys eine Goon-Session anlegen', pushOn())}
+    ${toggle('pushOnT', '🔔 Mitteilungen', pushOn())}
+    ${pushOn() ? `<div class="push-prefs">
+      ${toggle('ppBuddies', '💦 Goon-Sessions deiner Buddys', pushPrefs().buddies)}
+      ${toggle('ppStreak', '🔥 Erinnerung, bevor deine Streak endet (22 Uhr)', pushPrefs().streak)}
+      ${toggle('ppNews', '✨ Neues in CleverGoon', pushPrefs().news)}
+    </div>` : ''}
     <p class="small muted" style="margin:-6px 6px 0">${isIos() && !isStandalone() ? 'Auf dem iPhone gehen Mitteilungen nur, wenn CleverGoon auf dem Home-Bildschirm liegt (Safari → Teilen → „Zum Home-Bildschirm“).' : 'Private Angaben und Fotos stehen nie in einer Mitteilung – deine Buddys erfahren nur, was du öffentlich stellst.'}</p>
 
     <h2 class="section-title">Privatsphäre</h2>
@@ -1630,6 +1717,15 @@ bind.profile = () => {
     if (t.checked) { if (!(await enablePush())) t.checked = false; } else await disablePush();
     t.disabled = false; lastHtml = ''; render();
   };
+  // Einzelne Mitteilungsarten: Einstellung merken und am Abo dieses Geräts speichern
+  for (const [id, key] of [['ppBuddies', 'buddies'], ['ppStreak', 'streak'], ['ppNews', 'news']]) {
+    const el = $('#' + id); if (!el) continue;
+    el.onchange = async () => {
+      LS.set('pushPrefs', { ...pushPrefs(), [key]: el.checked });
+      try { const sub = await currentSubscription(false); if (sub) await db.savePushSub(S.user.uid, sub.toJSON(), pushPrefs()); } catch (e) { console.warn('Mitteilungs-Einstellung', e); }
+      haptic(6);
+    };
+  }
   $('#presenceOn').onchange = (e) => {
     LS.set('presenceOff', !e.target.checked);
     beat(true);

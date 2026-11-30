@@ -387,10 +387,15 @@ async function subId(endpoint) {
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
   return [...new Uint8Array(h)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-export async function savePushSub(uid, sub) {
+export async function savePushSub(uid, sub, prefs = {}) {
   await ready;
   const id = await subId(sub.endpoint);
-  await fs.setDoc(subRef(uid, id), { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, at: Date.now(), ua: navigator.userAgent.slice(0, 120) });
+  let tz = 'Europe/Berlin';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch { /* Standard */ }
+  await fs.setDoc(subRef(uid, id), {
+    endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, at: Date.now(), ua: navigator.userAgent.slice(0, 120),
+    tz: tz.slice(0, 64), prefs: { buddies: prefs.buddies !== false, news: prefs.news !== false, streak: prefs.streak !== false },
+  });
   return id;
 }
 export async function removePushSub(uid, endpoint) {

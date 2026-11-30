@@ -92,7 +92,9 @@ service cloud.firestore {
     // (der Push-Dienst liest mit der Anmeldung des Absenders die Abos seiner Buddys)
     match /pushSubs/{uid}/subs/{subId} {
       allow read: if isMe(uid) || isFriend(uid);
-      allow create, update: if isMe(uid) && request.resource.data.keys().hasOnly(['endpoint', 'keys', 'at', 'ua'])
+      allow create, update: if isMe(uid) && request.resource.data.keys().hasOnly(['endpoint', 'keys', 'at', 'ua', 'tz', 'prefs'])
+        && (!('prefs' in request.resource.data) || request.resource.data.prefs is map)
+        && (!('tz' in request.resource.data) || (request.resource.data.tz is string && request.resource.data.tz.size() <= 64))
         && request.resource.data.endpoint is string && request.resource.data.endpoint.matches('^https://.*');
       allow delete: if isMe(uid);
     }
