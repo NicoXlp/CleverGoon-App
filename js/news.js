@@ -1,18 +1,11 @@
 // „Neues“: Ankündigungen auf der Startseite (gleiches Prinzip wie im Vermietertagebuch).
 // Neuen Eintrag OBEN einfügen → die Kachel zeigt immer den neuesten, ältere erreicht man per Scrollen.
+// Pro Tag je ein Eintrag für „❗ Wichtiges“ (ganz oben), „✨ Neue Funktionen“ und „🛠️ Bug-Fixes“.
+// Bereits angekündigte ids nicht ändern – sonst kommt die Mitteilung zu „Neues“ noch einmal.
 // Jede Meldung braucht eine neue, eindeutige id. label: „✨ Neue Funktionen“, „🛠️ Bug-Fixes“ oder „❗ Wichtiges“.
 // Ein Punkt kann einen Knopf haben: go = Reiter, zu dem er springt ('home' | 'buddies' | 'goals' | 'profile'), oder fb = 'bug' | 'wish' (öffnet „Wünsche & Anregungen“); btn = Beschriftung.
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
-  {
-    id: '2026-11-30-wuensche',
-    date: '2026-11-30',
-    label: '✨ Neue Funktionen',
-    items: [
-      { icon: '🐞', title: 'Bugs melden', text: 'Etwas funktioniert nicht? Melde es direkt auf der Startseite unter „Wünsche & Anregungen“.', fb: 'bug', btn: 'Bug melden' },
-      { icon: '💡', title: 'Wünsche äußern', text: 'Dir fehlt eine Funktion? Schreib sie auf – sie landet direkt beim Entwickler zum Umsetzen. Du bekommst Bescheid, sobald sich etwas tut.', fb: 'wish', btn: 'Wunsch äußern' },
-    ],
-  },
   {
     id: '2026-11-30-wichtig-push',
     date: '2026-11-30',
@@ -22,21 +15,17 @@ export const NEWS = [
     ],
   },
   {
-    id: '2026-11-30-neu-sessions',
+    id: '2026-11-30-wuensche',
     date: '2026-11-30',
     label: '✨ Neue Funktionen',
     items: [
+      { icon: '🐞', title: 'Bugs melden', text: 'Etwas funktioniert nicht? Melde es direkt auf der Startseite unter „Wünsche & Anregungen“.', fb: 'bug', btn: 'Bug melden' },
+      { icon: '💡', title: 'Wünsche äußern', text: 'Dir fehlt eine Funktion? Schreib sie auf – sie landet direkt beim Entwickler zum Umsetzen. Du bekommst Bescheid, sobald sich etwas tut.', fb: 'wish', btn: 'Wunsch äußern' },
+      { icon: '🔥', title: 'Streak-Erinnerung', text: 'Hast du bis 22 Uhr noch keine Goon-Session eingetragen, erinnert dich CleverGoon, bevor deine Streak um Mitternacht endet. Unter Profil › Mitteilungen kannst du jede Mitteilungsart einzeln an- und ausschalten.', go: 'profile', btn: 'Zu den Mitteilungen' },
       { icon: '🏠', title: 'Neue Startseite', text: 'Auf einen Blick: Neuigkeiten, deine Buddys, eure Ziele und deine letzten Goon-Sessions.' },
       { icon: '💦', title: 'Details zu jeder Goon-Session', text: 'Nach dem Drücken kannst du festhalten, wie du dich danach fühlst, was dich dazu gebracht hat, ob du einen Orgasmus hattest, wie viel es war und ein Foto. Jede Angabe kannst du privat oder öffentlich stellen. Fertige Sessions findest du unten auf der Startseite und im Profil, dort kannst du sie auch nachträglich ergänzen.' },
       { icon: '📣', title: 'Deine Buddys werden benachrichtigt', text: 'Legst du eine Goon-Session an, bekommen deine Buddys eine Mitteilung – nur mit den Angaben, die du öffentlich stellst. Fotos werden nie verschickt.' },
       { icon: '🫂', title: 'Sessions deiner Buddys', text: 'Tipp in der Rangliste auf einen Buddy, um sein Profil und seine letzten Goon-Sessions mit den öffentlichen Angaben zu sehen.' },
-    ],
-  },
-  {
-    id: '2026-11-30-neu-profil',
-    date: '2026-11-30',
-    label: '✨ Neue Funktionen',
-    items: [
       { icon: '👤', title: 'Dein Profil', text: 'Profilbild, Anzeigename, Farbe und Emoji – dazu Pronomen, Sexualität und Penisgröße, jeweils privat oder öffentlich. Du findest alles unter Profil › „Profil bearbeiten“.', go: 'profile', btn: 'Profil bearbeiten' },
       { icon: '🟢', title: 'Online-Status', text: 'Ein grüner Punkt am Profilbild zeigt, wer gerade online ist. Unter Profil › Privatsphäre kannst du deinen Status verbergen.' },
       { icon: '🎨', title: 'Neues Design und Farbschemata', text: 'CleverGoon sieht jetzt aus wie das Vermietertagebuch: Glas-Optik, die Navigationsleiste mit der verschiebbaren Linse und mehrere Farbschemata unter Profil › Darstellung.' },
@@ -50,6 +39,7 @@ export const NEWS = [
       { icon: '⚡', title: 'Startet sofort und läuft flüssiger', text: 'Die App zeigt beim Öffnen sofort deinen letzten Stand, Reiterwechsel hängen nicht mehr und es laufen keine unnötigen Animationen im Hintergrund.' },
       { icon: '🪟', title: 'Fenster wie im Vermietertagebuch', text: 'Fenster schweben jetzt zwischen Statusleiste und Navigationsleiste, die Seite dahinter scrollt nicht mehr mit, und Tippen daneben schließt sie.' },
       { icon: '🔍', title: 'Kein versehentliches Zoomen', text: 'Doppeltippen und Zwei-Finger-Zoom sind abgeschaltet.' },
+      { icon: '📱', title: 'Startseite auf kleinen Handys', text: 'Auf schmalen Bildschirmen wie dem iPhone SE ragt die Startseite nicht mehr seitlich über den Rand.' },
     ],
   },
 ];
