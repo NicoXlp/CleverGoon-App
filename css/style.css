@@ -588,10 +588,14 @@ label.field > span { padding-left: 4px; }
   transform: translate(-50%, 16px);
   background: var(--glass-bg-strong);
   padding: 10px 10px 10px 18px; min-height: 48px; border-radius: 24px;
-  display: flex; align-items: center; gap: 12px; white-space: nowrap;
+  display: flex; align-items: center; gap: 12px;
   opacity: 0; pointer-events: none; transition: opacity .2s, transform .35s var(--spring);
-  max-width: calc(100vw - 32px); font-weight: 600; font-size: 15px;
+  /* So breit wie der Inhalt, höchstens Bildschirmbreite minus Rand – längere Meldungen brechen um,
+     der Knopf bleibt immer ganz in der Blase */
+  width: max-content; max-width: calc(100vw - 32px); font-weight: 600; font-size: 15px; line-height: 1.25;
 }
+.toast > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.toast > button { flex: none; }
 .toast.plain { padding-right: 18px; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 /* Unsichtbare Meldung: kein Milchglas berechnen (spart bei jedem Scrollen Rechenzeit) */
