@@ -65,10 +65,15 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const weekday = (key) => { const [y, m, d] = key.split('-').map(Number); return WD[new Date(y, m - 1, d).getDay()]; };
 const fmtDate = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }); };
+/** Begrüßung wie im Vermietertagebuch: morgens 5–11 Uhr, tagsüber 11–18 Uhr, abends 18–5 Uhr */
 function greeting() {
   const h = new Date().getHours();
-  return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Hallo' : h < 22 ? 'Guten Abend' : 'Gute Nacht';
+  if (h >= 5 && h < 11) return 'Guten Morgen';
+  if (h >= 11 && h < 18) return 'Guten Tag';
+  return 'Guten Abend';
 }
+/** Datum lang, z. B. „Montag, 30. November“ */
+const fmtLong = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }); };
 const header = (eyebrow, title, right = '') => `<header class="top"><div class="top-text"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1></div>${right}</header>`;
 
 let toastTimer;
@@ -615,7 +620,7 @@ function viewHome() {
 
   const activeGoals = S.goals.filter((g) => goalStatus(g, today).state === 'active');
   return `
-    ${header(`${greeting()}, @${esc(S.me.username)}`, '<span class="brand-text">CleverGoon</span>', '<img class="top-logo" src="icons/logo.png?v=2" alt="">')}
+    ${header(fmtLong(today), `${greeting()}, ${esc(S.me.username)} 👋`, `<button class="me-btn" type="button" data-go="profile" aria-label="Profil">${avatar(S.me)}</button>`)}
     <section class="goon-wrap">
       <div class="goon-stage" id="goonStage">
         <div class="goon-glow"></div>
@@ -963,9 +968,13 @@ bind.profile = () => {
 let installPrompt = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (S.tab === 'profile') render(); });
 
-// Um Mitternacht (bzw. beim Zurückkehren in die App) neu zeichnen, damit „heute“ stimmt
+// Um Mitternacht, beim Wechsel der Begrüßung (bzw. beim Zurückkehren in die App) neu zeichnen,
+// damit „heute“, Datum und „Guten Morgen/Tag/Abend“ stimmen
 let lastDay = dayKey();
-const newDay = () => { if (dayKey() !== lastDay) { lastDay = dayKey(); applyPalette(); render(); } };
+let lastGreeting = greeting();
+const newDay = () => {
+  if (dayKey() !== lastDay || greeting() !== lastGreeting) { lastDay = dayKey(); lastGreeting = greeting(); applyPalette(); render(); }
+};
 document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
 setInterval(newDay, 60000);
 
