@@ -925,3 +925,14 @@ button.cal-day:active { transform: scale(.92); }
 /* Pause-Streak */
 .streak.pause .flame { filter: drop-shadow(0 4px 10px rgba(47, 179, 80, .35)); }
 .streak.pause .flame.off { filter: grayscale(1) opacity(.45); }
+
+/* Hilfe & Infos */
+.help-ico { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; flex: none; font-size: 19px; background: var(--fill); }
+.help-points { display: grid; gap: 14px; }
+.help-pt { display: flex; gap: 12px; align-items: flex-start; }
+.help-pt b { display: block; font-weight: 650; }
+.help-pt p { margin: 3px 0 0; line-height: 1.4; }
+.help-calls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.help-calls .btn { text-decoration: none; }
+.help-note { margin: 0; color: var(--text-2); }
+.help-note .link { color: var(--accent); font-weight: 650; padding: 0; min-height: 0; }

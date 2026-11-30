@@ -1976,6 +1976,41 @@ function openDaySessions(day) {
   openDialog();
 }
 
+/* ── Hilfe & Infos: warum CleverGoon helfen kann und wo es Hilfe gibt ── */
+const HELP_WHY = [
+  ['👀', 'Sichtbar machen statt verdrängen', 'Jede Goon-Session wird mit einem Tipp festgehalten. Verlauf und Monatsansicht zeigen schwarz auf weiß, wie oft es wirklich passiert – viele unterschätzen das. Sich selbst zu beobachten ist ein bewährter erster Schritt, um ein Verhalten zu verändern.'],
+  ['🎯', 'Auslöser erkennen', 'Halte fest, was dich dazu gebracht hat – Langeweile, Stress, Einsamkeit, Gewohnheit oder etwas Gesehenes. Mit der Zeit erkennst du Muster. Wer seine Auslöser kennt, kann gezielt gegensteuern: Sport, ein Spaziergang, ein Anruf bei einem Freund oder das Handy außer Reichweite.'],
+  ['🪞', 'Ehrlich auf das Gefühl danach schauen', 'Wie fühlst du dich danach – entspannt, leer, müde oder mit schlechtem Gewissen? Fühlt es sich oft schlecht an, ist das ein wichtiges Signal. Deine früheren Antworten machen das greifbar.'],
+  ['🌿', 'Pausen sichtbar belohnen', 'Die Pause-Streak zählt die Tage seit deiner letzten Goon-Session, der Pause-Rekord zeigt deine längste Pause. So wird jeder Tag ohne Goon-Session zu einem kleinen Erfolg.'],
+  ['🧘', 'Regelmäßige Erinnerung an Pausen', 'Nach jeder 5. Goon-Session erinnert dich CleverGoon an eine Goon-Pause. Das unterbricht den Autopiloten und gibt dir einen Moment zum Nachdenken.'],
+  ['🫂', 'Nicht allein damit sein', 'Mit deinen Goon Buddys könnt ihr euch gegenseitig begleiten und bei euren Pause-Streaks anfeuern. Offen über ein Tabuthema zu sprechen nimmt Scham und Druck.'],
+  ['🔒', 'Privatsphäre schützt die Ehrlichkeit', 'Alle Angaben sind standardmäßig privat und einzeln einstellbar. Nur wer sich sicher fühlt, trägt ehrlich ein – und nur ehrliche Einträge helfen.'],
+];
+function openHelp(which) {
+  closeDialog();
+  const why = which === 'why';
+  $dialog.innerHTML = `<div class="dlg help">
+    <div><h3>${why ? 'Wie CleverGoon helfen kann' : 'Hilfe holen'}</h3>
+      <p class="small muted" style="margin-top:4px">${why ? 'CleverGoon wertet nicht und verbietet nichts. Die App macht sichtbar, was sonst im Verborgenen bleibt.' : 'Wenn Selbstbefriedigung deinen Alltag, deine Beziehungen, deine Arbeit oder dein Wohlbefinden belastet und du es allein nicht in den Griff bekommst: Hol dir Unterstützung. Das ist keine Schwäche.'}</p></div>
+    ${why ? `<div class="help-points">${HELP_WHY.map(([i, t, x]) => `<div class="help-pt"><span class="help-ico">${i}</span><div><b>${t}</b><p class="small muted">${x}</p></div></div>`).join('')}</div>
+      <p class="small help-note">CleverGoon ersetzt keine Therapie. <button type="button" class="link" id="helpGo">Wo es Hilfe gibt ›</button></p>`
+    : `<div class="help-points">
+        <div class="help-pt"><span class="help-ico">☎️</span><div><b>TelefonSeelsorge – anonym, kostenlos, rund um die Uhr</b>
+          <p class="small muted">In Deutschland erreichbar unter:</p>
+          <div class="help-calls"><a class="btn sm" href="tel:08001110111">📞 0800 111 0 111</a><a class="btn sm" href="tel:08001110222">📞 0800 111 0 222</a></div></div></div>
+        <div class="help-pt"><span class="help-ico">🩺</span><div><b>Hausärztin oder Hausarzt</b><p class="small muted">Ein guter erster Ansprechpartner, der mit dir besprechen kann, welche Hilfe zu dir passt.</p></div></div>
+        <div class="help-pt"><span class="help-ico">🧠</span><div><b>Psychotherapie</b><p class="small muted">Psychotherapeutinnen und Psychotherapeuten helfen dabei, zwanghaftes Verhalten zu verstehen und zu verändern. Eine Überweisung brauchst du dafür nicht – du kannst direkt einen Termin für eine Sprechstunde vereinbaren.</p></div></div>
+        <div class="help-pt"><span class="help-ico">🏠</span><div><b>Suchtberatungsstelle</b><p class="small muted">Beratungsstellen in deiner Nähe helfen kostenlos und vertraulich weiter.</p></div></div>
+        <div class="help-pt"><span class="help-ico">👥</span><div><b>Selbsthilfegruppe</b><p class="small muted">Sich mit anderen auszutauschen, denen es genauso geht, kann sehr entlasten.</p></div></div>
+      </div>`}
+    <div class="actions"><button type="button" class="btn ghost" id="helpClose">Schließen</button></div>
+  </div>`;
+  $('#helpClose', $dialog).onclick = () => closeDialog();
+  $('#helpGo', $dialog)?.addEventListener('click', () => openHelp('support'));
+  $dialog.onclose = null;
+  openDialog();
+}
+
 function viewProfile() {
   const today = dayKey();
   const st = S.me.stats || {};
@@ -2022,6 +2057,12 @@ function viewProfile() {
         || '<div class="empty"><span class="big">💦</span>Noch keine Goon-Sessions.</div>'}
     </section>
 
+    <h2 class="section-title">Hilfe & Infos</h2>
+    <section class="card list help-list">
+      <div class="item tap" data-help="why"><span class="help-ico">💙</span><div class="grow"><div class="name">Wie CleverGoon helfen kann</div><div class="sub">Gegen die Sucht nach Selbstbefriedigung</div></div><span class="chev">›</span></div>
+      <div class="item tap" data-help="support"><span class="help-ico">🤝</span><div class="grow"><div class="name">Hilfe holen</div><div class="sub">Anlaufstellen, wenn es dich belastet</div></div><span class="chev">›</span></div>
+    </section>
+
     <h2 class="section-title">Mitteilungen</h2>
     ${toggle('pushOnT', '🔔 Mitteilungen', pushOn())}
     ${pushOn() ? `<div class="push-prefs">
@@ -2051,6 +2092,7 @@ function viewProfile() {
 
 bind.profile = () => {
   $('#editProfile').onclick = openProfileDialog;
+  $$('[data-help]', $app).forEach((el) => el.onclick = () => openHelp(el.dataset.help));
   $$('[data-calnav]', $app).forEach((b) => b.onclick = () => {
     haptic(6);
     calMonth = shiftMonth(calMonth || dayKey().slice(0, 7), Number(b.dataset.calnav));
