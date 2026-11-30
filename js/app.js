@@ -7,6 +7,7 @@ const FEEDBACK_OWNER = String(CONFIG_FILE.FEEDBACK_OWNER || '').toLowerCase();
 const PUSH_WORKER_URL = CONFIG_FILE.PUSH_WORKER_URL ?? null;
 import * as db from './db.js';
 import { NEWS } from './news.js';
+import { prepareVideo, unlockVideoAudio, videoErrorText, VIDEO_MAX_SEC } from './video.js';
 import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, validUsername } from './logic.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -908,7 +909,7 @@ function homeSessions() {
   const list = S.goons.slice(0, 4);
   return `${sectionTitle('Deine Goon-Sessions', list.length ? 'profile' : '', 'Alle')}
     <section class="card list">${list.map((g) => `<div class="item tap" data-sess="${g.id}"><div class="grow"><div class="name">${whenLabel(g.at)}</div>
-      ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div><span class="chev">›</span></div>`).join('')
+      ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div><span class="chev">›</span></div>`).join('')
       || '<div class="empty"><span class="big">💦</span>Noch keine Goon-Sessions. Drück oben auf den Knopf!</div>'}</section>`;
 }
 
@@ -969,7 +970,7 @@ async function undo(id) {
 const FEELINGS = ['😌 Entspannt', '😊 Zufrieden', '🤩 Euphorisch', '😴 Müde', '😐 Neutral', '😶 Leer', '😔 Schlechtes Gewissen', '😤 Nicht befriedigt'];
 const TRIGGERS = ['🔥 Lust', '🥱 Langeweile', '😰 Stress', '🌙 Zum Einschlafen', '📱 Etwas gesehen', '💭 An jemanden gedacht', '⏰ Gewohnheit', '🫠 Einsamkeit'];
 const AMOUNTS = { wenig: '💧 Eher wenig', viel: '💦 Eher viel' };
-const SESS_VIS_DEFAULT = { feeling: false, trigger: false, orgasm: false, amount: false, photo: false };
+const SESS_VIS_DEFAULT = { feeling: false, trigger: false, orgasm: false, amount: false, photo: false, video: false };
 
 /** Zeitpunkt kurz: „Heute, 14:32“, „Gestern, 22:10“, „28. Nov., 09:15“ */
 function whenLabel(at) {
@@ -980,7 +981,7 @@ function whenLabel(at) {
   return `${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}, ${t}`;
 }
 /** Angaben als kleine Chips. withVis: eigene Ansicht mit 🔒/🌍 je Angabe */
-function sessionChips(d, { withVis = false, photo = false } = {}) {
+function sessionChips(d, { withVis = false, photo = false, video = false } = {}) {
   if (!d) return '';
   const vis = d.vis || {};
   const lock = (k) => (withVis ? ` <i class="sv">${vis[k] ? '🌍' : '🔒'}</i>` : '');
@@ -990,8 +991,12 @@ function sessionChips(d, { withVis = false, photo = false } = {}) {
   if (d.orgasm === true || d.orgasm === false) out.push(`<span class="sc">${d.orgasm ? '💥 Orgasmus' : '🚫 Kein Orgasmus'}${lock('orgasm')}</span>`);
   if (d.amount) out.push(`<span class="sc">${AMOUNTS[d.amount] || ''}${lock('amount')}</span>`);
   if (photo) out.push(`<span class="sc">📷 Foto${lock('photo')}</span>`);
+  if (video) out.push(`<span class="sc">🎬 Video${lock('video')}</span>`);
   return out.length ? `<div class="schips">${out.join('')}</div>` : '';
 }
+
+/** Video-Player (spielt inline, zeigt das erste Bild als Vorschau) */
+const videoTag = (url) => `<video class="sess-video" src="${esc(url)}#t=0.1" controls playsinline preload="metadata"></video>`;
 
 /** Foto verkleinern (längste Seite 960 px, JPEG) – passt sicher in die Datenbank */
 function compressPhoto(file, max = 960) {
@@ -1015,7 +1020,7 @@ function compressPhoto(file, max = 960) {
 }
 
 /**
- * Fenster „Goon-Session“: Gefühl danach, Auslöser, Orgasmus, Menge, Foto – je Angabe privat oder öffentlich.
+ * Fenster „Goon-Session“: Gefühl danach, Auslöser, Orgasmus, Menge, Foto, Video – je Angabe privat oder öffentlich.
  * isNew: direkt nach dem Drücken (mit „Zurücknehmen“ und Benachrichtigung der Buddys beim Schließen).
  */
 function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
@@ -1026,6 +1031,12 @@ function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
     vis: { ...SESS_VIS_DEFAULT, ...(isNew ? LS.get('sessVis', {}) : {}), ...(old.vis || {}) },
   };
   let photo; // undefined = unverändert, null = entfernen, Data-URL = neu
+  let video; // undefined = unverändert, null = entfernen, { blob, dur, w, h } = neu
+  let vidUrl = null, vidBusy = '', vidPct = 0;
+  const hasVideoNow = () => (video === undefined ? !!goon.hasVideo : !!video);
+  // Neu zeichnen mit den Eingaben aus dem AKTUELLEN Formular (nach langer Wartezeit, z. B. beim Video)
+  const refresh = () => { const cf = $('#sessForm', $dialog); if (!$dialog.open || !cf) return; v.feelingText = cf.feelingText.value; v.triggerText = cf.triggerText.value; const y = $('.dlg', $dialog)?.scrollTop || 0; draw(); const d = $('.dlg', $dialog); if (d) d.scrollTop = y; };
+  const visHint = (k, what) => `<p class="small vis-hint ${v.vis[k] ? 'pub' : ''}">${v.vis[k] ? `🌍 Deine Buddys können ${what} sehen.` : `🔒 Nur du siehst ${what}. Tipp oben auf „Privat“, um es deinen Buddys zu zeigen.`}</p>`;
   let preview = null;
   let notified = !isNew; // Buddys nur bei neuen Sessions benachrichtigen – genau einmal
   const notifyOnce = (pub) => { if (notified) return; notified = true; notifyBuddies(goon, pub || {}); };
@@ -1033,6 +1044,7 @@ function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
   const chipRow = (list, cur, attr) => `<div class="chips">${list.map((x) => `<button type="button" class="chip ${cur === x ? 'on' : ''}" data-${attr}="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
   const draw = () => {
     const showPhoto = photo === undefined ? (preview || (goon.hasPhoto ? 'loading' : null)) : photo;
+    const hasVid = hasVideoNow();
     $dialog.innerHTML = `<form class="dlg" id="sessForm" novalidate>
       <div><h3>${isNew ? 'Goon-Session 💦' : 'Goon-Session bearbeiten'}</h3>
         <p class="small muted" style="margin-top:4px">${esc(isNew && msg ? msg : whenLabel(goon.at))} · Alles freiwillig – du kannst auch einfach überspringen.</p></div>
@@ -1053,10 +1065,21 @@ function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
 
       <div class="pf-field"><div class="row between"><span class="field-label">Foto</span>${visBtn('photo')}</div>
         ${showPhoto === 'loading' ? '<p class="small muted">Foto wird geladen …</p>' : showPhoto ? `<img class="sess-photo" src="${esc(showPhoto)}" alt="Foto der Goon-Session">` : ''}
+        ${showPhoto ? visHint('photo', 'das Foto') : ''}
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <label class="btn sm ghost">📷 ${showPhoto ? 'Foto ändern' : 'Foto hinzufügen'}<input type="file" id="sessFile" accept="image/*" hidden></label>
           ${showPhoto && showPhoto !== 'loading' ? '<button type="button" class="btn sm danger" id="sessPhotoDel">Entfernen</button>' : ''}
         </div></div>
+
+      <div class="pf-field"><div class="row between"><span class="field-label">Video</span>${visBtn('video')}</div>
+        ${vidBusy ? `<div class="vid-busy"><p class="small">${esc(vidBusy)}</p><div class="bar"><i style="width:${Math.round(vidPct * 100)}%"></i></div></div>`
+          : vidUrl ? videoTag(vidUrl) : hasVid ? '<button type="button" class="btn sm ghost" id="sessVidShow">▶️ Gespeichertes Video ansehen</button>' : ''}
+        ${hasVid && !vidBusy ? visHint('video', 'das Video') : ''}
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <label class="btn sm ghost ${vidBusy ? 'disabled' : ''}" id="sessVidPick">🎬 ${hasVid ? 'Video ändern' : 'Video hinzufügen'}<input type="file" id="sessVidFile" accept="video/*" hidden ${vidBusy ? 'disabled' : ''}></label>
+          ${hasVid && !vidBusy ? '<button type="button" class="btn sm danger" id="sessVidDel">Entfernen</button>' : ''}
+        </div>
+        ${!hasVid && !vidBusy ? `<p class="small muted">Bis ${VIDEO_MAX_SEC} Sekunden – wird automatisch verkleinert.</p>` : ''}</div>
 
       <div class="err" id="sessErr"></div>
       <div class="actions"><button type="button" class="btn ghost" id="sessSkip">${isNew ? 'Überspringen' : 'Abbrechen'}</button><button class="btn" type="submit">Speichern</button></div>
@@ -1082,23 +1105,64 @@ function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
       if ($dialog.open && $('#sessForm', $dialog)) draw();
     };
     $('#sessPhotoDel', f)?.addEventListener('click', () => { keep(); photo = null; preview = null; draw(); });
+    // Video: Ton beim Verkleinern freischalten (iOS erlaubt das nur direkt nach dem Antippen)
+    $('#sessVidPick', f).addEventListener('click', () => unlockVideoAudio());
+    $('#sessVidFile', f).onchange = async (e) => {
+      const file = e.target.files[0]; e.target.value = '';
+      if (!file || vidBusy) return;
+      keep();
+      vidBusy = 'Video wird vorbereitet …'; vidPct = 0; redraw();
+      let last = 0;
+      try {
+        const res = await prepareVideo(file, (p) => {
+          vidPct = p;
+          const bar = $('.vid-busy .bar i', $dialog);
+          if (bar) bar.style.width = Math.round(p * 100) + '%';
+          if (p - last > 0.2 && $('.vid-busy p', $dialog)) { last = p; $('.vid-busy p', $dialog).textContent = `Video wird verkleinert … ${Math.round(p * 100)} %`; }
+        });
+        video = res;
+        if (vidUrl) URL.revokeObjectURL(vidUrl);
+        vidUrl = URL.createObjectURL(res.blob);
+      } catch (ex) { console.warn('Video', ex); toast(videoErrorText(ex)); }
+      vidBusy = '';
+      refresh();
+    };
+    $('#sessVidDel', f)?.addEventListener('click', () => { keep(); video = null; if (vidUrl) URL.revokeObjectURL(vidUrl); vidUrl = null; redraw(); });
+    $('#sessVidShow', f)?.addEventListener('click', async (e) => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = 'Video wird geladen …';
+      try {
+        const blob = await db.loadSessionVideo(goon.id);
+        if (!blob) { b.textContent = 'Video nicht verfügbar'; return; }
+        vidUrl = URL.createObjectURL(blob);
+        refresh();
+      } catch { b.textContent = 'Video nicht verfügbar'; }
+    });
     $('#sessSkip', f).onclick = () => closeDialog();
     $('#sessUndo', f)?.addEventListener('click', () => { notified = true; closeDialog(); undo(goon.id); });
     f.onsubmit = async (e) => {
       e.preventDefault(); keep();
       const btn = f.querySelector('[type=submit]'); btn.disabled = true;
       const err = $('#sessErr', f); err.textContent = '';
+      if (vidBusy) { btn.disabled = false; err.textContent = 'Einen Moment – das Video wird noch vorbereitet.'; return; }
       try {
         const d = { ...v, feelingText: v.feelingText.trim(), triggerText: v.triggerText.trim() };
-        const pub = await db.saveSessionDetails(S.user.uid, goon, d, photo);
+        // Video zuerst: hochladen, entfernen oder nur die Sichtbarkeit ändern
+        if (video) {
+          await db.saveSessionVideo(S.user.uid, goon.id, video, v.vis.video, (p) => { btn.textContent = `Video wird hochgeladen … ${Math.round(p * 100)} %`; });
+        } else if (video === null && goon.hasVideo) {
+          await db.deleteSessionVideo(goon.id);
+        } else if (video === undefined && goon.hasVideo && !!(goon.details?.vis?.video) !== !!v.vis.video) {
+          await db.setVideoPublic(goon.id, v.vis.video);
+        }
+        const pub = await db.saveSessionDetails(S.user.uid, goon, d, photo, video === undefined ? undefined : !!video);
         if (isNew) LS.set('sessVis', v.vis); // Sichtbarkeit fürs nächste Mal merken
         notifyOnce(pub);
         closeDialog();
         toast(isNew ? `${msg || 'Goon-Session angelegt! 💦'} Details gespeichert ✓` : 'Details gespeichert ✓');
       } catch (ex) {
         console.error(ex);
-        err.textContent = 'Die Details konnten nicht gespeichert werden. Versuch es gleich noch mal.';
-        btn.disabled = false;
+        err.textContent = video ? 'Das Video konnte nicht hochgeladen werden. Prüf deine Verbindung und versuch es noch mal.' : 'Die Details konnten nicht gespeichert werden. Versuch es gleich noch mal.';
+        btn.disabled = false; btn.textContent = 'Speichern';
       }
     };
   };
@@ -1121,7 +1185,7 @@ function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
   }
 }
 
-/** Buddys benachrichtigen – nur mit den öffentlich gestellten Angaben (nie mit Foto) */
+/** Buddys benachrichtigen – nur mit den öffentlich gestellten Angaben (Foto/Video selbst werden nie verschickt, nur erwähnt) */
 function notifyBuddies(goon, pub) {
   const name = S.me.displayName || '@' + S.me.username;
   const parts = [];
@@ -1129,6 +1193,8 @@ function notifyBuddies(goon, pub) {
   if (pub.trigger || pub.triggerText) parts.push([pub.trigger, pub.triggerText].filter(Boolean).join(' – '));
   if (pub.orgasm === true) parts.push('💥 Orgasmus'); else if (pub.orgasm === false) parts.push('🚫 Kein Orgasmus');
   if (pub.amount) parts.push(AMOUNTS[pub.amount]);
+  if (pub.photo) parts.push('📷 Foto');
+  if (pub.video) parts.push('🎬 Video');
   const body = `hatte gerade eine Goon-Session${parts.length ? ` · ${parts.join(' · ')}` : ''}`;
   sendBuddyPush({ title: `💦 ${name}`, body, tag: `session-${goon.id}` });
 }
@@ -1757,9 +1823,19 @@ function openBuddyProfile(uid, obj) {
     const box = $('#bpSessions', $dialog);
     if (!box) return;
     box.innerHTML = list.length ? list.map((x) => `<div class="item"><div class="grow"><div class="name">${whenLabel(x.at)}</div>
-        ${sessionChips(x.pub, { photo: x.pub?.photo }) || '<div class="sub">Keine öffentlichen Details</div>'}
-        ${x.pub?.photo ? `<button type="button" class="btn sm ghost" data-photo="${x.id}" style="margin-top:8px">📷 Foto ansehen</button><div class="bp-photo" id="ph-${x.id}"></div>` : ''}</div></div>`).join('')
+        ${sessionChips(x.pub, { photo: x.pub?.photo, video: x.pub?.video }) || '<div class="sub">Keine öffentlichen Details</div>'}
+        ${x.pub?.photo ? `<button type="button" class="btn sm ghost" data-photo="${x.id}" style="margin-top:8px">📷 Foto ansehen</button><div class="bp-photo" id="ph-${x.id}"></div>` : ''}
+        ${x.pub?.video ? `<button type="button" class="btn sm ghost" data-video="${x.id}" style="margin-top:8px">🎬 Video ansehen</button><div class="bp-photo" id="vid-${x.id}"></div>` : ''}</div></div>`).join('')
       : '<p class="small muted" style="padding:12px 0">Noch keine Goon-Sessions.</p>';
+    $$('[data-video]', box).forEach((b) => b.onclick = async () => {
+      b.disabled = true; b.textContent = 'Video wird geladen …';
+      try {
+        const blob = await db.loadSessionVideo(b.dataset.video);
+        const holder = $('#vid-' + b.dataset.video, box);
+        if (blob && holder) { holder.innerHTML = videoTag(URL.createObjectURL(blob)); b.remove(); }
+        else { b.textContent = 'Video nicht verfügbar'; }
+      } catch { b.textContent = 'Video nicht verfügbar'; }
+    });
     $$('[data-photo]', box).forEach((b) => b.onclick = async () => {
       b.disabled = true; b.textContent = 'Foto wird geladen …';
       try {
@@ -1816,7 +1892,7 @@ function viewProfile() {
     <h2 class="section-title">Letzte Goon-Sessions</h2>
     <section class="card list">
       ${S.goons.slice(0, 8).map((g) => `<div class="item tap" data-sess="${g.id}"><div class="grow"><div class="name">${whenLabel(g.at)}</div>
-        ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div><span class="chev">›</span></div>`).join('')
+        ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div><span class="chev">›</span></div>`).join('')
         || '<div class="empty"><span class="big">💦</span>Noch keine Goon-Sessions.</div>'}
     </section>
 

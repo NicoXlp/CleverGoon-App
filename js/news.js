@@ -1,4 +1,4 @@
-// „Neues“: Ankündigungen auf der Startseite (gleiches Prinzip wie im Vermietertagebuch).
+// „Neues“: Ankündigungen auf der Startseite.
 // Neuen Eintrag OBEN einfügen → die Kachel zeigt immer den neuesten, ältere erreicht man per Scrollen.
 // Pro Tag je ein Eintrag für „❗ Wichtiges“ (ganz oben), „✨ Neue Funktionen“ und „🛠️ Bug-Fixes“.
 // Bereits angekündigte ids nicht ändern – sonst kommt die Mitteilung zu „Neues“ noch einmal.
@@ -28,7 +28,7 @@ export const NEWS = [
       { icon: '🫂', title: 'Sessions deiner Buddys', text: 'Tipp in der Rangliste auf einen Buddy, um sein Profil und seine letzten Goon-Sessions mit den öffentlichen Angaben zu sehen.' },
       { icon: '👤', title: 'Dein Profil', text: 'Profilbild, Anzeigename, Farbe und Emoji – dazu Pronomen, Sexualität und Penisgröße, jeweils privat oder öffentlich. Du findest alles unter Profil › „Profil bearbeiten“.', go: 'profile', btn: 'Profil bearbeiten' },
       { icon: '🟢', title: 'Online-Status', text: 'Ein grüner Punkt am Profilbild zeigt, wer gerade online ist. Unter Profil › Privatsphäre kannst du deinen Status verbergen.' },
-      { icon: '🎨', title: 'Neues Design und Farbschemata', text: 'CleverGoon sieht jetzt aus wie das Vermietertagebuch: Glas-Optik, die Navigationsleiste mit der verschiebbaren Linse und mehrere Farbschemata unter Profil › Darstellung.' },
+      { icon: '🎨', title: 'Neues Design und Farbschemata', text: 'Neue Glas-Optik, eine Navigationsleiste mit verschiebbarer Linse und mehrere Farbschemata unter Profil › Darstellung.' },
     ],
   },
   {
@@ -37,7 +37,7 @@ export const NEWS = [
     label: '🛠️ Bug-Fixes',
     items: [
       { icon: '⚡', title: 'Startet sofort und läuft flüssiger', text: 'Die App zeigt beim Öffnen sofort deinen letzten Stand, Reiterwechsel hängen nicht mehr und es laufen keine unnötigen Animationen im Hintergrund.' },
-      { icon: '🪟', title: 'Fenster wie im Vermietertagebuch', text: 'Fenster schweben jetzt zwischen Statusleiste und Navigationsleiste, die Seite dahinter scrollt nicht mehr mit, und Tippen daneben schließt sie.' },
+      { icon: '🪟', title: 'Fenster öffnen sich sauberer', text: 'Fenster schweben jetzt zwischen Statusleiste und Navigationsleiste, die Seite dahinter scrollt nicht mehr mit, und Tippen daneben schließt sie.' },
       { icon: '🔍', title: 'Kein versehentliches Zoomen', text: 'Doppeltippen und Zwei-Finger-Zoom sind abgeschaltet.' },
       { icon: '📱', title: 'Startseite auf kleinen Handys', text: 'Auf schmalen Bildschirmen wie dem iPhone SE ragt die Startseite nicht mehr seitlich über den Rand.' },
     ],

@@ -263,9 +263,9 @@ export async function undoGoon(uid, goonId) {
     b2.update(userRef(uid), { stats: g.prev });
     await b2.commit();
   });
-  // Buddy-Eintrag und Fotos ebenfalls entfernen
+  // Buddy-Eintrag, Fotos und Video ebenfalls entfernen
   await Promise.all([
-    fs.deleteDoc(sessionRef(goonId)), fs.deleteDoc(privatePhotoRef(uid, goonId)), fs.deleteDoc(publicPhotoRef(goonId)),
+    fs.deleteDoc(sessionRef(goonId)), fs.deleteDoc(privatePhotoRef(uid, goonId)), fs.deleteDoc(publicPhotoRef(goonId)), deleteSessionVideo(goonId),
   ].map((x) => x.catch(() => {})));
 }
 
@@ -285,7 +285,7 @@ const VIS_OF = { feeling: 'feeling', feelingText: 'feeling', trigger: 'trigger',
  * Details speichern. d = { feeling, feelingText, trigger, triggerText, orgasm, amount, vis:{feeling,trigger,orgasm,amount,photo} }
  * photo: Data-URL = neues Foto, null = Foto entfernen, undefined = Foto unverändert.
  */
-export async function saveSessionDetails(uid, goon, d, photo) {
+export async function saveSessionDetails(uid, goon, d, photo, video) {
   await ready;
   const details = { vis: { ...d.vis } };
   for (const k of SESSION_FIELDS) details[k] = d[k] === '' || d[k] === undefined ? null : d[k];
@@ -293,9 +293,11 @@ export async function saveSessionDetails(uid, goon, d, photo) {
   const pub = {};
   for (const k of SESSION_FIELDS) if (details.vis[VIS_OF[k]] && details[k] !== null) pub[k] = details[k];
   if (hasPhoto && details.vis.photo) pub.photo = true;
+  const hasVideo = video === undefined ? !!goon.hasVideo : !!video;
+  if (hasVideo && details.vis.video) pub.video = true;
   // Privater Teil (muss klappen)
   const batch = fs.writeBatch(db);
-  batch.update(fs.doc(goonsCol(uid), goon.id), { details, hasPhoto });
+  batch.update(fs.doc(goonsCol(uid), goon.id), { details, hasPhoto, hasVideo });
   if (photo) batch.set(privatePhotoRef(uid, goon.id), { photo });
   else if (photo === null) batch.delete(privatePhotoRef(uid, goon.id));
   await batch.commit();
@@ -329,6 +331,52 @@ export async function loadBuddySessions(fid, max = 12) {
   await ready;
   const snap = await fs.getDocs(fs.query(fs.collection(db, 'sessions'), fs.where('uid', '==', fid), fs.limit(60)));
   return snap.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => b.at - a.at).slice(0, max);
+}
+
+// ─── Videos zu Goon-Sessions ───────────────────────────────────────────────
+// videos/{id}: { uid, public, type, size, chunks, dur, w, h, at } – das Video selbst in Stücken unter
+// videos/{id}/chunks/{0…n-1} { data: Bytes } (ein Firestore-Dokument fasst höchstens 1 MB).
+// Lesen: man selbst; bestätigte Buddys nur, wenn public = true. Schreiben nur man selbst.
+const videoRef = (id) => fs.doc(db, 'videos', id);
+const videoChunkRef = (id, i) => fs.doc(db, 'videos', id, 'chunks', String(i));
+const VIDEO_CHUNK = 900000;
+/** Video hochladen (ersetzt ein vorhandenes). onProgress(0…1) */
+export async function saveSessionVideo(uid, goonId, video, isPublic, onProgress = () => {}) {
+  await ready;
+  await deleteSessionVideo(goonId).catch(() => {});
+  const buf = new Uint8Array(await video.blob.arrayBuffer());
+  const n = Math.ceil(buf.length / VIDEO_CHUNK);
+  await fs.setDoc(videoRef(goonId), {
+    uid, public: !!isPublic, type: (video.blob.type || 'video/mp4').split(';')[0], size: buf.length, chunks: n,
+    dur: Math.round((video.dur || 0) * 10) / 10, w: video.w || 0, h: video.h || 0, at: Date.now(),
+  });
+  try {
+    for (let i = 0; i < n; i++) {
+      await fs.setDoc(videoChunkRef(goonId, i), { data: fs.Bytes.fromUint8Array(buf.subarray(i * VIDEO_CHUNK, (i + 1) * VIDEO_CHUNK)) });
+      onProgress((i + 1) / n);
+    }
+  } catch (e) { await deleteSessionVideo(goonId).catch(() => {}); throw e; }
+}
+/** Sichtbarkeit eines vorhandenen Videos ändern */
+export const setVideoPublic = async (goonId, isPublic) => { await ready; return fs.updateDoc(videoRef(goonId), { public: !!isPublic }); };
+/** Video laden (eigenes oder öffentlich gestelltes eines Buddys) → Blob */
+export async function loadSessionVideo(goonId) {
+  await ready;
+  const meta = await fs.getDoc(videoRef(goonId));
+  if (!meta.exists()) return null;
+  const { chunks, type } = meta.data();
+  const parts = await Promise.all(Array.from({ length: chunks }, (_, i) => fs.getDoc(videoChunkRef(goonId, i))));
+  if (parts.some((p) => !p.exists())) return null;
+  return new Blob(parts.map((p) => p.data().data.toUint8Array()), { type: type || 'video/mp4' });
+}
+/** Video samt aller Stücke löschen (erst die Stücke, dann den Eintrag – sonst greifen die Regeln nicht mehr) */
+export async function deleteSessionVideo(goonId) {
+  await ready;
+  const meta = await fs.getDoc(videoRef(goonId)).catch(() => null);
+  if (!meta?.exists()) return;
+  const n = meta.data().chunks || 0;
+  await Promise.all(Array.from({ length: n }, (_, i) => fs.deleteDoc(videoChunkRef(goonId, i)).catch(() => {})));
+  await fs.deleteDoc(videoRef(goonId));
 }
 
 /** Eigene Einträge (die letzten `max`) live */

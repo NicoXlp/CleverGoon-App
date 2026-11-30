@@ -873,3 +873,13 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 :root[data-theme="dark"] .pill.blue { color: #64aaff; }
 :root[data-theme="dark"] .pill.green { color: #5fd47e; }
 .danger-text, .btn.ghost.danger-text { color: #e5484d; }
+
+/* Videos zu Goon-Sessions */
+.sess-video { display: block; width: 100%; max-height: 360px; border-radius: 16px; background: #000; margin-top: 2px; }
+.bp-photo .sess-video { margin-top: 8px; }
+.vid-busy { display: grid; gap: 8px; padding: 4px 0; }
+.vid-busy .bar { height: 8px; border-radius: 999px; background: var(--fill); overflow: hidden; }
+.vid-busy .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .3s; }
+.btn.disabled { opacity: .5; pointer-events: none; }
+.vis-hint { margin: 0 2px; color: var(--text-2); }
+.vis-hint.pub { color: var(--accent); font-weight: 600; }

@@ -78,7 +78,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid', 'at', 'day', 'pub'])
         && request.resource.data.at is int && request.resource.data.day is string
         && request.resource.data.pub is map
-        && request.resource.data.pub.keys().hasOnly(['feeling', 'feelingText', 'trigger', 'triggerText', 'orgasm', 'amount', 'photo'])
+        && request.resource.data.pub.keys().hasOnly(['feeling', 'feelingText', 'trigger', 'triggerText', 'orgasm', 'amount', 'photo', 'video'])
         && (resource == null || resource.data.uid == request.auth.uid);
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
@@ -92,6 +92,34 @@ service cloud.firestore {
         && (resource == null || resource.data.uid == request.auth.uid);
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
+    // Videos zu Goon-Sessions: lesen man selbst – bestätigte Buddys nur, wenn öffentlich gestellt.
+    // Das Video liegt in Stücken (je höchstens ~900 KB) unter chunks/.
+    function canSeeVideo(v) { return signedIn() && (v.uid == request.auth.uid || (v.public == true && isFriend(v.uid))); }
+    match /videos/{vid} {
+      allow read: if canSeeVideo(resource.data);
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'public', 'type', 'size', 'chunks', 'dur', 'w', 'h', 'at'])
+        && request.resource.data.public is bool
+        && request.resource.data.type is string && request.resource.data.type.matches('^video/(mp4|webm|quicktime)$')
+        && request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 9000000
+        && request.resource.data.chunks is int && request.resource.data.chunks >= 1 && request.resource.data.chunks <= 10
+        && request.resource.data.dur is number && request.resource.data.dur <= 61;
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && changed().hasOnly(['public']) && request.resource.data.public is bool;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+
+      function videoMeta() { return get(/databases/$(database)/documents/videos/$(vid)).data; }
+      function videoExists() { return exists(/databases/$(database)/documents/videos/$(vid)); }
+      match /chunks/{i} {
+        allow read: if videoExists() && canSeeVideo(videoMeta());
+        allow create, update: if signedIn() && videoExists() && videoMeta().uid == request.auth.uid
+          && i.matches('^[0-9]$') && int(i) < videoMeta().chunks
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is bytes && request.resource.data.data.size() <= 950000;
+        allow delete: if signedIn() && videoExists() && videoMeta().uid == request.auth.uid;
+      }
+    }
+
     // Push-Abos: schreiben nur man selbst; lesen man selbst und bestätigte Buddys
     // (der Push-Dienst liest mit der Anmeldung des Absenders die Abos seiner Buddys)
     match /pushSubs/{uid}/subs/{subId} {
