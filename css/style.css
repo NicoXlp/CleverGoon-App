@@ -851,7 +851,7 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 
 /* Mitteilungen: einzelne Arten eingerückt unter dem Hauptschalter */
 .push-prefs { display: grid; gap: 8px; margin-top: -4px; }
-.push-prefs .toggle-row { margin-left: 14px; font-weight: 550; font-size: 15px; }
+.push-prefs .toggle-row > span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Wünsche & Anregungen (wie im Vermietertagebuch) */
 .fb-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -1122,3 +1122,28 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 .share-row p { margin: 3px 0 0; line-height: 1.4; }
 .share-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .share-actions .btn { flex: 1 1 140px; }
+
+/* Weihnachts-Überraschung im Goon-Knopf: Weihnachtsmann hüpft heraus, Kleinkram fliegt (bis 26.12.2026) */
+.xg-fx { position: fixed; left: var(--x); top: var(--y); z-index: 300; pointer-events: none; }
+.xg-fx > * { position: absolute; left: 0; top: 0; }
+.xg-hop { font-size: 46px; transform: translate(-50%, -50%); animation: xgHop 1.5s cubic-bezier(.3, 1.3, .5, 1) forwards; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+@keyframes xgHop {
+  0% { transform: translate(-50%, -40%) scale(.4); opacity: 0; }
+  15% { transform: translate(-50%, -190%) scale(1.1); opacity: 1; }
+  25% { transform: translate(-50%, -150%) scale(1); }
+  35%, 55% { transform: translate(-50%, -150%) rotate(-12deg); }
+  45%, 65% { transform: translate(-50%, -150%) rotate(12deg); }
+  80% { transform: translate(-50%, -150%) rotate(0); opacity: 1; }
+  100% { transform: translate(-50%, -40%) scale(.4); opacity: 0; }
+}
+.xg-bit { font-size: 22px; opacity: 0; transform: translate(-50%, -50%); animation: xgBit 1.15s var(--d, 0s) cubic-bezier(.15, .8, .3, 1) forwards; }
+@keyframes xgBit {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 40px)) rotate(var(--rot)) scale(1); }
+}
+.xg-fx.out { transition: opacity .45s ease; opacity: 0; }
+/* „Bewegung reduzieren“: nur kurz der Weihnachtsmann, ohne Herumfliegen */
+.xg-fx.calm .xg-bit { display: none; }
+.xg-fx.calm .xg-hop { animation-duration: 1.2s; }

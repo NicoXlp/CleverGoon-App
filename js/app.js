@@ -1034,6 +1034,30 @@ function homeSessions() {
       || '<div class="empty"><span class="big">💦</span>Noch keine Goon-Sessions. Drück oben auf den Knopf!</div>'}</section>`;
 }
 
+/* ─── Weihnachts-Überraschung im Goon-Knopf (bis einschließlich 26.12.2026) ───
+   Beim Drücken hüpft der Weihnachtsmann aus dem Knopf, Schneeflocken, Sterne und Geschenke fliegen heraus.
+   Eigene Ebene über der Seite, damit die Animation beim Neuzeichnen nicht abbricht. */
+let xeggBusy = false;
+function playXmasEgg(btn) {
+  if (xeggBusy || !btn) return;
+  xeggBusy = true;
+  const r = btn.getBoundingClientRect();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fx = document.createElement('div');
+  fx.className = `xg-fx ${calm ? 'calm' : ''}`;
+  fx.setAttribute('aria-hidden', 'true');
+  fx.style.setProperty('--x', `${r.left + r.width / 2}px`);
+  fx.style.setProperty('--y', `${r.top + r.height / 2}px`);
+  const bits = ['❄️', '⭐', '🎁', '✨', '❄️', '🔔', '⭐', '🎁', '✨', '❄️', '🍪', '⭐'];
+  const far = Math.max(90, r.width * 0.55);
+  fx.innerHTML = `<span class="xg-hop">🎅</span>
+    ${bits.map((b, i) => { const a = (i / bits.length) * Math.PI * 2 + Math.random() * 0.4, d = far * 0.6 + Math.random() * far * 0.6;
+      return `<span class="xg-bit" style="--dx:${(Math.cos(a) * d).toFixed(0)}px;--dy:${(Math.sin(a) * d - 30).toFixed(0)}px;--rot:${(Math.random() * 360 - 180).toFixed(0)}deg;--d:${(Math.random() * 0.25).toFixed(2)}s">${b}</span>`; }).join('')}`;
+  document.body.appendChild(fx);
+  setTimeout(() => { fx.classList.add('out'); }, 1350);
+  setTimeout(() => { fx.remove(); xeggBusy = false; }, 1800);
+}
+
 function splash(stage) {
   stage.classList.remove('pop'); void stage.offsetWidth; stage.classList.add('pop');
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1064,6 +1088,8 @@ bind.home = () => {
     btn.disabled = true;
     holdUntil = Date.now() + 1000; // Animation ausspielen lassen, erst danach neu zeichnen
     splash($('#goonStage'));
+    const xmasFx = dayKey() < XMAS_UNTIL;
+    if (xmasFx) playXmasEgg(btn); // Winterzeit: der Weihnachtsmann hüpft aus dem Knopf
     haptic(30);
     try {
       const before = liveStreak(S.me.stats);
@@ -1074,7 +1100,7 @@ bind.home = () => {
       // Nach der Knopf-Animation: Fenster für die Details öffnen
       // Jede 5. Goon-Session: nach dem Details-Fenster an eine Goon-Pause erinnern
       const after = stats.total > 0 && stats.total % 5 === 0 ? () => showPauseHint(stats.total) : null;
-      setTimeout(() => openSessionDetails({ id, at, day, hasPhoto: false, details: null }, { isNew: true, msg, after }), 650);
+      setTimeout(() => openSessionDetails({ id, at, day, hasPhoto: false, details: null }, { isNew: true, msg, after }), xmasFx ? 1500 : 650); // erst den Weihnachtsmann fertig hüpfen lassen
     } catch (e) {
       console.error(e);
       toast('Das hat nicht geklappt. Versuch es gleich noch mal.');
@@ -2276,7 +2302,7 @@ function viewProfile() {
     ${toggle('pushOnT', '🔔 Mitteilungen', pushOn())}
     ${pushOn() ? `<div class="push-prefs">
       ${toggle('ppBuddies', '💦 Goon-Sessions deiner Buddys', pushPrefs().buddies)}
-      ${toggle('ppStreak', '🔥 Erinnerung, bevor deine Streak endet (22 Uhr)', pushPrefs().streak)}
+      ${toggle('ppStreak', '🔥 Streak-Erinnerung um 22 Uhr', pushPrefs().streak)}
       ${toggle('ppNews', '✨ Neues in CleverGoon', pushPrefs().news)}
     </div>` : ''}
     <p class="small muted" style="margin:-6px 6px 0">${isIos() && !isStandalone() ? 'Auf dem iPhone gehen Mitteilungen nur, wenn CleverGoon auf dem Home-Bildschirm liegt (Safari → Teilen → „Zum Home-Bildschirm“).' : 'Private Angaben und Fotos stehen nie in einer Mitteilung – deine Buddys erfahren nur, was du öffentlich stellst.'}</p>
