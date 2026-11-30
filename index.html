@@ -37,13 +37,17 @@
       // Doppeltippen erledigt touch-action in style.css – ohne dabei schnelles Antippen zu verschlucken
     })();
   </script>
-  <link rel="icon" href="icons/favicon.png?v=3" type="image/png">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=3">
+  <!-- Icons: Mini-Icons für Safari-Tabs und Lesezeichen, großes für Home-Bildschirm und Favoriten -->
+  <link rel="icon" href="icons/favicon-32.png?v=4" type="image/png" sizes="32x32">
+  <link rel="icon" href="icons/favicon-16.png?v=4" type="image/png" sizes="16x16">
+  <link rel="icon" href="icons/favicon-48.png?v=4" type="image/png" sizes="48x48">
+  <link rel="mask-icon" href="icons/mask-icon.svg?v=4" color="#22d3dc">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=4">
   <!-- Firebase schon beim Öffnen parallel laden und vorbereiten – der eigentliche Start kommt danach ohne Wartezeit -->
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin>
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin>
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=53">
+  <link rel="stylesheet" href="css/style.css?v=54">
 </head>
 <body>
   <!-- Startanimation „Der Knopf erwacht“: Glasscheibe, Farbring und Symbol zeichnen sich, der Knopf wird gedrückt
@@ -134,6 +138,6 @@
     <div class="sheet-backdrop"></div>
     <div class="sheet" id="dialog" role="dialog" aria-modal="true"></div>
   </div>
-  <script type="module" src="js/app.js?v=53"></script>
+  <script type="module" src="js/app.js?v=54"></script>
 </body>
 </html>
