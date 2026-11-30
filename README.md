@@ -15,6 +15,19 @@ CleverGoon ist eine kleine Web-App für dich und deine Freunde:
 
 Die einzelnen Einträge (Uhrzeiten) sieht nur man selbst. Buddys sehen nur Streak, Gesamtzahl und wann man zuletzt dabei war.
 
+## Wie CleverGoon gegen die Sucht nach Selbstbefriedigung helfen kann
+
+Wer das Gefühl hat, beim Masturbieren die Kontrolle zu verlieren, braucht vor allem eines: einen ehrlichen Blick auf das eigene Verhalten. Genau dabei hilft CleverGoon. Die App wertet nicht und verbietet nichts. Sie macht sichtbar, was sonst im Verborgenen bleibt.
+
+- **Sichtbar machen statt verdrängen:** Jede Goon-Session wird mit einem Tipp festgehalten. Der Verlauf und die Monatsansicht im Profil zeigen schwarz auf weiß, wie oft es wirklich passiert. Viele unterschätzen das. Sich selbst zu beobachten (Selbstbeobachtung) ist ein bewährter erster Schritt, um ein Verhalten zu verändern.
+- **Auslöser erkennen:** Bei jeder Session kannst du festhalten, was dich dazu gebracht hat, z. B. Langeweile, Stress, Einsamkeit, Gewohnheit oder etwas Gesehenes. Mit der Zeit erkennst du Muster („immer abends, wenn ich gestresst bin“). Wer seine Auslöser kennt, kann gezielt gegensteuern, etwa mit Sport, einem Spaziergang, einem Anruf bei einem Freund oder dem Handy außer Reichweite.
+- **Ehrlich auf das Gefühl danach schauen:** Die App fragt, wie du dich danach fühlst, z. B. entspannt, leer, müde oder mit schlechtem Gewissen. Fühlt es sich danach oft schlecht an, ist das ein wichtiges Signal. Die eigenen Antworten von früher machen das greifbar.
+- **Regelmäßige Erinnerung an Pausen:** Nach jeder 5. Goon-Session erinnert dich CleverGoon daran, auch mal eine Goon-Pause einzulegen. Das unterbricht den Autopiloten und gibt dir einen Moment zum Nachdenken.
+- **Nicht allein damit sein:** Über Goon Buddys könnt ihr euch gegenseitig begleiten. Wer will, teilt Angaben, und jeder entscheidet selbst, was öffentlich ist. Offen über ein Tabuthema zu sprechen nimmt Scham und Druck, und jemand an der Seite hilft beim Durchhalten. Gemeinsame Ziele lassen sich auch als Vorsatz nutzen, z. B. „höchstens 10 Goon-Sessions in 14 Tagen“.
+- **Privatsphäre schützt die Ehrlichkeit:** Alle Angaben sind standardmäßig privat und für jede Angabe einzeln einstellbar. Nur wer sich sicher fühlt, trägt ehrlich ein, und nur ehrliche Einträge helfen.
+
+**Wichtig:** CleverGoon ersetzt keine Therapie. Wenn Selbstbefriedigung deinen Alltag, deine Beziehungen, deine Arbeit oder dein Wohlbefinden belastet und du es allein nicht in den Griff bekommst, hol dir Unterstützung. Das ist keine Schwäche. Mögliche Anlaufstellen sind deine Hausärztin bzw. dein Hausarzt, eine Psychotherapeutin bzw. ein Psychotherapeut, eine Suchtberatungsstelle in deiner Nähe oder eine Selbsthilfegruppe. Anonym und rund um die Uhr erreichst du in Deutschland die **TelefonSeelsorge** unter **0800 111 0 111** oder **0800 111 0 222** (kostenlos).
+
 ## Firebase einrichten (einmalig, ca. 10 Minuten)
 
 1. Öffne die [Firebase-Konsole](https://console.firebase.google.com/) und klick auf **Projekt hinzufügen**. Als Name passt z. B. `clevergoon`. Google Analytics brauchst du nicht.
