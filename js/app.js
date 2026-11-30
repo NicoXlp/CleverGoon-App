@@ -583,7 +583,7 @@ function checkCelebrations() {
 
 // ─── Bildschirme ohne Anmeldung ──────────────────────────────────────────────
 
-const LOGO = (title) => `<div class="logo"><img src="icons/logo.png?v=2" alt="" width="96" height="96"><h1>${title}</h1>`;
+const LOGO = (title) => `<div class="logo"><img src="icons/logo.png?v=3" alt="" width="96" height="96"><h1>${title}</h1>`;
 
 function renderSetup() {
   showDock(false);
