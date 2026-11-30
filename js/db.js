@@ -140,6 +140,70 @@ export function watchUsers(uids, cb) {
   return () => unsubs.forEach((u) => u());
 }
 
+// ─── Profilangaben ──────────────────────────────────────────────────────────
+// Öffentlich (users/{uid}): Anzeigename, Profilbild, Farbe, Emoji – und Pronomen, Sexualität,
+// Penisgröße nur, wenn man sie auf „öffentlich“ gestellt hat.
+// Privat (users/{uid}/private/profile): Pronomen, Sexualität, Penisgröße samt Sichtbarkeit – nur für einen selbst.
+
+const privateRef = (uid) => fs.doc(db, 'users', uid, 'private', 'profile');
+export const SENSITIVE = ['pronouns', 'sexuality', 'penis'];
+
+export function watchPrivate(uid, cb) {
+  return fs.onSnapshot(privateRef(uid), (s) => cb(s.exists() ? s.data() : {}), (e) => { console.error('Private Angaben', e); cb({}); });
+}
+
+/**
+ * Profil speichern. `p` = { displayName, photo, color, emoji, pronouns, sexuality, penis, vis:{pronouns,sexuality,penis} }
+ * vis[x] === true → Angabe erscheint öffentlich, sonst wird sie aus dem öffentlichen Profil entfernt.
+ */
+export async function saveProfile(uid, p) {
+  await ready;
+  const pub = {
+    displayName: (p.displayName || '').trim().slice(0, 30),
+    photo: p.photo || null,
+    color: p.color,
+    emoji: p.emoji,
+  };
+  for (const k of SENSITIVE) {
+    const val = p[k];
+    const has = val !== null && val !== undefined && val !== '';
+    pub[k] = p.vis?.[k] && has ? val : fs.deleteField();
+  }
+  const priv = { vis: { pronouns: !!p.vis?.pronouns, sexuality: !!p.vis?.sexuality, penis: !!p.vis?.penis } };
+  for (const k of SENSITIVE) priv[k] = p[k] === '' || p[k] === undefined ? null : p[k];
+  const batch = fs.writeBatch(db);
+  batch.update(userRef(uid), pub);
+  batch.set(privateRef(uid), priv);
+  await batch.commit();
+}
+
+// ─── Online-Status ──────────────────────────────────────────────────────────
+
+const presenceRef = (uid) => fs.doc(db, 'presence', uid);
+
+/** „Bin da“ melden (oder verbergen). Schlägt still fehl, wenn die Regeln noch nicht veröffentlicht sind. */
+export async function setPresence(uid, { hidden, online }) {
+  await ready;
+  const d = hidden ? { uid, hidden: true } : { uid, hidden: false, online: !!online, lastSeen: Date.now() };
+  return fs.setDoc(presenceRef(uid), d).catch((e) => console.warn('Online-Status', e.code || e));
+}
+
+/** Online-Status mehrerer Nutzer live (in 30er-Paketen) */
+export function watchPresence(uids, cb) {
+  const result = {};
+  const unsubs = [];
+  for (let i = 0; i < uids.length; i += 30) {
+    const chunk = uids.slice(i, i + 30);
+    unsubs.push(fs.onSnapshot(fs.query(fs.collection(db, 'presence'), fs.where('uid', 'in', chunk)), (snap) => {
+      chunk.forEach((u) => delete result[u]);
+      snap.docs.forEach((d) => { result[d.id] = d.data(); });
+      cb({ ...result });
+    }, (e) => console.warn('Online-Status', e.code || e)));
+  }
+  if (!uids.length) queueMicrotask(() => cb({}));
+  return () => unsubs.forEach((u) => u());
+}
+
 // ─── Goons ──────────────────────────────────────────────────────────────────
 
 const goonsCol = (uid) => fs.collection(db, 'users', uid, 'goons');

@@ -393,8 +393,18 @@ label.field > span { padding-left: 4px; }
   font-weight: 700; color: #fff; text-transform: uppercase; font-size: 17px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
 }
+.avatar { position: relative; }
+.avatar.emoji { font-size: 22px; text-transform: none; }
+.avatar.photo { background-size: cover; background-position: center; }
 .avatar.sm { width: 28px; height: 28px; font-size: 12px; box-shadow: 0 0 0 2px var(--bg); }
+.avatar.sm.emoji { font-size: 15px; }
 .avatar.lg { width: 60px; height: 60px; font-size: 24px; }
+.avatar.lg.emoji { font-size: 32px; }
+.avatar.xl { width: 96px; height: 96px; font-size: 38px; box-shadow: 0 6px 20px rgba(0, 0, 0, .18), 0 0 0 3px var(--glass-rim-1); }
+.avatar.xl.emoji { font-size: 50px; }
+/* Online: grüner Punkt unten rechts am Profilbild */
+.online-dot { position: absolute; right: 0; bottom: 0; width: 28%; height: 28%; min-width: 9px; min-height: 9px; border-radius: 50%; background: #34c759; box-shadow: 0 0 0 2px var(--bg); }
+.avatar.sm .online-dot { display: none; }
 .avatars { display: flex; }
 .avatars .avatar + .avatar { margin-left: -8px; }
 
@@ -717,3 +727,71 @@ body.dlg-open::after { content: ""; position: fixed; inset: 0; z-index: 99; back
 
 /* Farbschema-Namen: lange Namen (z. B. „Sonnenuntergang“) brechen sauber um statt aus der Kachel zu ragen */
 .pal-name { display: block; max-width: 100%; padding: 0 2px; line-height: 1.15; overflow-wrap: break-word; -webkit-hyphens: manual; hyphens: manual; }
+
+/* ═══ Profil ═══════════════════════════════════════════════════════════════ */
+.profile-hero { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 22px 16px 18px; }
+.profile-hero .avatar.xl { margin-bottom: 6px; }
+.ph-name { font-size: 22px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.ph-sub { color: var(--text-2); font-size: 14px; overflow-wrap: anywhere; }
+.ph-status { font-size: 13px; min-height: 16px; }
+.ph-hint { margin: 4px 0 2px; }
+.profile-hero .btn { margin-top: 8px; }
+.profile-hero.in-dlg { padding: 6px 0 4px; }
+.presence { color: var(--text-2); }
+.presence.on { color: var(--success); font-weight: 650; }
+.presence.on::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #34c759; margin-right: 6px; vertical-align: 1px; }
+.presence.off { color: var(--text-3); }
+.facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.fact { display: grid; gap: 2px; justify-items: center; min-width: 92px; padding: 8px 12px; border-radius: 14px; background: var(--fill); }
+.fact .fl { font-size: 11.5px; font-weight: 650; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
+.fact b { font-size: 15px; }
+.fact .fv { font-size: 11px; color: var(--text-2); }
+.fact .fv.pub { color: var(--accent); }
+.item.tap { cursor: pointer; }
+.item.tap:active { opacity: .7; }
+
+/* Schalter (wie im Vermietertagebuch) */
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; border-radius: var(--r-md); background: var(--glass-bg); font-weight: 600;
+  -webkit-backdrop-filter: blur(22px) saturate(185%); backdrop-filter: blur(22px) saturate(185%);
+  box-shadow: var(--glass-shadow), var(--glass-inner);
+}
+.switch { position: relative; width: 51px; height: 31px; flex: none; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--fill-2); transition: background .25s; }
+.switch span::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+  background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 1px 1px rgba(0,0,0,.16);
+  transition: transform .35s var(--spring), width .2s;
+}
+.switch input:checked + span { background: var(--success); }
+.switch input:checked + span::after { transform: translateX(20px); }
+.switch input:active + span::after { width: 33px; }
+.switch input:checked:active + span::after { transform: translateX(14px); }
+
+/* Profil bearbeiten */
+.pf-photo { display: grid; justify-items: center; gap: 10px; }
+.pf-photo .btn input { display: none; }
+.emoji-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; }
+.emoji-pick button { height: 42px; border-radius: 12px; font-size: 23px; transition: transform .2s var(--spring), background .2s; }
+.emoji-pick button:active { transform: scale(.85); }
+.emoji-pick button.on { background: var(--fill-2); outline: 2px solid var(--accent); }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatch { width: 36px; height: 36px; border-radius: 50%; background: var(--c); box-shadow: inset 0 1px 2px rgba(255,255,255,.5), 0 2px 6px rgba(0,0,0,.15); transition: transform .25s var(--spring); }
+.swatch.on { transform: scale(1.1); outline: 3px solid var(--accent); outline-offset: 2px; }
+.pf-sep { display: grid; gap: 4px; padding-top: 14px; margin-top: 4px; border-top: 1px solid var(--sep); }
+.pf-sep b { font-size: 17px; }
+.pf-field { display: grid; gap: 8px; }
+.vis { padding: 6px 11px; border-radius: 999px; background: var(--fill); font-size: 13px; font-weight: 650; color: var(--text-2); transition: background .2s, color .2s; }
+.vis.pub { background: var(--accent-btn); color: var(--on-accent); }
+.unit-input { position: relative; }
+.unit-input .input { padding-right: 46px; }
+.unit-input span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--text-2); font-weight: 600; pointer-events: none; }
+
+/* Profilbild zuschneiden */
+.crop-stage { position: relative; width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 20px; background: #000; touch-action: none; cursor: grab; }
+.crop-stage img { position: absolute; left: 0; top: 0; max-width: none; user-select: none; -webkit-user-select: none; pointer-events: none; will-change: transform; }
+.crop-mask { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(0, 0, 0, .45); pointer-events: none; }
+.crop-zoom { width: 100%; accent-color: var(--accent); }
+.center { text-align: center; }

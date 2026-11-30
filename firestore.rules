@@ -16,13 +16,49 @@ service cloud.firestore {
         && request.resource.data.uid == uid
         && request.resource.data.usernameLower is string
         && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower)).data.uid == uid;
-      allow update: if isMe(uid) && changed().hasOnly(['stats']);
+      // Eigenes Profil ändern: Statistik und die öffentlichen Profilangaben – jeweils geprüft
+      allow update: if isMe(uid)
+        && changed().hasOnly(['stats', 'displayName', 'photo', 'color', 'emoji', 'pronouns', 'sexuality', 'penis'])
+        && validPublicProfile(request.resource.data);
       allow delete: if false;
 
       // Einzelne Einträge: nur für einen selbst
       match /goons/{goonId} {
         allow read, write: if isMe(uid);
       }
+
+      // Private Profilangaben (Sexualität, Penisgröße, Pronomen samt Sichtbarkeit): NUR für einen selbst.
+      // Öffentlich gestellte Angaben stehen zusätzlich im Profil oben.
+      match /private/{docId} {
+        allow read: if isMe(uid) && docId == 'profile';
+        allow create, update: if isMe(uid) && docId == 'profile'
+          && request.resource.data.keys().hasOnly(['pronouns', 'sexuality', 'penis', 'vis'])
+          && (!('pronouns' in request.resource.data) || request.resource.data.pronouns == null || (request.resource.data.pronouns is string && request.resource.data.pronouns.size() <= 30))
+          && (!('sexuality' in request.resource.data) || request.resource.data.sexuality == null || request.resource.data.sexuality in ['hetero', 'schwul', 'bi'])
+          && (!('penis' in request.resource.data) || request.resource.data.penis == null || (request.resource.data.penis is number && request.resource.data.penis >= 1 && request.resource.data.penis <= 40))
+          && (!('vis' in request.resource.data) || request.resource.data.vis is map);
+        allow delete: if isMe(uid);
+      }
+    }
+
+    // Öffentliche Profilangaben – fehlt ein Feld, ist es privat bzw. nicht angegeben
+    function validPublicProfile(d) {
+      return (!('displayName' in d) || (d.displayName is string && d.displayName.size() <= 30))
+        && (!('photo' in d) || d.photo == null || (d.photo is string && d.photo.size() < 200000 && d.photo.matches('^data:image/jpeg;base64,.*')))
+        && (!('color' in d) || (d.color is string && d.color.matches('^#[0-9a-fA-F]{6}$')))
+        && (!('emoji' in d) || (d.emoji is string && d.emoji.size() <= 16))
+        && (!('pronouns' in d) || (d.pronouns is string && d.pronouns.size() <= 30))
+        && (!('sexuality' in d) || d.sexuality in ['hetero', 'schwul', 'bi'])
+        && (!('penis' in d) || (d.penis is number && d.penis >= 1 && d.penis <= 40));
+    }
+
+    // Online-Status: lesbar für Angemeldete, schreiben nur für einen selbst
+    match /presence/{uid} {
+      allow read: if signedIn();
+      allow write: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'hidden', 'online', 'lastSeen'])
+        && request.resource.data.uid == uid
+        && request.resource.data.hidden is bool;
     }
 
     // Reservierte Benutzernamen (Dokument-ID = Name in Kleinbuchstaben)

@@ -25,6 +25,8 @@ const S = {
   friendships: [],
   profiles: {},      // uid → Profil der Buddys / Anfragenden
   goals: [],
+  priv: {},          // eigene private Profilangaben (nur für mich lesbar)
+  presence: {},      // uid → Online-Status der Buddys
   tab: 'home',
   busy: false,
   search: { q: '', results: [], loading: false },
@@ -34,20 +36,70 @@ const S = {
 };
 let unsubs = [];
 let unwatchProfiles = () => {};
+let unwatchPresence = () => {};
 let watchedUids = '';
+let dataStarted = false;
 
 // ─── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const haptic = (ms = 8) => { try { navigator.vibrate?.(ms); } catch { /* egal */ } };
-const COLORS = ['#0d8f9a', '#7b3fbf', '#ff8a3d', '#2fb350', '#35a6ff', '#e0a800', '#d94fd0', '#ff5c7a'];
-function avatar(p, cls = '') {
-  const name = p?.username || '?';
-  let h = 0; for (const ch of p?.uid || name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return `<span class="avatar ${cls}" style="background:${COLORS[h % COLORS.length]}" title="@${esc(name)}">${esc(name[0])}</span>`;
+// Persönliche Farbe und Emoji – dieselbe Auswahl wie im Vermietertagebuch
+const MEMBER_EMOJIS = ['😀', '😎', '🥰', '🤓', '🦊', '🐼', '🐨', '🦁', '🐸', '🐙', '🦄', '🐝', '🐱', '🐶', '🌻', '🌈', '⭐', '🍕', '☕', '🎸', '👑', '💜', '🌸', '🍀'];
+const MEMBER_COLORS = ['#ff6b6b', '#ff922b', '#fcc419', '#51cf66', '#20c997', '#339af0', '#5c7cfa', '#cc5de8', '#f06595', '#868e96'];
+const SEXUALITY = { hetero: 'Hetero', schwul: 'Schwul', bi: 'Bi' };
+const PRONOUN_SUGGESTIONS = ['er/ihm', 'sie/ihr', 'they/them', 'er/sie'];
+/** Standardfarbe aus der Nutzer-ID (solange man selbst keine gewählt hat) */
+function colorOf(p) {
+  if (p?.color) return p.color;
+  let h = 0; for (const ch of p?.uid || p?.username || '?') h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return MEMBER_COLORS[h % MEMBER_COLORS.length];
 }
+/** Profilbild: Foto, sonst Emoji bzw. Anfangsbuchstabe auf der persönlichen Farbe; grüner Punkt = online */
+function avatar(p, cls = '') {
+  const name = dn(p);
+  const dot = p?.uid && p.uid !== S.user?.uid && presenceOf(p.uid)?.online ? '<i class="online-dot" aria-label="online"></i>' : '';
+  if (p?.photo) return `<span class="avatar photo ${cls}" role="img" aria-label="${esc(name)}" title="${esc(name)}" style="background-color:${colorOf(p)};background-image:url(${esc(p.photo)})">${dot}</span>`;
+  const sym = p?.emoji || (p?.displayName || p?.username || '?')[0];
+  return `<span class="avatar ${p?.emoji ? 'emoji' : ''} ${cls}" style="background:${colorOf(p)}" title="${esc(name)}">${esc(sym)}${dot}</span>`;
+}
+/** Anzeigename, sonst @Benutzername */
+const dn = (p) => (p?.displayName ? p.displayName : '@' + (p?.username || '…'));
 const profile = (uid) => (uid === S.user?.uid ? S.me : S.profiles[uid]) || { uid, username: '…' };
-const nameOf = (uid) => (uid === S.user?.uid ? 'Du' : '@' + profile(uid).username);
+const nameOf = (uid) => (uid === S.user?.uid ? 'Du' : dn(profile(uid)));
+
+// ─── Online-Status (wie im Vermietertagebuch) ─────────────────────────────────
+// Jede:r meldet einmal pro Minute „bin da“. Bleibt das länger als PRESENCE_TTL aus, gilt man als offline.
+const PRESENCE_TTL = 150e3;
+const presenceHidden = () => LS.get('presenceOff', false);
+function presenceOf(uid) {
+  const p = S.presence[uid];
+  if (!p || p.hidden || !p.lastSeen) return null;
+  return { online: !!p.online && Date.now() - p.lastSeen < PRESENCE_TTL, lastSeen: p.lastSeen };
+}
+function lastSeenLabel(ts) {
+  const diff = Date.now() - ts;
+  if (diff < 60e3) return 'gerade eben';
+  if (diff < 3600e3) return `vor ${Math.floor(diff / 60e3)} Min.`;
+  const t = new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const n = daysBetween(dayKey(ts), dayKey());
+  if (n === 0) return `heute um ${t}`;
+  if (n === 1) return `gestern um ${t}`;
+  return `am ${new Date(ts).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`;
+}
+function presenceText(uid) {
+  if (uid === S.user?.uid) return presenceHidden() ? '<span class="presence off">Status verborgen</span>' : '<span class="presence on">Online</span>';
+  const p = presenceOf(uid);
+  if (!p) return '';
+  return p.online ? '<span class="presence on">Online</span>' : `<span class="presence">Zuletzt online ${lastSeenLabel(p.lastSeen)}</span>`;
+}
+function beat(online = true) {
+  if (!S.live || !S.user || !S.me) return;
+  db.setPresence(S.user.uid, { hidden: presenceHidden(), online });
+}
+setInterval(() => { if (!document.hidden) beat(true); }, 60e3);
+document.addEventListener('visibilitychange', () => beat(!document.hidden));
+addEventListener('pagehide', () => beat(false));
 
 function ago(ts) {
   if (!ts) return 'noch nie';
@@ -277,7 +329,7 @@ function saveSnapshot() {
     LS.set(SNAP_KEY, {
       v: 1, uid: S.user.uid, email: S.user.email || '', tab: S.tab, me: S.me,
       goons: S.goons.slice(0, 400).map((g) => ({ id: g.id, day: g.day, at: g.at })),
-      friendships: S.friendships, profiles: S.profiles, goals: S.goals,
+      friendships: S.friendships, profiles: S.profiles, goals: S.goals, priv: S.priv,
     });
   }, 800);
 }
@@ -286,7 +338,7 @@ function restoreSnapshot() {
   if (!c || c.v !== 1 || !c.uid || !c.me) return false;
   Object.assign(S, {
     user: { uid: c.uid, email: c.email }, me: c.me, goons: c.goons || [], friendships: c.friendships || [],
-    profiles: c.profiles || {}, goals: c.goals || [], tab: c.tab || 'home', fromSnapshot: true,
+    profiles: c.profiles || {}, goals: c.goals || [], priv: c.priv || {}, tab: c.tab || 'home', fromSnapshot: true,
   });
   return true;
 }
@@ -334,7 +386,7 @@ async function start() {
   db.onAuth((user) => {
     closeDialog();
     unsubs.forEach((u) => u()); unsubs = [];
-    unwatchProfiles(); watchedUids = '';
+    unwatchProfiles(); unwatchPresence(); watchedUids = ''; dataStarted = false;
     // Derselbe Nutzer wie im gespeicherten Stand: Anzeige stehen lassen, nur die Live-Daten anschließen
     const same = user && S.fromSnapshot && S.user?.uid === user.uid;
     S.fromSnapshot = false;
@@ -343,20 +395,23 @@ async function start() {
       S.user = user;
     } else {
       lastHtml = '';
-      Object.assign(S, { user, me: undefined, goons: [], friendships: [], profiles: {}, goals: [] });
+      Object.assign(S, { user, me: undefined, goons: [], friendships: [], profiles: {}, goals: [], priv: {}, presence: {} });
       if (!user) { clearSnapshot(); return renderAuth(); }
       showDock(false);
       $app.innerHTML = '';
     }
-    unsubs.push(db.watchMe(user.uid, (me) => { S.me = me; render(); }));
+    unsubs.push(db.watchMe(user.uid, (me) => { const first = !S.me && me; S.me = me; if (first) beat(true); render(); }));
   });
 }
 
 /** Läuft, sobald ein Profil existiert (und Firebase bereit ist) */
 function startData() {
-  if (!S.live || unsubs.length > 1) return;
+  if (!S.live || dataStarted) return;
+  dataStarted = true;
   const uid = S.user.uid;
+  beat(true);
   unsubs.push(
+    db.watchPrivate(uid, (d) => { S.priv = d || {}; render(); }),
     db.watchMyGoons(uid, (g) => { S.goons = g; render(); }),
     db.watchFriendships(uid, (f) => { S.friendships = f; syncProfiles(); render(); }),
     db.watchGoals(uid, (g) => { S.goals = g; syncProfiles(); checkCelebrations(); render(); }),
@@ -374,8 +429,9 @@ function syncProfiles() {
   const key = uids.join(',');
   if (key === watchedUids) return;
   watchedUids = key;
-  unwatchProfiles();
+  unwatchProfiles(); unwatchPresence();
   unwatchProfiles = db.watchUsers(uids, (p) => { S.profiles = p; render(); });
+  unwatchPresence = db.watchPresence(uids, (p) => { S.presence = p; render(); });
 }
 
 function checkCelebrations() {
@@ -742,7 +798,7 @@ function viewHome() {
 
   const activeGoals = S.goals.filter((g) => goalStatus(g, today).state === 'active');
   return `
-    ${header(fmtLong(today), `${greeting()}, ${esc(S.me.username)} 👋`, `<button class="me-btn" type="button" data-go="profile" aria-label="Profil">${avatar(S.me)}</button>`)}
+    ${header(fmtLong(today), `${greeting()}, ${esc(S.me.displayName || S.me.username)} 👋`, `<button class="me-btn" type="button" data-go="profile" aria-label="Profil">${avatar(S.me)}</button>`)}
     <section class="goon-wrap">
       <div class="goon-stage" id="goonStage">
         <div class="goon-glow"></div>
@@ -843,12 +899,12 @@ function viewBuddies() {
       <div id="results">${searchResultsHtml()}</div>
     </section>
     ${incoming.length ? `<h2 class="section-title">Anfragen an dich</h2><section class="card list">${incoming.map((u) => `
-      <div class="item">${avatar(profile(u))}<div class="grow"><div class="name">@${esc(profile(u).username)}</div><div class="sub">möchte dein Goon Buddy sein</div></div>
+      <div class="item tap" data-profile="${u}">${avatar(profile(u))}<div class="grow"><div class="name">${esc(dn(profile(u)))}</div><div class="sub">möchte dein Goon Buddy sein</div></div>
       <button class="btn sm" data-accept="${u}">Annehmen</button><button class="btn sm ghost" data-remove="${u}" data-kind="decline" aria-label="Ablehnen">✕</button></div>`).join('')}</section>` : ''}
     <h2 class="section-title">Rangliste</h2>
     <section class="card list">
-      ${board.map((b, i) => `<div class="item ${b.u === me ? 'me' : ''}"><span class="rank">${i + 1}</span>${avatar(b.p)}
-        <div class="grow"><div class="name">${b.u === me ? 'Du' : '@' + esc(b.p.username)}</div>
+      ${board.map((b, i) => `<div class="item tap ${b.u === me ? 'me' : ''}" data-profile="${b.u}"><span class="rank">${i + 1}</span>${avatar(b.p)}
+        <div class="grow"><div class="name">${b.u === me ? 'Du' : esc(dn(b.p))}</div>
           <div class="sub">${b.p.stats?.lastDay === today ? '✓ heute dabei' : 'zuletzt ' + ago(b.p.stats?.lastGoonAt)} · ${b.p.stats?.total || 0}× gesamt</div></div>
         <span class="badge flame">🔥 ${b.s}</span>
         ${b.u === me ? '' : `<button class="btn sm link" data-remove="${b.u}" data-kind="remove" aria-label="Buddy entfernen">⋯</button>`}</div>`).join('')}
@@ -869,7 +925,7 @@ function searchResultsHtml() {
   return `<div class="list">${sr.results.map((p) => {
     const rel = relationTo(p.uid);
     const action = { none: `<button class="btn sm" data-req="${p.uid}">Anfragen</button>`, sent: '<span class="badge">Angefragt</span>', received: `<button class="btn sm" data-accept="${p.uid}">Annehmen</button>`, buddy: '<span class="badge ok">Buddy ✓</span>' }[rel];
-    return `<div class="item">${avatar(p)}<div class="grow"><div class="name">@${esc(p.username)}</div><div class="sub">🔥 ${liveStreak(p.stats, today)}</div></div>${action}</div>`;
+    return `<div class="item tap" data-profile="${p.uid}">${avatar(p)}<div class="grow"><div class="name">${esc(dn(p))}</div><div class="sub">🔥 ${liveStreak(p.stats, today)}</div></div>${action}</div>`;
   }).join('')}</div>`;
 }
 /** Nur die Trefferliste erneuern – das Eingabefeld bleibt, Tastatur und Cursor bleiben ruhig */
@@ -903,6 +959,13 @@ bind.buddies = () => {
 };
 
 function bindBuddyActions(root) {
+  // Zeile antippen → Profil ansehen (Knöpfe in der Zeile behalten ihre eigene Aufgabe)
+  $$('[data-profile]', root).forEach((el) => el.onclick = (e) => {
+    if (e.target.closest('button')) return;
+    const u = el.dataset.profile;
+    if (u === S.user.uid) return switchTab('profile');
+    openBuddyProfile(u, S.profiles[u] || S.search.results.find((x) => x.uid === u));
+  });
   $$('[data-req]', root).forEach((b) => b.onclick = async () => {
     b.disabled = true;
     try { await db.requestBuddy(S.user.uid, b.dataset.req); toast('Anfrage gesendet 📨'); } catch (e) { console.error(e); toast('Anfrage konnte nicht gesendet werden.'); b.disabled = false; }
@@ -1028,6 +1091,195 @@ function openGoalDialog() {
 }
 
 // ── Profil ──
+const toggle = (id, label, checked) => `<label class="toggle-row" for="${id}"><span>${label}</span><span class="switch"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''}><span></span></span></label>`;
+const fmtCm = (n) => `${String(Math.round(n * 10) / 10).replace('.', ',')} cm`;
+
+/** Persönliche Angaben als kleine Kacheln. own = eigene (mit Sichtbarkeit), sonst nur öffentliche Angaben */
+function factsHtml(d, own) {
+  const rows = [
+    ['pronouns', 'Pronomen', d.pronouns ? esc(d.pronouns) : ''],
+    ['sexuality', 'Sexualität', d.sexuality ? SEXUALITY[d.sexuality] || '' : ''],
+    ['penis', 'Penisgröße', d.penis ? fmtCm(d.penis) : ''],
+  ].filter(([, , v]) => v);
+  if (!rows.length) return own ? '<p class="small muted ph-hint">Noch keine persönlichen Angaben – tipp auf „Profil bearbeiten“.</p>' : '';
+  return `<div class="facts">${rows.map(([k, l, v]) => `<div class="fact"><span class="fl">${l}</span><b>${v}</b>${own ? `<span class="fv ${d.vis?.[k] ? 'pub' : ''}">${d.vis?.[k] ? '🌍 öffentlich' : '🔒 privat'}</span>` : ''}</div>`).join('')}</div>`;
+}
+
+// ── Profil bearbeiten ──
+function openProfileDialog() {
+  const me = S.me; const pr = S.priv || {};
+  const v = {
+    displayName: me.displayName || '', photo: me.photo || null, color: colorOf(me), emoji: me.emoji || '',
+    pronouns: pr.pronouns || '', sexuality: pr.sexuality || '', penis: pr.penis ?? '',
+    vis: { pronouns: !!pr.vis?.pronouns, sexuality: !!pr.vis?.sexuality, penis: !!pr.vis?.penis },
+  };
+  const visBtn = (k) => `<button type="button" class="vis ${v.vis[k] ? 'pub' : ''}" data-vis="${k}" aria-pressed="${v.vis[k]}">${v.vis[k] ? '🌍 Öffentlich' : '🔒 Privat'}</button>`;
+  const preview = () => avatar({ ...me, ...v, uid: me.uid }, 'xl');
+  const draw = () => {
+    $dialog.innerHTML = `<form class="dlg" id="profForm" novalidate>
+      <h3>Profil bearbeiten</h3>
+      <div class="pf-photo"><div id="pfPrev">${preview()}</div>
+        <div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap">
+          <label class="btn sm ghost">📷 ${v.photo ? 'Foto ändern' : 'Profilbild wählen'}<input type="file" id="pfFile" accept="image/*" hidden></label>
+          ${v.photo ? '<button type="button" class="btn sm danger" id="pfDel">Entfernen</button>' : ''}
+        </div></div>
+      <label class="field"><span>Anzeigename</span><input class="input" name="displayName" maxlength="30" placeholder="So sehen dich deine Buddys" value="${esc(v.displayName)}"></label>
+      <p class="small muted" style="margin:-6px 4px 0">Dein Benutzername bleibt @${esc(me.username)} – darüber finden dich andere.</p>
+      <div class="stack" style="gap:8px"><span class="field-label">Emoji</span>
+        <div class="emoji-pick">${MEMBER_EMOJIS.map((e) => `<button type="button" class="${e === v.emoji ? 'on' : ''}" data-e="${e}">${e}</button>`).join('')}</div></div>
+      <div class="stack" style="gap:8px"><span class="field-label">Farbe</span>
+        <div class="swatches">${MEMBER_COLORS.map((c) => `<button type="button" class="swatch ${c === v.color ? 'on' : ''}" style="--c:${c}" data-c="${c}" aria-label="Farbe ${c}"></button>`).join('')}</div></div>
+
+      <div class="pf-sep"><b>Persönliches</b><span class="small muted">Standardmäßig privat – nur du siehst es. Mit „Öffentlich“ sehen es alle, die dein Profil öffnen.</span></div>
+      <div class="pf-field"><div class="row between"><span class="field-label">Pronomen</span>${visBtn('pronouns')}</div>
+        <input class="input" name="pronouns" maxlength="30" placeholder="z. B. er/ihm" value="${esc(v.pronouns)}">
+        <div class="chips">${PRONOUN_SUGGESTIONS.map((x) => `<button type="button" class="chip ${v.pronouns === x ? 'on' : ''}" data-pron="${x}">${x}</button>`).join('')}</div></div>
+      <div class="pf-field"><div class="row between"><span class="field-label">Sexualität</span>${visBtn('sexuality')}</div>
+        <div class="chips">${[['', 'Keine Angabe'], ...Object.entries(SEXUALITY)].map(([k, l]) => `<button type="button" class="chip ${v.sexuality === k ? 'on' : ''}" data-sex="${k}">${l}</button>`).join('')}</div></div>
+      <div class="pf-field"><div class="row between"><span class="field-label">Penisgröße</span>${visBtn('penis')}</div>
+        <div class="unit-input"><input class="input" name="penis" inputmode="decimal" placeholder="z. B. 15" value="${v.penis === '' ? '' : esc(String(v.penis).replace('.', ','))}"><span>cm</span></div></div>
+
+      <div class="err" id="pfErr"></div>
+      <div class="actions"><button type="button" class="btn ghost" id="pfCancel">Abbrechen</button><button class="btn" type="submit">Speichern</button></div>
+    </form>`;
+    const f = $('#profForm', $dialog);
+    const keep = () => { v.displayName = f.displayName.value; v.pronouns = f.pronouns.value; v.penis = f.penis.value.trim(); };
+    const redraw = () => { keep(); const y = $dialog.scrollTop; draw(); $dialog.scrollTop = y; };
+    f.addEventListener('click', (e) => {
+      const em = e.target.closest('[data-e]'); if (em) { v.emoji = v.emoji === em.dataset.e ? '' : em.dataset.e; return redraw(); }
+      const c = e.target.closest('[data-c]'); if (c) { v.color = c.dataset.c; return redraw(); }
+      const pn = e.target.closest('[data-pron]'); if (pn) { keep(); v.pronouns = pn.dataset.pron; return redraw(); }
+      const sx = e.target.closest('[data-sex]'); if (sx) { v.sexuality = sx.dataset.sex; return redraw(); }
+      const vb = e.target.closest('[data-vis]'); if (vb) { haptic(6); v.vis[vb.dataset.vis] = !v.vis[vb.dataset.vis]; return redraw(); }
+    });
+    $('#pfFile', f).onchange = async (e) => {
+      const file = e.target.files[0]; e.target.value = '';
+      if (!file) return;
+      keep();
+      const photo = await cropPhoto(file);
+      if (photo) v.photo = photo;
+      draw();
+    };
+    $('#pfDel', f)?.addEventListener('click', () => { keep(); v.photo = null; draw(); });
+    $('#pfCancel', f).onclick = () => closeDialog();
+    f.onsubmit = async (e) => {
+      e.preventDefault(); keep();
+      const err = $('#pfErr', f);
+      let penis = null;
+      if (v.penis !== '') {
+        penis = Number(String(v.penis).replace(',', '.'));
+        if (!Number.isFinite(penis) || penis < 1 || penis > 40) { err.textContent = 'Bitte gib die Penisgröße in cm zwischen 1 und 40 an.'; return; }
+        penis = Math.round(penis * 10) / 10;
+      }
+      const btn = f.querySelector('[type=submit]'); btn.disabled = true; err.textContent = '';
+      try {
+        await db.saveProfile(S.user.uid, { ...v, pronouns: v.pronouns.trim() || null, sexuality: v.sexuality || null, penis });
+        closeDialog();
+        toast('Profil gespeichert ✓');
+      } catch (ex) {
+        console.error(ex);
+        err.textContent = ex?.code === 'permission-denied'
+          ? 'Speichern nicht erlaubt: Bitte die neuen Sicherheitsregeln in Firebase veröffentlichen (Firestore → Regeln).'
+          : 'Das Profil konnte nicht gespeichert werden. Versuch es gleich noch mal.';
+        btn.disabled = false;
+      }
+    };
+  };
+  closeDialog();
+  draw();
+  $dialog.onclose = null;
+  openDialog();
+}
+
+/** Profilbild zuschneiden (wie im Vermietertagebuch): verschieben, zoomen (Regler, zwei Finger, Mausrad).
+ *  Liefert ein quadratisches JPEG (320 px) als Data-URL oder null. Läuft im offenen Fenster. */
+function cropPhoto(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); toast('⚠️ Dieses Bild kann nicht geöffnet werden'); resolve(null); };
+    img.onload = () => {
+      const done = (val) => { URL.revokeObjectURL(url); resolve(val); };
+      $dialog.innerHTML = `<div class="dlg">
+        <h3>Profilbild zuschneiden</h3>
+        <p class="small muted center">Verschieben mit dem Finger, zoomen mit dem Regler oder zwei Fingern.</p>
+        <div class="crop-stage" id="cs"><img id="ci" alt="" draggable="false"><div class="crop-mask"></div></div>
+        <input type="range" id="cz" class="crop-zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom">
+        <div class="actions"><button type="button" class="btn ghost" id="cno">Abbrechen</button><button type="button" class="btn" id="cok">Übernehmen</button></div>
+      </div>`;
+      const stage = $('#cs', $dialog), el = $('#ci', $dialog), zoomIn = $('#cz', $dialog);
+      el.src = url;
+      const W = img.naturalWidth, H = img.naturalHeight;
+      let Sz = stage.clientWidth || 280, z = 1, ox = 0, oy = 0;
+      const base = () => Sz / Math.min(W, H);
+      const clamp = () => {
+        const dw = W * base() * z, dh = H * base() * z;
+        ox = Math.max(-(dw - Sz) / 2, Math.min((dw - Sz) / 2, ox));
+        oy = Math.max(-(dh - Sz) / 2, Math.min((dh - Sz) / 2, oy));
+      };
+      const drawImg = () => {
+        clamp();
+        const dw = W * base() * z, dh = H * base() * z;
+        el.style.width = `${dw}px`; el.style.height = `${dh}px`;
+        el.style.transform = `translate3d(${(Sz - dw) / 2 + ox}px, ${(Sz - dh) / 2 + oy}px, 0)`;
+      };
+      const setZoom = (nz) => { z = Math.max(1, Math.min(4, nz)); zoomIn.value = z; drawImg(); };
+      requestAnimationFrame(() => { Sz = stage.clientWidth || Sz; drawImg(); });
+      drawImg();
+      zoomIn.oninput = () => setZoom(+zoomIn.value);
+      stage.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); setZoom(z * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); }, { passive: false });
+      const pts = new Map(); let pinch = null;
+      stage.addEventListener('pointerdown', (e) => {
+        try { stage.setPointerCapture(e.pointerId); } catch { /* egal */ }
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z }; }
+      });
+      stage.addEventListener('pointermove', (e) => {
+        const prev = pts.get(e.pointerId); if (!prev) return;
+        const cur = { x: e.clientX, y: e.clientY }; pts.set(e.pointerId, cur);
+        if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; setZoom(pinch.z * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d)); }
+        else if (pts.size === 1) { ox += cur.x - prev.x; oy += cur.y - prev.y; drawImg(); }
+      });
+      const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      $('#cno', $dialog).onclick = () => done(null);
+      $('#cok', $dialog).onclick = () => {
+        const k = base() * z, dw = W * k, dh = H * k;
+        const left = (Sz - dw) / 2 + ox, top = (Sz - dh) / 2 + oy;
+        const c = document.createElement('canvas'); c.width = c.height = 320;
+        const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, -left / k, -top / k, Sz / k, Sz / k, 0, 0, 320, 320);
+        done(c.toDataURL('image/jpeg', 0.86));
+      };
+    };
+    img.src = url;
+  });
+}
+
+// ── Profil eines Buddys ansehen ──
+function openBuddyProfile(uid, obj) {
+  const p = obj || profile(uid);
+  const st = p.stats || {};
+  closeDialog();
+  $dialog.innerHTML = `<div class="dlg">
+    <div class="profile-hero in-dlg">
+      ${avatar(p, 'xl')}
+      <div class="ph-name">${esc(p.displayName || p.username)}</div>
+      <div class="ph-sub">@${esc(p.username)}${p.pronouns ? ` · ${esc(p.pronouns)}` : ''}</div>
+      <div class="ph-status">${presenceText(uid)}</div>
+      ${factsHtml(p, false)}
+    </div>
+    <div class="stats">
+      <div class="card stat"><b>🔥 ${liveStreak(st, dayKey())}</b><span>Aktuelle Streak</span></div>
+      <div class="card stat"><b>${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
+    </div>
+    <div class="actions"><button type="button" class="btn ghost" id="bpClose">Schließen</button></div>
+  </div>`;
+  $('#bpClose', $dialog).onclick = () => closeDialog();
+  $dialog.onclose = null;
+  openDialog();
+}
+
 function viewProfile() {
   const today = dayKey();
   const st = S.me.stats || {};
@@ -1049,7 +1301,14 @@ function viewProfile() {
 
   return `
     ${header('Du', 'Profil')}
-    <section class="card row">${avatar(S.me, 'lg')}<div class="grow"><div class="name" style="font-weight:750;font-size:18px">@${esc(S.me.username)}</div><div class="muted small">${esc(S.user.email || '')}</div></div></section>
+    <section class="card profile-hero">
+      ${avatar(S.me, 'xl')}
+      <div class="ph-name">${esc(S.me.displayName || S.me.username)}</div>
+      <div class="ph-sub">@${esc(S.me.username)}${S.priv.pronouns ? ` · ${esc(S.priv.pronouns)}` : ''}</div>
+      <div class="ph-status">${presenceText(S.user.uid)}</div>
+      ${factsHtml(S.priv, true)}
+      <button class="btn ghost sm" id="editProfile" type="button">✏️ Profil bearbeiten</button>
+    </section>
     <section class="stats">
       <div class="card stat"><b>🔥 ${liveStreak(st, today)}</b><span>Aktuelle Streak</span></div>
       <div class="card stat"><b>🏆 ${st.best || 0}</b><span>Längste Streak</span></div>
@@ -1057,6 +1316,10 @@ function viewProfile() {
       <div class="card stat"><b>${thisWeek}</b><span>Letzte 7 Tage</span></div>
     </section>
     <section class="card stack"><div class="row between"><b>Verlauf</b><span class="muted small">${plural(activeDays, 'aktiver Tag', 'aktive Tage')}</span></div><div class="heat">${cells}</div></section>
+
+    <h2 class="section-title">Privatsphäre</h2>
+    ${toggle('presenceOn', '🟢 Online-Status anzeigen', !presenceHidden())}
+    <p class="small muted" style="margin:-6px 6px 0">Wenn aus, sehen deine Buddys nicht, ob du gerade online bist oder wann du zuletzt da warst.</p>
 
     <h2 class="section-title">Darstellung</h2>
     ${seg([['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']], LS.get('theme', 'auto'), 'theme')}
@@ -1073,6 +1336,13 @@ function viewProfile() {
 }
 
 bind.profile = () => {
+  $('#editProfile').onclick = openProfileDialog;
+  $('#presenceOn').onchange = (e) => {
+    LS.set('presenceOff', !e.target.checked);
+    beat(true);
+    toast(e.target.checked ? '🟢 Deine Buddys sehen jetzt, wann du online bist' : '🙈 Dein Online-Status ist jetzt verborgen');
+    render();
+  };
   $('#logout').onclick = async () => {
     if (await confirmDialog('Abmelden?', 'Du kannst dich jederzeit wieder anmelden.', 'Abmelden')) db.signOut();
   };
