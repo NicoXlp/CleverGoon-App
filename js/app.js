@@ -1887,6 +1887,56 @@ function openBuddyProfile(uid, obj) {
   });
 }
 
+/* ── Monatsansicht im Verlauf: Kalender mit Blättern, Tage nach Anzahl eingefärbt, Tippen zeigt die Sessions ── */
+let calMonth = null; // 'JJJJ-MM' oder null = aktueller Monat
+const WD_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+function monthCal(perDay, today) {
+  const cur = today.slice(0, 7);
+  const oldest = S.goons.length ? S.goons[S.goons.length - 1].day.slice(0, 7) : cur;
+  const m = calMonth && calMonth <= cur && calMonth >= oldest ? calMonth : cur;
+  const [y, mo] = m.split('-').map(Number);
+  const daysIn = new Date(y, mo, 0).getDate();
+  const lead = (new Date(y, mo - 1, 1).getDay() + 6) % 7;
+  const label = new Date(y, mo - 1, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  let total = 0, active = 0;
+  const days = Array.from({ length: daysIn }, (_, i) => {
+    const key = `${m}-${String(i + 1).padStart(2, '0')}`;
+    const n = perDay[key] || 0;
+    total += n; if (n) active++;
+    const l = n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : 3;
+    const cls = [key === today ? 'today' : '', key > today ? 'future' : ''].join(' ').trim();
+    return n
+      ? `<button type="button" class="cal-day ${cls}" data-l="${l}" data-calday="${key}" aria-label="${fmtDate(key)}: ${plural(n, 'Goon-Session', 'Goon-Sessions')}"><span>${i + 1}</span>${n > 1 ? `<b>${n}×</b>` : ''}</button>`
+      : `<span class="cal-day ${cls}" data-l="0"><span>${i + 1}</span></span>`;
+  });
+  return `<div class="cal" id="cal">
+    <div class="cal-head">
+      <button type="button" class="cal-nav" data-calnav="-1" aria-label="Vorheriger Monat" ${m <= oldest ? 'disabled' : ''}>‹</button>
+      <div class="cal-title"><b>${label}</b><span class="small muted">${total ? `${plural(total, 'Goon-Session', 'Goon-Sessions')} an ${plural(active, 'Tag', 'Tagen')}` : 'Keine Goon-Sessions'}</span></div>
+      <button type="button" class="cal-nav" data-calnav="1" aria-label="Nächster Monat" ${m >= cur ? 'disabled' : ''}>›</button>
+    </div>
+    <div class="cal-grid">${WD_SHORT.map((d) => `<span class="cal-wd">${d}</span>`).join('')}${'<span></span>'.repeat(lead)}${days.join('')}</div>
+  </div>`;
+}
+const shiftMonth = (m, by) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + by, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+function openDaySessions(day) {
+  const list = S.goons.filter((g) => g.day === day);
+  if (!list.length) return;
+  const [y, m, d] = day.split('-').map(Number);
+  const title = new Date(y, m - 1, d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  closeDialog();
+  $dialog.innerHTML = `<div class="dlg">
+    <div><h3>${esc(title)}</h3><p class="small muted" style="margin-top:4px">${plural(list.length, 'Goon-Session', 'Goon-Sessions')}</p></div>
+    <div class="card list">${list.map((g) => `<div class="item tap" data-daysess="${g.id}"><div class="grow"><div class="name">${new Date(g.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</div>
+      ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div><span class="chev">›</span></div>`).join('')}</div>
+    <div class="actions"><button type="button" class="btn ghost" id="dayClose">Schließen</button></div>
+  </div>`;
+  $$('[data-daysess]', $dialog).forEach((el) => el.onclick = () => { const g = S.goons.find((x) => x.id === el.dataset.daysess); if (g) openSessionDetails(g); });
+  $('#dayClose', $dialog).onclick = () => closeDialog();
+  $dialog.onclose = null;
+  openDialog();
+}
+
 function viewProfile() {
   const today = dayKey();
   const st = S.me.stats || {};
@@ -1922,7 +1972,7 @@ function viewProfile() {
       <div class="card stat"><b>${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
       <div class="card stat"><b>${thisWeek}</b><span>Letzte 7 Tage</span></div>
     </section>
-    <section class="card stack"><div class="row between"><b>Verlauf</b><span class="muted small">${plural(activeDays, 'aktiver Tag', 'aktive Tage')}</span></div><div class="heat">${cells}</div></section>
+    <section class="card stack"><div class="row between"><b>Verlauf</b><span class="muted small">${plural(activeDays, 'aktiver Tag', 'aktive Tage')}</span></div><div class="heat">${cells}</div>${monthCal(perDay, today)}</section>
 
     <h2 class="section-title">Letzte Goon-Sessions</h2>
     <section class="card list">
@@ -1960,6 +2010,12 @@ function viewProfile() {
 
 bind.profile = () => {
   $('#editProfile').onclick = openProfileDialog;
+  $$('[data-calnav]', $app).forEach((b) => b.onclick = () => {
+    haptic(6);
+    calMonth = shiftMonth(calMonth || dayKey().slice(0, 7), Number(b.dataset.calnav));
+    render();
+  });
+  $$('[data-calday]', $app).forEach((b) => b.onclick = () => openDaySessions(b.dataset.calday));
   $$('[data-sess]', $app).forEach((el) => el.onclick = () => {
     const g = S.goons.find((x) => x.id === el.dataset.sess);
     if (g) openSessionDetails(g);

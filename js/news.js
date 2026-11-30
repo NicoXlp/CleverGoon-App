@@ -21,6 +21,7 @@ export const NEWS = [
     items: [
       { icon: '🐞', title: 'Bugs melden', text: 'Etwas funktioniert nicht? Melde es direkt auf der Startseite unter „Wünsche & Anregungen“.', fb: 'bug', btn: 'Bug melden' },
       { icon: '💡', title: 'Wünsche äußern', text: 'Dir fehlt eine Funktion? Schreib sie auf – sie landet direkt beim Entwickler zum Umsetzen. Du bekommst Bescheid, sobald sich etwas tut.', fb: 'wish', btn: 'Wunsch äußern' },
+      { icon: '📅', title: 'Monatsansicht im Verlauf', text: 'Im Profil zeigt der Verlauf jetzt auch einen Monatskalender: Blättere durch die Monate und tippe auf einen Tag, um die Goon-Sessions dieses Tages zu sehen.', go: 'profile', btn: 'Zum Verlauf' },
       { icon: '🔥', title: 'Streak-Erinnerung', text: 'Hast du bis 22 Uhr noch keine Goon-Session eingetragen, erinnert dich CleverGoon, bevor deine Streak um Mitternacht endet. Unter Profil › Mitteilungen kannst du jede Mitteilungsart einzeln an- und ausschalten.', go: 'profile', btn: 'Zu den Mitteilungen' },
       { icon: '🏠', title: 'Neue Startseite', text: 'Auf einen Blick: Neuigkeiten, deine Buddys, eure Ziele und deine letzten Goon-Sessions.' },
       { icon: '💦', title: 'Details zu jeder Goon-Session', text: 'Nach dem Drücken kannst du festhalten, wie du dich danach fühlst, was dich dazu gebracht hat, ob du einen Orgasmus hattest, wie viel es war und ein Foto. Jede Angabe kannst du privat oder öffentlich stellen. Fertige Sessions findest du unten auf der Startseite und im Profil, dort kannst du sie auch nachträglich ergänzen.' },

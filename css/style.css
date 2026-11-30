@@ -892,3 +892,25 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 .avatar.xs.emoji { font-size: 13px; }
 .avatar.xs .online-dot { display: none; }
 .vis-hint.warn { color: #d97706; font-weight: 600; }
+
+/* Monatsansicht im Verlauf */
+.cal { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--sep); }
+.cal-head, .cal-grid { width: 100%; max-width: 440px; margin-inline: auto; }
+.cal-head { display: flex; align-items: center; gap: 8px; }
+.cal-title { flex: 1; min-width: 0; display: grid; justify-items: center; text-align: center; gap: 1px; }
+.cal-title b { text-transform: capitalize; }
+.cal-nav { width: 36px; height: 36px; border-radius: 50%; background: var(--fill); font-size: 22px; line-height: 1; display: grid; place-items: center; flex: none; color: var(--text); }
+.cal-nav:disabled { opacity: .3; }
+.cal-nav:not(:disabled):active { transform: scale(.92); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.cal-wd { text-align: center; font-size: 11.5px; font-weight: 650; color: var(--text-3); padding-bottom: 2px; }
+.cal-day { position: relative; aspect-ratio: 1; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; font-size: 13.5px; font-weight: 600; background: var(--fill); color: var(--text-2); padding: 0; min-width: 0; }
+.cal-day[data-l="1"] { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); }
+.cal-day[data-l="2"] { background: color-mix(in srgb, var(--accent) 70%, transparent); color: var(--on-accent); }
+.cal-day[data-l="3"] { background: var(--accent-2); color: var(--on-accent); }
+.cal-day.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-day.future { opacity: .35; }
+.cal-day b { font-size: 10px; font-weight: 800; line-height: 1; opacity: .85; margin-top: 1px; }
+button.cal-day { cursor: pointer; }
+button.cal-day:active { transform: scale(.92); }
+@media (min-width: 700px) { .cal-grid { gap: 7px; } .cal-day { font-size: 14.5px; } }
