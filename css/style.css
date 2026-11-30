@@ -883,3 +883,12 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 .btn.disabled { opacity: .5; pointer-events: none; }
 .vis-hint { margin: 0 2px; color: var(--text-2); }
 .vis-hint.pub { color: var(--accent); font-weight: 600; }
+
+/* Wer darf Foto/Video sehen? */
+.aud { display: grid; gap: 8px; }
+.aud .chips { gap: 6px; }
+.aud-chip { display: inline-flex; align-items: center; gap: 6px; padding-left: 6px; }
+.avatar.xs { width: 22px; height: 22px; font-size: 10px; flex: none; box-shadow: none; }
+.avatar.xs.emoji { font-size: 13px; }
+.avatar.xs .online-dot { display: none; }
+.vis-hint.warn { color: #d97706; font-weight: 600; }

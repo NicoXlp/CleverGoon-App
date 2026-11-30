@@ -265,7 +265,7 @@ export async function undoGoon(uid, goonId) {
   });
   // Buddy-Eintrag, Fotos und Video ebenfalls entfernen
   await Promise.all([
-    fs.deleteDoc(sessionRef(goonId)), fs.deleteDoc(privatePhotoRef(uid, goonId)), fs.deleteDoc(publicPhotoRef(goonId)), deleteSessionVideo(goonId),
+    fs.deleteDoc(sessionRef(goonId)), fs.deleteDoc(privatePhotoRef(uid, goonId)), fs.deleteDoc(publicPhotoRef(goonId)), deleteSessionVideo(goonId), syncGrants(uid, goonId, {}),
   ].map((x) => x.catch(() => {})));
 }
 
@@ -292,9 +292,14 @@ export async function saveSessionDetails(uid, goon, d, photo, video) {
   const hasPhoto = photo === undefined ? !!goon.hasPhoto : !!photo;
   const pub = {};
   for (const k of SESSION_FIELDS) if (details.vis[VIS_OF[k]] && details[k] !== null) pub[k] = details[k];
-  if (hasPhoto && details.vis.photo) pub.photo = true;
   const hasVideo = video === undefined ? !!goon.hasVideo : !!video;
-  if (hasVideo && details.vis.video) pub.video = true;
+  // Wer sieht Foto/Video? 'all' = alle Buddys, sonst Liste ausgewählter Buddys (leer = niemand → privat)
+  const aud = { photo: d.aud?.photo ?? 'all', video: d.aud?.video ?? 'all' };
+  for (const k of ['photo', 'video']) if (Array.isArray(aud[k]) && !aud[k].length) details.vis[k] = false;
+  details.aud = aud;
+  // Nur „für alle“ steht im Eintrag für die Buddys – Einzelfreigaben verrät er nicht
+  if (hasPhoto && details.vis.photo && aud.photo === 'all') pub.photo = true;
+  if (hasVideo && details.vis.video && aud.video === 'all') pub.video = true;
   // Privater Teil (muss klappen)
   const batch = fs.writeBatch(db);
   batch.update(fs.doc(goonsCol(uid), goon.id), { details, hasPhoto, hasVideo });
@@ -307,10 +312,15 @@ export async function saveSessionDetails(uid, goon, d, photo, video) {
     b2.set(sessionRef(goon.id), { uid, at: goon.at, day: goon.day, pub });
     if (hasPhoto && details.vis.photo) {
       const ph = photo || (await fs.getDoc(privatePhotoRef(uid, goon.id))).data()?.photo;
-      if (ph) b2.set(publicPhotoRef(goon.id), { uid, photo: ph });
+      if (ph) b2.set(publicPhotoRef(goon.id), { uid, photo: ph, aud: aud.photo === 'all' ? 'all' : 'some' });
     } else b2.delete(publicPhotoRef(goon.id));
     await b2.commit();
   } catch (e) { console.warn('Buddy-Eintrag', e.code || e); }
+  // Einzelfreigaben für ausgewählte Buddys abgleichen
+  const want = {};
+  if (hasPhoto && details.vis.photo && Array.isArray(aud.photo)) aud.photo.forEach((u) => { (want[u] ||= { photo: false, video: false }).photo = true; });
+  if (hasVideo && details.vis.video && Array.isArray(aud.video)) aud.video.forEach((u) => { (want[u] ||= { photo: false, video: false }).video = true; });
+  await syncGrants(uid, goon.id, want);
   return pub;
 }
 
@@ -329,8 +339,37 @@ export async function loadPublicSessionPhoto(id) {
 /** Letzte Goon-Sessions eines Buddys (nur öffentliche Angaben), neueste zuerst */
 export async function loadBuddySessions(fid, max = 12) {
   await ready;
-  const snap = await fs.getDocs(fs.query(fs.collection(db, 'sessions'), fs.where('uid', '==', fid), fs.limit(60)));
-  return snap.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => b.at - a.at).slice(0, max);
+  const [snap, grants] = await Promise.all([
+    fs.getDocs(fs.query(fs.collection(db, 'sessions'), fs.where('uid', '==', fid), fs.limit(60))),
+    myGrantsFrom(fid),
+  ]);
+  // Einzeln für mich freigegebene Fotos/Videos ergänzen
+  return snap.docs.map((x) => {
+    const s = { id: x.id, ...x.data() };
+    const g = grants[x.id];
+    if (g) s.pub = { ...s.pub, ...(g.photo ? { photo: true } : {}), ...(g.video ? { video: true } : {}) };
+    return s;
+  }).sort((a, b) => b.at - a.at).slice(0, max);
+}
+
+// ─── Freigaben für einzelne Buddys ─────────────────────────────────────────
+// mediaGrants/{sid}_{viewer}: { owner, sid, viewer, photo, video } – nur Besitzer und Buddy können sie lesen.
+const grantsCol = () => fs.collection(db, 'mediaGrants');
+async function syncGrants(uid, sid, want) {
+  const have = await fs.getDocs(fs.query(grantsCol(), fs.where('owner', '==', uid), fs.where('sid', '==', sid))).catch(() => null);
+  const ops = [];
+  have?.docs.forEach((d) => { if (!want[d.data().viewer]) ops.push(fs.deleteDoc(d.ref)); });
+  for (const [viewer, g] of Object.entries(want)) {
+    const cur = have?.docs.find((d) => d.data().viewer === viewer)?.data();
+    if (!cur || cur.photo !== g.photo || cur.video !== g.video) ops.push(fs.setDoc(fs.doc(grantsCol(), `${sid}_${viewer}`), { owner: uid, sid, viewer, photo: g.photo, video: g.video }));
+  }
+  const res = await Promise.allSettled(ops);
+  res.filter((r) => r.status === 'rejected').forEach((r) => console.warn('Freigabe', r.reason?.code || r.reason));
+}
+/** Welche Sessions eines Buddys hat er mir einzeln freigegeben? → { sid: { photo, video } } */
+async function myGrantsFrom(owner) {
+  const snap = await fs.getDocs(fs.query(grantsCol(), fs.where('viewer', '==', auth.currentUser.uid), fs.where('owner', '==', owner))).catch(() => null);
+  return Object.fromEntries((snap?.docs || []).map((d) => [d.data().sid, d.data()]));
 }
 
 // ─── Videos zu Goon-Sessions ───────────────────────────────────────────────
@@ -341,13 +380,13 @@ const videoRef = (id) => fs.doc(db, 'videos', id);
 const videoChunkRef = (id, i) => fs.doc(db, 'videos', id, 'chunks', String(i));
 const VIDEO_CHUNK = 900000;
 /** Video hochladen (ersetzt ein vorhandenes). onProgress(0…1) */
-export async function saveSessionVideo(uid, goonId, video, isPublic, onProgress = () => {}) {
+export async function saveSessionVideo(uid, goonId, video, isPublic, onProgress = () => {}, aud = 'all') {
   await ready;
   await deleteSessionVideo(goonId).catch(() => {});
   const buf = new Uint8Array(await video.blob.arrayBuffer());
   const n = Math.ceil(buf.length / VIDEO_CHUNK);
   await fs.setDoc(videoRef(goonId), {
-    uid, public: !!isPublic, type: (video.blob.type || 'video/mp4').split(';')[0], size: buf.length, chunks: n,
+    uid, public: !!isPublic, aud: aud === 'all' ? 'all' : 'some', type: (video.blob.type || 'video/mp4').split(';')[0], size: buf.length, chunks: n,
     dur: Math.round((video.dur || 0) * 10) / 10, w: video.w || 0, h: video.h || 0, at: Date.now(),
   });
   try {
@@ -358,7 +397,7 @@ export async function saveSessionVideo(uid, goonId, video, isPublic, onProgress 
   } catch (e) { await deleteSessionVideo(goonId).catch(() => {}); throw e; }
 }
 /** Sichtbarkeit eines vorhandenen Videos ändern */
-export const setVideoPublic = async (goonId, isPublic) => { await ready; return fs.updateDoc(videoRef(goonId), { public: !!isPublic }); };
+export const setVideoPublic = async (goonId, isPublic, aud = 'all') => { await ready; return fs.updateDoc(videoRef(goonId), { public: !!isPublic, aud: aud === 'all' ? 'all' : 'some' }); };
 /** Video laden (eigenes oder öffentlich gestelltes eines Buddys) → Blob */
 export async function loadSessionVideo(goonId) {
   await ready;

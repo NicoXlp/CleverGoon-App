@@ -82,11 +82,35 @@ service cloud.firestore {
         && (resource == null || resource.data.uid == request.auth.uid);
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
-    // Öffentlich gestellte Fotos einer Goon-Session: lesen nur man selbst und bestätigte Buddys
+    // Freigaben für einzelne Buddys (Foto/Video nur für ausgewählte Buddys): ID = Session-ID + '_' + Buddy-UID.
+    // Lesen dürfen nur der Besitzer und der freigegebene Buddy – andere Buddys erfahren nichts davon.
+    function grantPath(sid) { return /databases/$(database)/documents/mediaGrants/$(sid + '_' + request.auth.uid); }
+    function granted(sid, owner, what) {
+      return exists(grantPath(sid)) && get(grantPath(sid)).data.owner == owner && get(grantPath(sid)).data[what] == true;
+    }
+    // Wer darf ein Foto/Video sehen? Besitzer; Buddys, wenn für alle freigegeben oder einzeln freigegeben
+    function audienceOk(d, sid, what) {
+      return signedIn() && (d.uid == request.auth.uid
+        || (isFriend(d.uid) && (!('aud' in d) || d.aud == 'all' || (d.aud == 'some' && granted(sid, d.uid, what)))));
+    }
+    match /mediaGrants/{gid} {
+      allow read: if signedIn() && (resource.data.owner == request.auth.uid || resource.data.viewer == request.auth.uid);
+      allow create, update: if signedIn() && request.resource.data.owner == request.auth.uid
+        && request.resource.data.keys().hasOnly(['owner', 'sid', 'viewer', 'photo', 'video'])
+        && request.resource.data.sid is string && request.resource.data.viewer is string
+        && gid == request.resource.data.sid + '_' + request.resource.data.viewer
+        && request.resource.data.photo is bool && request.resource.data.video is bool
+        && isFriend(request.resource.data.viewer)
+        && (resource == null || resource.data.owner == request.auth.uid);
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+    }
+
+    // Öffentlich gestellte Fotos einer Goon-Session: lesen man selbst und Buddys (alle oder ausgewählte)
     match /sessionPhotos/{sid} {
-      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isFriend(resource.data.uid));
+      allow read: if audienceOk(resource.data, sid, 'photo');
       allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid', 'photo'])
+        && request.resource.data.keys().hasOnly(['uid', 'photo', 'aud'])
+        && (!('aud' in request.resource.data) || request.resource.data.aud in ['all', 'some'])
         && request.resource.data.photo is string && request.resource.data.photo.size() < 900000
         && request.resource.data.photo.matches('^data:image/jpeg;base64,.*')
         && (resource == null || resource.data.uid == request.auth.uid);
@@ -94,24 +118,26 @@ service cloud.firestore {
     }
     // Videos zu Goon-Sessions: lesen man selbst – bestätigte Buddys nur, wenn öffentlich gestellt.
     // Das Video liegt in Stücken (je höchstens ~900 KB) unter chunks/.
-    function canSeeVideo(v) { return signedIn() && (v.uid == request.auth.uid || (v.public == true && isFriend(v.uid))); }
+    function canSeeVideo(v, vid) { return v.uid == request.auth.uid || (v.public == true && audienceOk(v, vid, 'video')); }
     match /videos/{vid} {
-      allow read: if canSeeVideo(resource.data);
+      allow read: if signedIn() && canSeeVideo(resource.data, vid);
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid', 'public', 'type', 'size', 'chunks', 'dur', 'w', 'h', 'at'])
+        && request.resource.data.keys().hasOnly(['uid', 'public', 'aud', 'type', 'size', 'chunks', 'dur', 'w', 'h', 'at'])
         && request.resource.data.public is bool
+        && (!('aud' in request.resource.data) || request.resource.data.aud in ['all', 'some'])
         && request.resource.data.type is string && request.resource.data.type.matches('^video/(mp4|webm|quicktime)$')
         && request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 9000000
         && request.resource.data.chunks is int && request.resource.data.chunks >= 1 && request.resource.data.chunks <= 10
         && request.resource.data.dur is number && request.resource.data.dur <= 61;
       allow update: if signedIn() && resource.data.uid == request.auth.uid
-        && changed().hasOnly(['public']) && request.resource.data.public is bool;
+        && changed().hasOnly(['public', 'aud']) && request.resource.data.public is bool
+        && (!('aud' in request.resource.data) || request.resource.data.aud in ['all', 'some']);
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
 
       function videoMeta() { return get(/databases/$(database)/documents/videos/$(vid)).data; }
       function videoExists() { return exists(/databases/$(database)/documents/videos/$(vid)); }
       match /chunks/{i} {
-        allow read: if videoExists() && canSeeVideo(videoMeta());
+        allow read: if signedIn() && videoExists() && canSeeVideo(videoMeta(), vid);
         allow create, update: if signedIn() && videoExists() && videoMeta().uid == request.auth.uid
           && i.matches('^[0-9]$') && int(i) < videoMeta().chunks
           && request.resource.data.keys().hasOnly(['data'])

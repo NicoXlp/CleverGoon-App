@@ -984,7 +984,7 @@ function whenLabel(at) {
 function sessionChips(d, { withVis = false, photo = false, video = false } = {}) {
   if (!d) return '';
   const vis = d.vis || {};
-  const lock = (k) => (withVis ? ` <i class="sv">${vis[k] ? '🌍' : '🔒'}</i>` : '');
+  const lock = (k) => (withVis ? ` <i class="sv">${vis[k] ? (Array.isArray(d.aud?.[k]) ? '👥' : '🌍') : '🔒'}</i>` : '');
   const out = [];
   if (d.feeling || d.feelingText) out.push(`<span class="sc">${esc([d.feeling, d.feelingText].filter(Boolean).join(' – '))}${lock('feeling')}</span>`);
   if (d.trigger || d.triggerText) out.push(`<span class="sc">${esc([d.trigger, d.triggerText].filter(Boolean).join(' – '))}${lock('trigger')}</span>`);
@@ -1029,14 +1029,38 @@ function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
     feeling: old.feeling || '', feelingText: old.feelingText || '', trigger: old.trigger || '', triggerText: old.triggerText || '',
     orgasm: old.orgasm ?? null, amount: old.amount || '',
     vis: { ...SESS_VIS_DEFAULT, ...(isNew ? LS.get('sessVis', {}) : {}), ...(old.vis || {}) },
+    // Wer sieht Foto/Video: 'all' = alle Buddys, sonst Liste ausgewählter Buddys
+    aud: { photo: old.aud?.photo ?? 'all', video: old.aud?.video ?? 'all' },
+  };
+  const buddies = acceptedBuddies();
+  for (const k of ['photo', 'video']) if (Array.isArray(v.aud[k])) v.aud[k] = v.aud[k].filter((u) => buddies.includes(u));
+  const audName = (u) => esc(dn(profile(u)));
+  const audRow = (k) => {
+    if (!v.vis[k]) return '';
+    if (!buddies.length) return '<p class="small muted aud-none">Du hast noch keine Buddys.</p>';
+    const all = v.aud[k] === 'all';
+    const sel = new Set(all ? [] : v.aud[k]);
+    return `<div class="aud"><span class="small muted">Wer darf es sehen?</span><div class="chips">
+      <button type="button" class="chip ${all ? 'on' : ''}" data-aud="${k}" data-who="all">👥 Alle Buddys</button>
+      ${buddies.map((u) => `<button type="button" class="chip aud-chip ${sel.has(u) ? 'on' : ''}" data-aud="${k}" data-who="${esc(u)}">${avatar(profile(u), 'xs')}${audName(u)}</button>`).join('')}
+    </div></div>`;
   };
   let photo; // undefined = unverändert, null = entfernen, Data-URL = neu
   let video; // undefined = unverändert, null = entfernen, { blob, dur, w, h } = neu
   let vidUrl = null, vidBusy = '', vidPct = 0;
   const hasVideoNow = () => (video === undefined ? !!goon.hasVideo : !!video);
+  // Öffentlich nur, wenn auch jemand ausgewählt ist
+  const vidPublic = () => !!v.vis.video && (v.aud.video === 'all' || v.aud.video.length > 0);
+  const audKey = (a) => (a === undefined || a === 'all' ? 'all' : [...a].sort().join(','));
   // Neu zeichnen mit den Eingaben aus dem AKTUELLEN Formular (nach langer Wartezeit, z. B. beim Video)
   const refresh = () => { const cf = $('#sessForm', $dialog); if (!$dialog.open || !cf) return; v.feelingText = cf.feelingText.value; v.triggerText = cf.triggerText.value; const y = $('.dlg', $dialog)?.scrollTop || 0; draw(); const d = $('.dlg', $dialog); if (d) d.scrollTop = y; };
-  const visHint = (k, what) => `<p class="small vis-hint ${v.vis[k] ? 'pub' : ''}">${v.vis[k] ? `🌍 Deine Buddys können ${what} sehen.` : `🔒 Nur du siehst ${what}. Tipp oben auf „Privat“, um es deinen Buddys zu zeigen.`}</p>`;
+  const visHint = (k, what) => {
+    if (!v.vis[k]) return `<p class="small vis-hint">🔒 Nur du siehst ${what}. Tipp oben auf „Privat“, um es deinen Buddys zu zeigen.</p>`;
+    if (v.aud[k] === 'all') return `<p class="small vis-hint pub">🌍 Alle deine Buddys können ${what} sehen.</p>`;
+    if (!v.aud[k].length) return `<p class="small vis-hint warn">Niemand ausgewählt – dann siehst nur du ${what}.</p>`;
+    const names = v.aud[k].map(audName);
+    return `<p class="small vis-hint pub">👥 Nur ${names.length > 1 ? names.slice(0, -1).join(', ') + ' und ' + names[names.length - 1] : names[0]} ${names.length > 1 ? 'können' : 'kann'} ${what} sehen.</p>`;
+  };
   let preview = null;
   let notified = !isNew; // Buddys nur bei neuen Sessions benachrichtigen – genau einmal
   const notifyOnce = (pub) => { if (notified) return; notified = true; notifyBuddies(goon, pub || {}); };
@@ -1065,7 +1089,7 @@ function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
 
       <div class="pf-field"><div class="row between"><span class="field-label">Foto</span>${visBtn('photo')}</div>
         ${showPhoto === 'loading' ? '<p class="small muted">Foto wird geladen …</p>' : showPhoto ? `<img class="sess-photo" src="${esc(showPhoto)}" alt="Foto der Goon-Session">` : ''}
-        ${showPhoto ? visHint('photo', 'das Foto') : ''}
+        ${showPhoto && showPhoto !== 'loading' ? audRow('photo') + visHint('photo', 'das Foto') : ''}
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <label class="btn sm ghost">📷 ${showPhoto ? 'Foto ändern' : 'Foto hinzufügen'}<input type="file" id="sessFile" accept="image/*" hidden></label>
           ${showPhoto && showPhoto !== 'loading' ? '<button type="button" class="btn sm danger" id="sessPhotoDel">Entfernen</button>' : ''}
@@ -1074,7 +1098,7 @@ function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
       <div class="pf-field"><div class="row between"><span class="field-label">Video</span>${visBtn('video')}</div>
         ${vidBusy ? `<div class="vid-busy"><p class="small">${esc(vidBusy)}</p><div class="bar"><i style="width:${Math.round(vidPct * 100)}%"></i></div></div>`
           : vidUrl ? videoTag(vidUrl) : hasVid ? '<button type="button" class="btn sm ghost" id="sessVidShow">▶️ Gespeichertes Video ansehen</button>' : ''}
-        ${hasVid && !vidBusy ? visHint('video', 'das Video') : ''}
+        ${hasVid && !vidBusy ? audRow('video') + visHint('video', 'das Video') : ''}
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <label class="btn sm ghost ${vidBusy ? 'disabled' : ''}" id="sessVidPick">🎬 ${hasVid ? 'Video ändern' : 'Video hinzufügen'}<input type="file" id="sessVidFile" accept="video/*" hidden ${vidBusy ? 'disabled' : ''}></label>
           ${hasVid && !vidBusy ? '<button type="button" class="btn sm danger" id="sessVidDel">Entfernen</button>' : ''}
@@ -1095,6 +1119,17 @@ function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
       if (t.dataset.org !== undefined) { const val = t.dataset.org === '1'; v.orgasm = v.orgasm === val ? null : val; return redraw(); }
       if (t.dataset.amt !== undefined) { v.amount = v.amount === t.dataset.amt ? '' : t.dataset.amt; return redraw(); }
       if (t.dataset.vis !== undefined) { haptic(6); v.vis[t.dataset.vis] = !v.vis[t.dataset.vis]; return redraw(); }
+      if (t.dataset.aud !== undefined) {
+        haptic(6);
+        const k = t.dataset.aud, who = t.dataset.who;
+        if (who === 'all') v.aud[k] = 'all';
+        else {
+          const set = new Set(v.aud[k] === 'all' ? [] : v.aud[k]);
+          set.has(who) ? set.delete(who) : set.add(who);
+          v.aud[k] = [...set];
+        }
+        return redraw();
+      }
     });
     $('#sessFile', f).onchange = async (e) => {
       const file = e.target.files[0]; e.target.value = '';
@@ -1148,11 +1183,11 @@ function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
         const d = { ...v, feelingText: v.feelingText.trim(), triggerText: v.triggerText.trim() };
         // Video zuerst: hochladen, entfernen oder nur die Sichtbarkeit ändern
         if (video) {
-          await db.saveSessionVideo(S.user.uid, goon.id, video, v.vis.video, (p) => { btn.textContent = `Video wird hochgeladen … ${Math.round(p * 100)} %`; });
+          await db.saveSessionVideo(S.user.uid, goon.id, video, vidPublic(), (p) => { btn.textContent = `Video wird hochgeladen … ${Math.round(p * 100)} %`; }, v.aud.video);
         } else if (video === null && goon.hasVideo) {
           await db.deleteSessionVideo(goon.id);
-        } else if (video === undefined && goon.hasVideo && !!(goon.details?.vis?.video) !== !!v.vis.video) {
-          await db.setVideoPublic(goon.id, v.vis.video);
+        } else if (video === undefined && goon.hasVideo && (!!(goon.details?.vis?.video) !== vidPublic() || audKey(goon.details?.aud?.video) !== audKey(v.aud.video))) {
+          await db.setVideoPublic(goon.id, vidPublic(), v.aud.video);
         }
         const pub = await db.saveSessionDetails(S.user.uid, goon, d, photo, video === undefined ? undefined : !!video);
         if (isNew) LS.set('sessVis', v.vis); // Sichtbarkeit fürs nächste Mal merken
