@@ -391,7 +391,18 @@ function applyPalette() {
   for (const k in vars) st.setProperty(k, vars[k]);
   LS.set('colors', vars); // für den nächsten Start: index.html setzt die Farben sofort, ohne Aufblitzen
 }
+/* ─── Winterzeit (wie im Vermietertagebuch): Weihnachtsmützen und leiser Schneefall – bis einschließlich 26.12.2026 ───
+   Ab dem 27.12.2026 ist beides automatisch weg (ebenso das Farbschema „Weihnachten“). */
+const XMAS_UNTIL = '2026-12-27';
+const syncSeason = () => document.documentElement.classList.toggle('xmas', dayKey() < XMAS_UNTIL);
+// Schnee: die Ebenen legt index.html an (schon für die Startanimation), hier nur ein- und ausschalten
+function syncSnow() {
+  const want = dayKey() < XMAS_UNTIL && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const el = document.getElementById('snow') || (want ? window.cgSnow?.() : null);
+  if (el) el.hidden = !want;
+}
 function applyTheme() {
+  syncSeason(); syncSnow();
   const t = LS.get('theme', 'auto');
   if (t === 'auto') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.dataset.theme = t;
@@ -2290,7 +2301,7 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installProm
 let lastDay = dayKey();
 let lastGreeting = greeting();
 const newDay = () => {
-  if (dayKey() !== lastDay || greeting() !== lastGreeting) { lastDay = dayKey(); lastGreeting = greeting(); applyPalette(); render(); }
+  if (dayKey() !== lastDay || greeting() !== lastGreeting) { lastDay = dayKey(); lastGreeting = greeting(); syncSeason(); syncSnow(); applyPalette(); render(); }
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
 setInterval(newDay, 60000);

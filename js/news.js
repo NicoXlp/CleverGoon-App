@@ -19,6 +19,9 @@ export const NEWS = [
     date: '2026-11-30',
     label: '✨ Neue Funktionen',
     items: [
+      { icon: '❄️', title: 'Es schneit', text: 'In der ganzen App rieselt jetzt bis zum 26. Dezember leise Schnee – sogar schon in der Startanimation.' },
+      { icon: '🎅', title: 'Weihnachtsmützen', text: 'Passend zum Winter trägt jedes Profilbild bis zum 26. Dezember eine kleine Weihnachtsmütze.', go: 'buddies', btn: 'Buddys ansehen' },
+      { icon: '🎄', title: 'Farbschema „Weihnachten“', text: 'Festliches Farbschema in Weihnachtsrot, Tannengrün und warmem Gold, nur bis zum 26. Dezember. 💡 Tipp: Am schönsten wirkt es, wenn die App auf „Dunkel“ eingestellt ist.', go: 'profile', btn: 'Farbschema wählen' },
       { icon: '🐞', title: 'Bugs melden', text: 'Etwas funktioniert nicht? Melde es direkt auf der Startseite unter „Wünsche & Anregungen“.', fb: 'bug', btn: 'Bug melden' },
       { icon: '💡', title: 'Wünsche äußern', text: 'Dir fehlt eine Funktion? Schreib sie auf – sie landet direkt beim Entwickler zum Umsetzen. Du bekommst Bescheid, sobald sich etwas tut.', fb: 'wish', btn: 'Wunsch äußern' },
       { icon: '🔒', title: 'Private Ziele', text: 'Im Reiter Ziele gibt es jetzt „👥 Gemeinsam“ und „🔒 Privat“. Unter „Privat“ legst du jedes Ziel – Anzahl, Streak oder Pause – nur für dich an. Niemand sonst sieht es.', go: 'goals', btn: 'Zu den Zielen' },
