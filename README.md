@@ -26,6 +26,7 @@ Die einzelnen Einträge (Uhrzeiten) sieht nur man selbst. Buddys sehen nur Strea
    - Standort in Europa wählen, z. B. `eur3`.
    - Im **Produktionsmodus** starten.
    - Dann im Tab **Regeln** den gesamten Inhalt von [`firestore.rules`](firestore.rules) einfügen und **Veröffentlichen** klicken.
+   - Später geht das automatisch: Sobald das Secret `FIREBASE_SERVICE_ACCOUNT` hinterlegt ist, veröffentlicht die Action „Firestore-Regeln veröffentlichen“ jede Änderung an `firestore.rules` von selbst.
 5. **Web-App registrieren:** Unter *Projekteinstellungen (Zahnrad) → Allgemein → Meine Apps* auf das Symbol `</>` klicken, einen Namen vergeben und die angezeigte `firebaseConfig` kopieren.
 6. Die Werte in [`js/config.js`](js/config.js) bei `FIREBASE_CONFIG` eintragen. Diese Werte sind nicht geheim, geschützt werden die Daten durch die Regeln aus Schritt 4.
 
