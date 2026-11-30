@@ -636,32 +636,24 @@ buildTabbar();
 const bind = {};
 
 // ── Zuckerguss auf der Glaskugel ──
-// Decke oben, darunter lange Nasen, die über die Kugel herunterlaufen. Beim ersten Öffnen der Startseite
-// fließen die Nasen einmal langsam nach unten (nur transform – danach steht alles still, schont den Akku).
+// Eine einzige durchgehende Form: Decke oben, daraus hervorgehende lange Nasen mit Tropfenbauch,
+// die über die Kugel herunterlaufen. Ein gemeinsamer Farbverlauf für alles (userSpaceOnUse),
+// damit Decke und Nasen exakt dieselbe Farbe haben. Steht still – schont den Akku.
 // Koordinaten: Kugel = Kreis (100|100), Radius 100.
 const GLAZE = `<svg class="glaze" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="gzClip"><circle cx="100" cy="100" r="100"/></clipPath>
-    <linearGradient id="gzFill" x1="0" y1="0" x2=".25" y2="1">
-      <stop offset="0" stop-color="#fffdf9"/><stop offset=".55" stop-color="#fbf2e3"/><stop offset="1" stop-color="#eedcc2"/>
+    <linearGradient id="gzFill" gradientUnits="userSpaceOnUse" x1="60" y1="0" x2="90" y2="150">
+      <stop offset="0" stop-color="#fffdf9"/><stop offset=".5" stop-color="#fbf2e3"/><stop offset="1" stop-color="#efdfc6"/>
     </linearGradient>
     <radialGradient id="gzShine" cx=".35" cy=".25" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <filter id="gzShadow" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dx="0" dy="2.4" stdDeviation="2.2" flood-color="#1b0f05" flood-opacity=".3"/></filter>
   </defs>
   <g filter="url(#gzShadow)">
-    <g clip-path="url(#gzClip)" fill="url(#gzFill)">
-      <path d="M-6 -6H206V67.1L203 69.8L200 72.3L197 74L194 74.7L191 74.4L188 73.5L185 72.4L182 71.5L179 71.3L176 71.6L173 72.2L170 72.6L167 72.4L164 71.3L161 69.4L158 66.8L155 64.1L152 62L149 60.7L146 60.6L143 61.3L140 62.7L137 64L134 65L131 65.4L128 65.2L125 64.8L122 64.6L119 65.1L116 66.5L113 68.6L110 71.2L107 73.6L104 75.4L101 76.1L98 75.6L95 74.4L92 72.7L89 71.1L86 70.1L83 69.7L80 69.8L77 70L74 70L71 69.2L68 67.7L65 65.5L62 63.1L59 61L56 59.8L53 59.7L50 60.7L47 62.4L44 64.4L41 66.1L38 67.2L35 67.5L32 67.4L29 67.3L26 67.5L23 68.4L20 70L17 72.2L14 74.3L11 75.9L8 76.5L5 76L2 74.4L-1 72.3L-4 70.1Z"/>
-      <g class="gz-drip" style="--i:0"><path d="M5 70.4Q10.5 72.4 11 80.9C11.7 90 11.7 99.4 10.1 105.9A5.9 5.9 0 0 0 21.9 105.9C20.3 99.4 20.3 90 21 80.9Q21.5 72.4 27 70.4Z"/><g fill="#fff" opacity=".8"><ellipse cx="13.6" cy="105.4" rx="1.5" ry="2.7"/></g></g>
-      <g class="gz-drip" style="--i:1"><path d="M28.5 63.6Q34 65.6 34.5 74.1C35.2 95.8 35.2 117.2 33.6 125.6A7.4 7.4 0 0 0 48.4 125.6C46.8 117.2 46.8 95.8 47.5 74.1Q48 65.6 53.5 63.6Z"/><g fill="#fff" opacity=".8"><ellipse cx="38" cy="125.1" rx="1.9" ry="3.3"/></g></g>
-      <g class="gz-drip" style="--i:2"><path d="M55.5 63.7Q61 65.7 61.5 74.2C62.2 79.7 62.2 85.9 60.6 91.7A5.4 5.4 0 0 0 71.4 91.7C69.8 85.9 69.8 79.7 70.5 74.2Q71 65.7 76.5 63.7Z"/><g fill="#fff" opacity=".8"><ellipse cx="63.8" cy="91.2" rx="1.4" ry="2.4"/></g></g>
-      <g class="gz-drip" style="--i:3"><path d="M80 70.2Q85.5 72.2 86 80.7C86.7 97 86.7 112.9 85.1 120.7A6.9 6.9 0 0 0 98.9 120.7C97.3 112.9 97.3 97 98 80.7Q98.5 72.2 104 70.2Z"/><g fill="#fff" opacity=".8"><ellipse cx="89.2" cy="120.2" rx="1.8" ry="3.1"/></g></g>
-      <g class="gz-drip" style="--i:4"><path d="M106 63.4Q111.5 65.4 112 73.9C112.7 82.1 112.7 90.4 111.1 96.9A5.9 5.9 0 0 0 122.9 96.9C121.3 90.4 121.3 82.1 122 73.9Q122.5 65.4 128 63.4Z"/><g fill="#fff" opacity=".8"><ellipse cx="114.6" cy="96.4" rx="1.5" ry="2.7"/></g></g>
-      <g class="gz-drip" style="--i:5"><path d="M132.5 58.2Q138 60.2 138.5 68.7C139.2 93.1 139.2 117.8 137.6 126.2A7.4 7.4 0 0 0 152.4 126.2C150.8 117.8 150.8 93.1 151.5 68.7Q152 60.2 157.5 58.2Z"/><g fill="#fff" opacity=".8"><ellipse cx="142" cy="125.7" rx="1.9" ry="3.3"/></g></g>
-      <g class="gz-drip" style="--i:6"><path d="M159.5 70Q165 72 165.5 80.5C166.2 93.2 166.2 105.8 164.6 113A6.4 6.4 0 0 0 177.4 113C175.8 105.8 175.8 93.2 176.5 80.5Q177 72 182.5 70Z"/><g fill="#fff" opacity=".8"><ellipse cx="168.4" cy="112.5" rx="1.7" ry="2.9"/></g></g>
-      <g class="gz-drip" style="--i:7"><path d="M181 71.9Q186.5 73.9 187 82.4C187.7 85.2 187.7 89.2 186.1 94.4A4.9 4.9 0 0 0 195.9 94.4C194.3 89.2 194.3 85.2 195 82.4Q195.5 73.9 201 71.9Z"/><g fill="#fff" opacity=".8"><ellipse cx="189" cy="93.9" rx="1.3" ry="2.2"/></g></g>
-    </g>
+    <path clip-path="url(#gzClip)" fill="url(#gzFill)" d="M-6 -6H206V67.1L200.5 71.9C196 71.9 195 76.4 195 81.9C194.3 85.2 194.3 89.2 195.9 94.4A4.9 4.9 0 0 1 186.1 94.4C187.7 89.2 187.7 85.2 187 81.9C187 76.4 186 71.4 181.5 71.4L182 71.5C177.5 71.5 176.5 74.5 176.5 80C175.8 93.2 175.8 105.8 177.4 113A6.4 6.4 0 0 1 164.6 113C166.2 105.8 166.2 93.2 165.5 80C165.5 74.5 164.5 68.6 160 68.6L157 65.9C152.5 65.9 151.5 62.7 151.5 68.2C150.8 93.1 150.8 117.8 152.4 126.2A7.4 7.4 0 0 1 137.6 126.2C139.2 117.8 139.2 93.1 138.5 68.2C138.5 62.7 137.5 65.2 133 65.2L127.5 65.1C123 65.1 122 67.9 122 73.4C121.3 82.1 121.3 90.4 122.9 96.9A5.9 5.9 0 0 1 111.1 96.9C112.7 90.4 112.7 82.1 112 73.4C112 67.9 111 74 106.5 74L103.5 75.6C99 75.6 98 74.7 98 80.2C97.3 97 97.3 112.9 98.9 120.7A6.9 6.9 0 0 1 85.1 120.7C86.7 112.9 86.7 97 86 80.2C86 74.7 85 69.7 80.5 69.7L76 70.1C71.5 70.1 70.5 68.2 70.5 73.7C69.8 79.7 69.8 85.9 71.4 91.7A5.4 5.4 0 0 1 60.6 91.7C62.2 85.9 62.2 79.7 61.5 73.7C61.5 68.2 60.5 59.8 56 59.8L53 59.7C48.5 59.7 47.5 68.1 47.5 73.6C46.8 95.8 46.8 117.2 48.4 125.6A7.4 7.4 0 0 1 33.6 125.6C35.2 117.2 35.2 95.8 34.5 73.6C34.5 68.1 33.5 67.3 29 67.3L26.5 67.4C22 67.4 21 74.9 21 80.4C20.3 90 20.3 99.4 21.9 105.9A5.9 5.9 0 0 1 10.1 105.9C11.7 99.4 11.7 90 11 80.4C11 74.9 10 76.1 5.5 76.1L1.7 74.2L-2.2 71.4L-6 68.9Z"/>
   </g>
   <ellipse cx="68" cy="26" rx="36" ry="12" fill="url(#gzShine)" transform="rotate(-14 68 26)"/>
+  <g fill="#fff" opacity=".75"><ellipse cx="13.6" cy="105.4" rx="1.5" ry="2.7"/><ellipse cx="38" cy="125.1" rx="1.9" ry="3.3"/><ellipse cx="63.8" cy="91.2" rx="1.4" ry="2.4"/><ellipse cx="89.2" cy="120.2" rx="1.8" ry="3.1"/><ellipse cx="114.6" cy="96.4" rx="1.5" ry="2.7"/><ellipse cx="142" cy="125.7" rx="1.9" ry="3.3"/><ellipse cx="168.4" cy="112.5" rx="1.7" ry="2.9"/><ellipse cx="189" cy="93.9" rx="1.3" ry="2.2"/></g>
 </svg>`;
 
 // ── Start: der Knopf ──
@@ -725,13 +717,6 @@ function splash(stage) {
 }
 
 bind.home = () => {
-  // Zuckerguss fließt beim ersten Öffnen einmal herunter; ein Neuzeichnen mittendrin setzt nahtlos fort
-  const glaze = $('.glaze');
-  if (glaze) {
-    if (!S.oozeStart) S.oozeStart = performance.now();
-    const t = (performance.now() - S.oozeStart) / 1000;
-    if (t < 3.6) { glaze.style.setProperty('--t', `${-t.toFixed(2)}s`); glaze.classList.add('ooze'); }
-  }
   // Lichtring dreht nach dem Neuaufbau nahtlos weiter (Startpunkt aus der Uhrzeit)
   const orbit = $('.goon-orbit');
   if (orbit) orbit.style.animationDelay = `${-((performance.now() / 1000) % 9).toFixed(2)}s`;
