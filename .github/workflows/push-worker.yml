@@ -1,0 +1,38 @@
+name: Push-Mitteilungen veröffentlichen (Cloudflare)
+
+on:
+  push:
+    branches: [main]
+    paths: ['push-worker/**']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    # Läuft erst, wenn unter Settings → Secrets and variables → Actions → Variables
+    # die Variable WORKER_ENABLED = true angelegt ist (Anleitung: README → „Push-Mitteilungen einrichten“).
+    if: ${{ vars.WORKER_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: push-worker
+          command: deploy
+          secrets: |
+            VAPID_PRIVATE_KEY
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      - name: Gesundheitscheck
+        run: |
+          for i in 1 2 3 4 5 6; do
+            out=$(curl -s --max-time 10 https://clevergoon-push.niccoseiddel-2001.workers.dev/ || true)
+            echo "Antwort: $out"
+            echo "$out" | grep -q '"ok":true' && break
+            sleep 5
+          done
+          echo "$out" | grep -q '"ok":true'
+          echo "Ohne gültige Anmeldung (soll 400/401 sein):"
+          curl -s -w " HTTP %{http_code}\n" -X POST -H "Content-Type: application/json" -d '{"event":{"title":"x"}}' https://clevergoon-push.niccoseiddel-2001.workers.dev/notify

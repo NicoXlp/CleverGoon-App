@@ -52,3 +52,20 @@ npm test    # testet die Streak- und Ziel-Logik
 | `js/logic.js` | Streak- und Ziel-Berechnung ohne Firebase |
 | `firestore.rules` | Sicherheitsregeln der Datenbank |
 | `sw.js`, `manifest.webmanifest` | Installierbare App und Offline-Start |
+
+## Push-Mitteilungen einrichten (einmalig)
+
+Wenn jemand eine Goon-Session anlegt, bekommen seine bestätigten Buddys eine Mitteilung. Private Angaben und Fotos
+stehen nie darin. Verschickt werden die Mitteilungen von einem kleinen, kostenlosen Cloudflare Worker (`push-worker/`),
+der bei jedem Push auf `main` automatisch veröffentlicht wird – genau wie beim Vermietertagebuch.
+
+1. **Cloudflare:** Unter *My Profile → API Tokens → Create Token* die Vorlage **„Edit Cloudflare Workers“** wählen und das Token kopieren.
+   Die **Account ID** steht auf der Übersichtsseite von *Workers & Pages* rechts.
+2. **GitHub → Repository → Settings → Secrets and variables → Actions:**
+   - Unter **Secrets** anlegen: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` und `VAPID_PRIVATE_KEY` (geheimer VAPID-Schlüssel).
+   - Unter **Variables** anlegen: `WORKER_ENABLED` = `true`.
+3. **Actions → „Push-Mitteilungen veröffentlichen (Cloudflare)“ → Run workflow.**
+4. In der App unter **Profil → Mitteilungen** einschalten. Auf dem iPhone geht das nur, wenn CleverGoon auf dem
+   Home-Bildschirm liegt (Safari → Teilen → „Zum Home-Bildschirm“).
+
+Der öffentliche VAPID-Schlüssel steht in `js/config.js` und `push-worker/wrangler.toml`, der geheime nur im GitHub-Secret.

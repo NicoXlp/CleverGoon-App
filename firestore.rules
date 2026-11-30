@@ -8,6 +8,13 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // Bestätigte Buddys: Freundschafts-Eintrag (beide UIDs sortiert) mit Status „accepted“
+    function friendPath(a, b) { return /databases/$(database)/documents/friendships/$(a < b ? a + '_' + b : b + '_' + a); }
+    function isFriend(uid) {
+      return signedIn() && uid != request.auth.uid
+        && exists(friendPath(request.auth.uid, uid))
+        && get(friendPath(request.auth.uid, uid)).data.status == 'accepted';
+    }
 
     // Profile: für alle angemeldeten Nutzer lesbar (Buddy-Suche, Streaks der Buddys)
     match /users/{uid} {
@@ -25,6 +32,13 @@ service cloud.firestore {
       // Einzelne Einträge: nur für einen selbst
       match /goons/{goonId} {
         allow read, write: if isMe(uid);
+      }
+      // Fotos zu den eigenen Goon-Sessions: nur für einen selbst
+      match /goonPhotos/{goonId} {
+        allow read, delete: if isMe(uid);
+        allow create, update: if isMe(uid) && request.resource.data.keys().hasOnly(['photo'])
+          && request.resource.data.photo is string && request.resource.data.photo.size() < 900000
+          && request.resource.data.photo.matches('^data:image/jpeg;base64,.*');
       }
 
       // Private Profilangaben (Sexualität, Penisgröße, Pronomen samt Sichtbarkeit): NUR für einen selbst.
@@ -50,6 +64,37 @@ service cloud.firestore {
         && (!('pronouns' in d) || (d.pronouns is string && d.pronouns.size() <= 30))
         && (!('sexuality' in d) || d.sexuality in ['hetero', 'schwul', 'bi'])
         && (!('penis' in d) || (d.penis is number && d.penis >= 1 && d.penis <= 40));
+    }
+
+    // Goon-Sessions für die Buddys: nur Zeitpunkt und die öffentlich gestellten Angaben.
+    // Lesen: man selbst und bestätigte Buddys. Schreiben/Löschen: nur man selbst.
+    match /sessions/{sid} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isFriend(resource.data.uid));
+      allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'at', 'day', 'pub'])
+        && request.resource.data.at is int && request.resource.data.day is string
+        && request.resource.data.pub is map
+        && request.resource.data.pub.keys().hasOnly(['feeling', 'feelingText', 'trigger', 'triggerText', 'orgasm', 'amount', 'photo'])
+        && (resource == null || resource.data.uid == request.auth.uid);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+    // Öffentlich gestellte Fotos einer Goon-Session: lesen nur man selbst und bestätigte Buddys
+    match /sessionPhotos/{sid} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isFriend(resource.data.uid));
+      allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'photo'])
+        && request.resource.data.photo is string && request.resource.data.photo.size() < 900000
+        && request.resource.data.photo.matches('^data:image/jpeg;base64,.*')
+        && (resource == null || resource.data.uid == request.auth.uid);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+    // Push-Abos: schreiben nur man selbst; lesen man selbst und bestätigte Buddys
+    // (der Push-Dienst liest mit der Anmeldung des Absenders die Abos seiner Buddys)
+    match /pushSubs/{uid}/subs/{subId} {
+      allow read: if isMe(uid) || isFriend(uid);
+      allow create, update: if isMe(uid) && request.resource.data.keys().hasOnly(['endpoint', 'keys', 'at', 'ua'])
+        && request.resource.data.endpoint is string && request.resource.data.endpoint.matches('^https://.*');
+      allow delete: if isMe(uid);
     }
 
     // Online-Status: lesbar für Angemeldete, schreiben nur für einen selbst

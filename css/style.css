@@ -452,12 +452,11 @@ label.field > span { padding-left: 4px; }
   isolation: isolate;
 }
 .goon .g-core {
-  position: relative; display: grid; place-content: center; justify-items: center; gap: 8px;
+  position: relative; display: grid; place-items: center;
   border-radius: 50%;
 }
-.goon .g-icon { width: calc(var(--s) * .26); height: calc(var(--s) * .26); display: block; }
+.goon .g-icon { width: calc(var(--s) * .34); height: calc(var(--s) * .34); display: block; }
 .goon .g-icon svg { width: 100%; height: 100%; }
-.goon .g-label { font-size: calc(var(--s) * .072); font-weight: 750; letter-spacing: -.01em; line-height: 1.1; }
 
 /* Glasmaterial – genau wie Kacheln und Navigationsleiste */
 .goon {
@@ -494,15 +493,6 @@ label.field > span { padding-left: 4px; }
   box-shadow: inset 1px 1px 1px rgba(255, 255, 255, .45);
   animation: drop .8s cubic-bezier(.2, .7, .3, 1) forwards;
 }
-/* Häkchen „heute dabei“: kleine, feine Plakette */
-.goon-check {
-  position: absolute; top: 4%; right: 4%; z-index: 4;
-  min-width: 30px; height: 30px; padding: 0 10px; border-radius: 15px;
-  display: grid; place-items: center; font-weight: 750; font-size: 13px; letter-spacing: .01em;
-  color: #fff; background: var(--success);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 6px 16px -4px color-mix(in srgb, var(--success) 60%, transparent);
-}
-.goon-check.new { animation: checkIn .5s var(--spring); }
 .today-count { color: var(--text-2); font-size: 15px; }
 .today-count b { color: var(--text); }
 
@@ -809,3 +799,12 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 .sheet .dlg::-webkit-scrollbar-thumb, .heat::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
 .sheet .dlg:hover::-webkit-scrollbar-thumb, .heat:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 28%, transparent); }
 .sheet .dlg::-webkit-scrollbar-button, .heat::-webkit-scrollbar-button { display: none; height: 0; }
+
+/* ═══ Goon-Session-Details ═══ */
+.schips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sc { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; background: var(--fill); font-size: 12.5px; font-weight: 600; }
+.sc .sv { font-style: normal; font-size: 11px; }
+.sess-photo { display: block; width: 100%; max-height: 320px; object-fit: cover; border-radius: 16px; margin-top: 2px; }
+.bp-photo .sess-photo { margin-top: 8px; }
+.sheet .card.list { background: var(--fill); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sheet .card.list::before, .sheet .card.list::after { display: none; }

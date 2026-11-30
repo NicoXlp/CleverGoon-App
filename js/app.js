@@ -1,5 +1,9 @@
 import './compat.js';
-import { FIREBASE_CONFIG } from './config.js';
+import * as CONFIG_FILE from './config.js';
+// Als Namensraum: fehlt ein Eintrag (z. B. ältere config.js im Zwischenspeicher), gilt er als „nicht gesetzt“
+const FIREBASE_CONFIG = CONFIG_FILE.FIREBASE_CONFIG ?? null;
+const VAPID_PUBLIC_KEY = CONFIG_FILE.VAPID_PUBLIC_KEY ?? null;
+const PUSH_WORKER_URL = CONFIG_FILE.PUSH_WORKER_URL ?? null;
 import * as db from './db.js';
 import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, validUsername } from './logic.js';
 
@@ -32,7 +36,6 @@ const S = {
   search: { q: '', results: [], loading: false },
   authMode: 'login',
   celebrated: new Set(LS.get('celebrated', [])),
-  checkShown: -1,    // zuletzt gezeigte Tageszahl am Knopf (für die Einblend-Animation)
 };
 let unsubs = [];
 let unwatchProfiles = () => {};
@@ -356,7 +359,7 @@ function saveSnapshot() {
     if (!S.user || !S.me || !S.live) return;
     LS.set(SNAP_KEY, {
       v: 1, uid: S.user.uid, email: S.user.email || '', tab: S.tab, me: S.me,
-      goons: S.goons.slice(0, 400).map((g) => ({ id: g.id, day: g.day, at: g.at })),
+      goons: S.goons.slice(0, 400).map((g, i) => ({ id: g.id, day: g.day, at: g.at, ...(i < 20 ? { details: g.details || null, hasPhoto: !!g.hasPhoto } : {}) })),
       friendships: S.friendships, profiles: S.profiles, goals: S.goals, priv: S.priv,
     });
   }, 800);
@@ -438,6 +441,7 @@ function startData() {
   dataStarted = true;
   const uid = S.user.uid;
   beat(true);
+  refreshPush();
   unsubs.push(
     db.watchPrivate(uid, (d) => { S.priv = d || {}; render(); }),
     db.watchMyGoons(uid, (g) => { S.goons = g; render(); }),
@@ -785,7 +789,7 @@ buildTabbar();
 const bind = {};
 
 // ── Symbol im Knopf: dasselbe 💦-Liniensymbol wie in der Navigationsleiste, nur groß ──
-const GOON_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path transform="translate(8 15) rotate(34)" d="M0 -7C2.9 -4 4.6 -1.4 4.6 1.1A4.6 4.6 0 0 1 -4.6 1.1C-4.6 -1.4 -2.9 -4 0 -7Z"/><path transform="translate(18.6 5.4) rotate(-140)" d="M0 -4.6C1.8 -2.5 2.9 -1 2.9 .6A2.9 2.9 0 0 1 -2.9 .6C-2.9 -1 -1.8 -2.5 0 -4.6Z"/><path transform="translate(19.4 17.6) rotate(-52)" d="M0 -4.2C1.7 -2.3 2.6 -.9 2.6 .6A2.6 2.6 0 0 1 -2.6 .6C-2.6 -.9 -1.7 -2.3 0 -4.2Z"/></svg>`;
+const GOON_ICON = `<svg viewBox="-0.4 -1.7 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path transform="translate(8 15) rotate(34)" d="M0 -7C2.9 -4 4.6 -1.4 4.6 1.1A4.6 4.6 0 0 1 -4.6 1.1C-4.6 -1.4 -2.9 -4 0 -7Z"/><path transform="translate(18.6 5.4) rotate(-140)" d="M0 -4.6C1.8 -2.5 2.9 -1 2.9 .6A2.9 2.9 0 0 1 -2.9 .6C-2.9 -1 -1.8 -2.5 0 -4.6Z"/><path transform="translate(19.4 17.6) rotate(-52)" d="M0 -4.2C1.7 -2.3 2.6 -.9 2.6 .6A2.6 2.6 0 0 1 -2.6 .6C-2.6 -.9 -1.7 -2.3 0 -4.2Z"/></svg>`;
 
 // ── Start: der Knopf ──
 function viewHome() {
@@ -812,8 +816,7 @@ function viewHome() {
     <section class="goon-wrap">
       <div class="goon-stage" id="goonStage">
         <span class="goon-wave"></span><span class="goon-wave w2"></span>
-        <button class="goon" id="goonBtn" type="button" ${S.busy ? 'disabled' : ''}><span class="g-core"><span class="g-icon">${GOON_ICON}</span><span class="g-label">Goon-Session</span></span></button>
-        ${todayCount ? `<span class="goon-check" aria-label="Heute ${plural(todayCount, 'Goon-Session', 'Goon-Sessions')}">✓${todayCount > 1 ? ` ${todayCount}×` : ''}</span>` : ''}
+        <button class="goon" id="goonBtn" type="button" aria-label="Neue Goon-Session" ${S.busy ? 'disabled' : ''}><span class="g-core"><span class="g-icon">${GOON_ICON}</span></span></button>
       </div>
       <div class="today-count">Heute: <b>${todayCount}×</b> · Insgesamt: <b>${st.total || 0}×</b></div>
     </section>
@@ -846,10 +849,6 @@ function splash(stage) {
 }
 
 bind.home = () => {
-  // Häkchen nur einblenden, wenn sich die Zahl gerade geändert hat
-  const n = S.goons.filter((g) => g.day === dayKey()).length;
-  if (S.checkShown !== -1 && n !== S.checkShown) $('.goon-check')?.classList.add('new');
-  S.checkShown = n;
   $$('[data-go]', $app).forEach((el) => el.onclick = () => switchTab(el.dataset.go));
   const btn = $('#goonBtn');
   btn.onclick = async () => {
@@ -861,10 +860,12 @@ bind.home = () => {
     haptic(30);
     try {
       const before = liveStreak(S.me.stats);
-      const { id, stats } = await db.logGoon(S.me, S.goals);
-      const msg = stats.current > before ? `Goon-Session angelegt! 🔥 ${plural(stats.current, 'Tag', 'Tage')} Streak` : 'Goon-Session angelegt! 💦';
-      toast(msg, { label: 'Rückgängig', ms: 7000, run: () => undo(id) });
-      if (stats.current > 1 && stats.current % 7 === 0 && stats.current > before) confetti();
+      const { id, stats, at, day } = await db.logGoon(S.me, S.goals);
+      const streakUp = stats.current > before;
+      const msg = streakUp ? `Goon-Session angelegt! 🔥 ${plural(stats.current, 'Tag', 'Tage')} Streak` : 'Goon-Session angelegt! 💦';
+      if (stats.current > 1 && stats.current % 7 === 0 && streakUp) confetti();
+      // Nach der Knopf-Animation: Fenster für die Details öffnen
+      setTimeout(() => openSessionDetails({ id, at, day, hasPhoto: false, details: null }, { isNew: true, msg }), 650);
     } catch (e) {
       console.error(e);
       toast('Das hat nicht geklappt. Versuch es gleich noch mal.');
@@ -877,6 +878,240 @@ bind.home = () => {
 
 async function undo(id) {
   try { await db.undoGoon(S.user.uid, id); toast('Goon-Session zurückgenommen'); } catch (e) { console.error(e); toast('Rückgängig hat nicht geklappt.'); }
+}
+
+// ── Details zu einer Goon-Session ──
+const FEELINGS = ['😌 Entspannt', '😊 Zufrieden', '🤩 Euphorisch', '😴 Müde', '😐 Neutral', '😶 Leer', '😔 Schlechtes Gewissen', '😤 Nicht befriedigt'];
+const TRIGGERS = ['🔥 Lust', '🥱 Langeweile', '😰 Stress', '🌙 Zum Einschlafen', '📱 Etwas gesehen', '💭 An jemanden gedacht', '⏰ Gewohnheit', '🫠 Einsamkeit'];
+const AMOUNTS = { wenig: '💧 Eher wenig', viel: '💦 Eher viel' };
+const SESS_VIS_DEFAULT = { feeling: false, trigger: false, orgasm: false, amount: false, photo: false };
+
+/** Zeitpunkt kurz: „Heute, 14:32“, „Gestern, 22:10“, „28. Nov., 09:15“ */
+function whenLabel(at) {
+  const d = new Date(at), t = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const n = daysBetween(dayKey(at), dayKey());
+  if (n === 0) return `Heute, ${t}`;
+  if (n === 1) return `Gestern, ${t}`;
+  return `${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}, ${t}`;
+}
+/** Angaben als kleine Chips. withVis: eigene Ansicht mit 🔒/🌍 je Angabe */
+function sessionChips(d, { withVis = false, photo = false } = {}) {
+  if (!d) return '';
+  const vis = d.vis || {};
+  const lock = (k) => (withVis ? ` <i class="sv">${vis[k] ? '🌍' : '🔒'}</i>` : '');
+  const out = [];
+  if (d.feeling || d.feelingText) out.push(`<span class="sc">${esc([d.feeling, d.feelingText].filter(Boolean).join(' – '))}${lock('feeling')}</span>`);
+  if (d.trigger || d.triggerText) out.push(`<span class="sc">${esc([d.trigger, d.triggerText].filter(Boolean).join(' – '))}${lock('trigger')}</span>`);
+  if (d.orgasm === true || d.orgasm === false) out.push(`<span class="sc">${d.orgasm ? '💥 Orgasmus' : '🚫 Kein Orgasmus'}${lock('orgasm')}</span>`);
+  if (d.amount) out.push(`<span class="sc">${AMOUNTS[d.amount] || ''}${lock('amount')}</span>`);
+  if (photo) out.push(`<span class="sc">📷 Foto${lock('photo')}</span>`);
+  return out.length ? `<div class="schips">${out.join('')}</div>` : '';
+}
+
+/** Foto verkleinern (längste Seite 960 px, JPEG) – passt sicher in die Datenbank */
+function compressPhoto(file, max = 960) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); toast('⚠️ Dieses Bild kann nicht geöffnet werden'); resolve(null); };
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      let out = c.toDataURL('image/jpeg', 0.8);
+      if (out.length > 850000) out = c.toDataURL('image/jpeg', 0.6);
+      URL.revokeObjectURL(url);
+      resolve(out.length > 880000 ? null : out);
+    };
+    img.src = url;
+  });
+}
+
+/**
+ * Fenster „Goon-Session“: Gefühl danach, Auslöser, Orgasmus, Menge, Foto – je Angabe privat oder öffentlich.
+ * isNew: direkt nach dem Drücken (mit „Zurücknehmen“ und Benachrichtigung der Buddys beim Schließen).
+ */
+function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
+  const old = goon.details || {};
+  const v = {
+    feeling: old.feeling || '', feelingText: old.feelingText || '', trigger: old.trigger || '', triggerText: old.triggerText || '',
+    orgasm: old.orgasm ?? null, amount: old.amount || '',
+    vis: { ...SESS_VIS_DEFAULT, ...(isNew ? LS.get('sessVis', {}) : {}), ...(old.vis || {}) },
+  };
+  let photo; // undefined = unverändert, null = entfernen, Data-URL = neu
+  let preview = null;
+  let notified = !isNew; // Buddys nur bei neuen Sessions benachrichtigen – genau einmal
+  const notifyOnce = (pub) => { if (notified) return; notified = true; notifyBuddies(goon, pub || {}); };
+  const visBtn = (k) => `<button type="button" class="vis ${v.vis[k] ? 'pub' : ''}" data-vis="${k}" aria-pressed="${v.vis[k]}">${v.vis[k] ? '🌍 Öffentlich' : '🔒 Privat'}</button>`;
+  const chipRow = (list, cur, attr) => `<div class="chips">${list.map((x) => `<button type="button" class="chip ${cur === x ? 'on' : ''}" data-${attr}="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+  const draw = () => {
+    const showPhoto = photo === undefined ? (preview || (goon.hasPhoto ? 'loading' : null)) : photo;
+    $dialog.innerHTML = `<form class="dlg" id="sessForm" novalidate>
+      <div><h3>${isNew ? 'Goon-Session 💦' : 'Goon-Session bearbeiten'}</h3>
+        <p class="small muted" style="margin-top:4px">${esc(isNew && msg ? msg : whenLabel(goon.at))} · Alles freiwillig – du kannst auch einfach überspringen.</p></div>
+
+      <div class="pf-field"><div class="row between"><span class="field-label">Wie fühlst du dich danach?</span>${visBtn('feeling')}</div>
+        ${chipRow(FEELINGS, v.feeling, 'feel')}
+        <input class="input" name="feelingText" maxlength="120" placeholder="Oder selbst beschreiben …" value="${esc(v.feelingText)}"></div>
+
+      <div class="pf-field"><div class="row between"><span class="field-label">Was hat dich dazu gebracht?</span>${visBtn('trigger')}</div>
+        ${chipRow(TRIGGERS, v.trigger, 'trig')}
+        <input class="input" name="triggerText" maxlength="120" placeholder="Oder selbst beschreiben …" value="${esc(v.triggerText)}"></div>
+
+      <div class="pf-field"><div class="row between"><span class="field-label">Orgasmus</span>${visBtn('orgasm')}</div>
+        <div class="chips"><button type="button" class="chip ${v.orgasm === true ? 'on' : ''}" data-org="1">💥 Ja</button><button type="button" class="chip ${v.orgasm === false ? 'on' : ''}" data-org="0">🚫 Nein</button></div></div>
+
+      <div class="pf-field"><div class="row between"><span class="field-label">Wie viel?</span>${visBtn('amount')}</div>
+        <div class="chips">${Object.entries(AMOUNTS).map(([k, l]) => `<button type="button" class="chip ${v.amount === k ? 'on' : ''}" data-amt="${k}">${l}</button>`).join('')}</div></div>
+
+      <div class="pf-field"><div class="row between"><span class="field-label">Foto</span>${visBtn('photo')}</div>
+        ${showPhoto === 'loading' ? '<p class="small muted">Foto wird geladen …</p>' : showPhoto ? `<img class="sess-photo" src="${esc(showPhoto)}" alt="Foto der Goon-Session">` : ''}
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <label class="btn sm ghost">📷 ${showPhoto ? 'Foto ändern' : 'Foto hinzufügen'}<input type="file" id="sessFile" accept="image/*" hidden></label>
+          ${showPhoto && showPhoto !== 'loading' ? '<button type="button" class="btn sm danger" id="sessPhotoDel">Entfernen</button>' : ''}
+        </div></div>
+
+      <div class="err" id="sessErr"></div>
+      <div class="actions"><button type="button" class="btn ghost" id="sessSkip">${isNew ? 'Überspringen' : 'Abbrechen'}</button><button class="btn" type="submit">Speichern</button></div>
+      ${isNew ? '<button type="button" class="btn link" id="sessUndo">↩︎ Goon-Session zurücknehmen</button>' : ''}
+    </form>`;
+    const f = $('#sessForm', $dialog);
+    const keep = () => { v.feelingText = f.feelingText.value; v.triggerText = f.triggerText.value; };
+    const redraw = () => { keep(); const y = $('.dlg', $dialog)?.scrollTop || 0; draw(); const d = $('.dlg', $dialog); if (d) d.scrollTop = y; };
+    f.addEventListener('click', (e) => {
+      const t = e.target.closest('button'); if (!t) return;
+      if (t.dataset.feel !== undefined) { v.feeling = v.feeling === t.dataset.feel ? '' : t.dataset.feel; return redraw(); }
+      if (t.dataset.trig !== undefined) { v.trigger = v.trigger === t.dataset.trig ? '' : t.dataset.trig; return redraw(); }
+      if (t.dataset.org !== undefined) { const val = t.dataset.org === '1'; v.orgasm = v.orgasm === val ? null : val; return redraw(); }
+      if (t.dataset.amt !== undefined) { v.amount = v.amount === t.dataset.amt ? '' : t.dataset.amt; return redraw(); }
+      if (t.dataset.vis !== undefined) { haptic(6); v.vis[t.dataset.vis] = !v.vis[t.dataset.vis]; return redraw(); }
+    });
+    $('#sessFile', f).onchange = async (e) => {
+      const file = e.target.files[0]; e.target.value = '';
+      if (!file) return;
+      keep();
+      const ph = await compressPhoto(file);
+      if (ph) { photo = ph; }
+      if ($dialog.open && $('#sessForm', $dialog)) draw();
+    };
+    $('#sessPhotoDel', f)?.addEventListener('click', () => { keep(); photo = null; preview = null; draw(); });
+    $('#sessSkip', f).onclick = () => closeDialog();
+    $('#sessUndo', f)?.addEventListener('click', () => { notified = true; closeDialog(); undo(goon.id); });
+    f.onsubmit = async (e) => {
+      e.preventDefault(); keep();
+      const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      const err = $('#sessErr', f); err.textContent = '';
+      try {
+        const d = { ...v, feelingText: v.feelingText.trim(), triggerText: v.triggerText.trim() };
+        const pub = await db.saveSessionDetails(S.user.uid, goon, d, photo);
+        if (isNew) LS.set('sessVis', v.vis); // Sichtbarkeit fürs nächste Mal merken
+        notifyOnce(pub);
+        closeDialog();
+        toast(isNew ? `${msg || 'Goon-Session angelegt! 💦'} Details gespeichert ✓` : 'Details gespeichert ✓');
+      } catch (ex) {
+        console.error(ex);
+        err.textContent = 'Die Details konnten nicht gespeichert werden. Versuch es gleich noch mal.';
+        btn.disabled = false;
+      }
+    };
+  };
+  closeDialog();
+  draw();
+  // Schließen ohne Speichern (Überspringen, daneben tippen): Buddys trotzdem über die Session informieren
+  $dialog.onclose = () => {
+    if (!notified) {
+      notifyOnce(null);
+      if (isNew) toast(msg || 'Goon-Session angelegt! 💦', { label: 'Rückgängig', ms: 7000, run: () => undo(goon.id) });
+    }
+  };
+  openDialog();
+  // Vorhandenes Foto nachladen (nur beim Bearbeiten)
+  if (goon.hasPhoto && photo === undefined) {
+    db.loadOwnSessionPhoto(S.user.uid, goon.id).then((ph) => {
+      preview = ph;
+      if ($dialog.open && $('#sessForm', $dialog) && photo === undefined) { const keepY = $('.dlg', $dialog)?.scrollTop || 0; const f = $('#sessForm', $dialog); v.feelingText = f.feelingText.value; v.triggerText = f.triggerText.value; draw(); $('.dlg', $dialog).scrollTop = keepY; }
+    }).catch(() => {});
+  }
+}
+
+/** Buddys benachrichtigen – nur mit den öffentlich gestellten Angaben (nie mit Foto) */
+function notifyBuddies(goon, pub) {
+  const name = S.me.displayName || '@' + S.me.username;
+  const parts = [];
+  if (pub.feeling || pub.feelingText) parts.push([pub.feeling, pub.feelingText].filter(Boolean).join(' – '));
+  if (pub.trigger || pub.triggerText) parts.push([pub.trigger, pub.triggerText].filter(Boolean).join(' – '));
+  if (pub.orgasm === true) parts.push('💥 Orgasmus'); else if (pub.orgasm === false) parts.push('🚫 Kein Orgasmus');
+  if (pub.amount) parts.push(AMOUNTS[pub.amount]);
+  const body = `hatte gerade eine Goon-Session${parts.length ? ` · ${parts.join(' · ')}` : ''}`;
+  sendBuddyPush({ title: `💦 ${name}`, body, tag: `session-${goon.id}` });
+}
+
+// ── Push-Mitteilungen (wie im Vermietertagebuch: Web Push über einen kleinen Cloudflare-Dienst) ──
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushOn = () => LS.get('pushOn', false) && pushSupported() && Notification.permission === 'granted';
+function b64uToBytes(s) {
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+async function currentSubscription(create) {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub && create) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(VAPID_PUBLIC_KEY) });
+  return sub;
+}
+async function enablePush() {
+  if (!pushSupported()) {
+    toast(isIos() && !isStandalone()
+      ? 'Auf dem iPhone gehen Mitteilungen nur, wenn CleverGoon auf dem Home-Bildschirm liegt (Safari → Teilen → „Zum Home-Bildschirm“).'
+      : 'Dieser Browser unterstützt leider keine Mitteilungen.', { ms: 6000 });
+    return false;
+  }
+  if (!VAPID_PUBLIC_KEY || EMU) { toast('Mitteilungen sind noch nicht eingerichtet.'); return false; }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { toast('Mitteilungen wurden nicht erlaubt. Du kannst sie in den Einstellungen deines Geräts einschalten.', { ms: 6000 }); return false; }
+  try {
+    const sub = await currentSubscription(true);
+    await db.savePushSub(S.user.uid, sub.toJSON());
+    LS.set('pushOn', true);
+    toast('🔔 Du bekommst jetzt eine Mitteilung, wenn deine Buddys eine Goon-Session anlegen');
+    return true;
+  } catch (e) {
+    console.error('Push einschalten', e);
+    toast(e?.code === 'permission-denied' ? 'Bitte zuerst die neuen Sicherheitsregeln in Firebase veröffentlichen.' : 'Mitteilungen konnten nicht eingeschaltet werden.');
+    return false;
+  }
+}
+async function disablePush({ quiet = false } = {}) {
+  LS.set('pushOn', false);
+  try {
+    if (pushSupported() && !EMU) {
+      const sub = await currentSubscription(false);
+      if (sub) { await db.removePushSub(S.user.uid, sub.endpoint); await sub.unsubscribe().catch(() => {}); }
+    }
+  } catch (e) { console.warn('Push ausschalten', e); }
+  if (!quiet) toast('🔕 Mitteilungen ausgeschaltet');
+}
+/** Beim Start: Abo auffrischen (Browser erneuern es manchmal) */
+async function refreshPush() {
+  if (EMU || !pushOn() || !VAPID_PUBLIC_KEY) return;
+  try { const sub = await currentSubscription(true); await db.savePushSub(S.user.uid, sub.toJSON()); } catch (e) { console.warn('Push auffrischen', e); }
+}
+/** Buddys benachrichtigen lassen (der Push-Dienst prüft die Anmeldung und schickt an alle bestätigten Buddys) */
+async function sendBuddyPush(event) {
+  if (!PUSH_WORKER_URL || !S.live || EMU) return;
+  try {
+    const token = await db.idToken();
+    if (!token) return;
+    await fetch(PUSH_WORKER_URL + '/notify', {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ event }),
+    });
+  } catch (e) { console.warn('Push senden', e); }
 }
 
 // ── Buddys ──
@@ -1288,11 +1523,34 @@ function openBuddyProfile(uid, obj) {
       <div class="card stat"><b>🔥 ${liveStreak(st, dayKey())}</b><span>Aktuelle Streak</span></div>
       <div class="card stat"><b>${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
     </div>
+    <span class="field-label">Letzte Goon-Sessions</span>
+    <div id="bpSessions" class="card list"><p class="small muted" style="padding:12px 0">Wird geladen …</p></div>
     <div class="actions"><button type="button" class="btn ghost" id="bpClose">Schließen</button></div>
   </div>`;
   $('#bpClose', $dialog).onclick = () => closeDialog();
   $dialog.onclose = null;
   openDialog();
+  db.loadBuddySessions(uid).then((list) => {
+    const box = $('#bpSessions', $dialog);
+    if (!box) return;
+    box.innerHTML = list.length ? list.map((x) => `<div class="item"><div class="grow"><div class="name">${whenLabel(x.at)}</div>
+        ${sessionChips(x.pub, { photo: x.pub?.photo }) || '<div class="sub">Keine öffentlichen Details</div>'}
+        ${x.pub?.photo ? `<button type="button" class="btn sm ghost" data-photo="${x.id}" style="margin-top:8px">📷 Foto ansehen</button><div class="bp-photo" id="ph-${x.id}"></div>` : ''}</div></div>`).join('')
+      : '<p class="small muted" style="padding:12px 0">Noch keine Goon-Sessions.</p>';
+    $$('[data-photo]', box).forEach((b) => b.onclick = async () => {
+      b.disabled = true; b.textContent = 'Foto wird geladen …';
+      try {
+        const ph = await db.loadPublicSessionPhoto(b.dataset.photo);
+        const holder = $('#ph-' + b.dataset.photo, box);
+        if (ph && holder) { holder.innerHTML = `<img class="sess-photo" src="${esc(ph)}" alt="Foto der Goon-Session">`; b.remove(); }
+        else { b.textContent = 'Foto nicht verfügbar'; }
+      } catch { b.textContent = 'Foto nicht verfügbar'; }
+    });
+  }).catch((e) => {
+    console.warn('Buddy-Sessions', e.code || e);
+    const box = $('#bpSessions', $dialog);
+    if (box) box.innerHTML = '<p class="small muted" style="padding:12px 0">Konnte nicht geladen werden.</p>';
+  });
 }
 
 function viewProfile() {
@@ -1332,6 +1590,17 @@ function viewProfile() {
     </section>
     <section class="card stack"><div class="row between"><b>Verlauf</b><span class="muted small">${plural(activeDays, 'aktiver Tag', 'aktive Tage')}</span></div><div class="heat">${cells}</div></section>
 
+    <h2 class="section-title">Letzte Goon-Sessions</h2>
+    <section class="card list">
+      ${S.goons.slice(0, 8).map((g) => `<div class="item tap" data-sess="${g.id}"><div class="grow"><div class="name">${whenLabel(g.at)}</div>
+        ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div><span class="chev">›</span></div>`).join('')
+        || '<div class="empty"><span class="big">💦</span>Noch keine Goon-Sessions.</div>'}
+    </section>
+
+    <h2 class="section-title">Mitteilungen</h2>
+    ${toggle('pushOnT', '🔔 Wenn Buddys eine Goon-Session anlegen', pushOn())}
+    <p class="small muted" style="margin:-6px 6px 0">${isIos() && !isStandalone() ? 'Auf dem iPhone gehen Mitteilungen nur, wenn CleverGoon auf dem Home-Bildschirm liegt (Safari → Teilen → „Zum Home-Bildschirm“).' : 'Private Angaben und Fotos stehen nie in einer Mitteilung – deine Buddys erfahren nur, was du öffentlich stellst.'}</p>
+
     <h2 class="section-title">Privatsphäre</h2>
     ${toggle('presenceOn', '🟢 Online-Status anzeigen', !presenceHidden())}
     <p class="small muted" style="margin:-6px 6px 0">Wenn aus, sehen deine Buddys nicht, ob du gerade online bist oder wann du zuletzt da warst.</p>
@@ -1352,6 +1621,15 @@ function viewProfile() {
 
 bind.profile = () => {
   $('#editProfile').onclick = openProfileDialog;
+  $$('[data-sess]', $app).forEach((el) => el.onclick = () => {
+    const g = S.goons.find((x) => x.id === el.dataset.sess);
+    if (g) openSessionDetails(g);
+  });
+  $('#pushOnT').onchange = async (e) => {
+    const t = e.target; t.disabled = true;
+    if (t.checked) { if (!(await enablePush())) t.checked = false; } else await disablePush();
+    t.disabled = false; lastHtml = ''; render();
+  };
   $('#presenceOn').onchange = (e) => {
     LS.set('presenceOff', !e.target.checked);
     beat(true);
@@ -1359,7 +1637,7 @@ bind.profile = () => {
     render();
   };
   $('#logout').onclick = async () => {
-    if (await confirmDialog('Abmelden?', 'Du kannst dich jederzeit wieder anmelden.', 'Abmelden')) db.signOut();
+    if (await confirmDialog('Abmelden?', 'Du kannst dich jederzeit wieder anmelden.', 'Abmelden')) { await disablePush({ quiet: true }); db.signOut(); }
   };
   $('#install').onclick = async () => { installPrompt?.prompt(); installPrompt = null; render(); };
   bindSeg($app, 'theme', (v) => { LS.set('theme', v); applyTheme(); render(); });

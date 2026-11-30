@@ -17,3 +17,9 @@ export const FIREBASE_CONFIG = {
   messagingSenderId: "433972391973",
   appId: "1:433972391973:web:12fd658bde402b91a38fcc"
 };
+
+// ─── Push-Mitteilungen an die Goon Buddys ────────────────────────────────────
+// Öffentlicher VAPID-Schlüssel (nicht geheim; der geheime liegt nur als GitHub-Secret beim Push-Dienst)
+export const VAPID_PUBLIC_KEY = "BIT2oqeOBSqMMImelr9o6Y-LI6KcN-PUZt5RSkd9B_DXLv1XQ6Ac7F3qZrSkAVuyFwVTJUiHdm0aRkbFriuXgDE";
+// Push-Dienst (Cloudflare Worker aus push-worker/). Anleitung: README → „Push-Mitteilungen einrichten“
+export const PUSH_WORKER_URL = "https://clevergoon-push.niccoseiddel-2001.workers.dev";

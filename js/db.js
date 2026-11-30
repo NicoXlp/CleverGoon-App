@@ -234,7 +234,10 @@ export async function logGoon(me, goals) {
   // Offline wartet commit() bis zur Verbindung – die Änderung ist aber lokal schon sichtbar.
   await Promise.race([done, new Promise((r) => setTimeout(r, 1500))]);
   done.catch((e) => console.error('Eintrag nicht gespeichert', e));
-  return { id: ref.id, stats: next };
+  // Eintrag für die Buddys (nur Zeitpunkt, Details folgen nur, wenn man sie öffentlich stellt).
+  // Getrennt gespeichert: Schlägt er fehl (z. B. Regeln noch nicht veröffentlicht), bleibt die Goon-Session trotzdem.
+  fs.setDoc(sessionRef(ref.id), { uid: me.uid, at: now, day: today, pub: {} }).catch((e) => console.warn('Buddy-Eintrag', e.code || e));
+  return { id: ref.id, stats: next, at: now, day: today };
 }
 
 /** Letzten Eintrag rückgängig machen */
@@ -260,6 +263,72 @@ export async function undoGoon(uid, goonId) {
     b2.update(userRef(uid), { stats: g.prev });
     await b2.commit();
   });
+  // Buddy-Eintrag und Fotos ebenfalls entfernen
+  await Promise.all([
+    fs.deleteDoc(sessionRef(goonId)), fs.deleteDoc(privatePhotoRef(uid, goonId)), fs.deleteDoc(publicPhotoRef(goonId)),
+  ].map((x) => x.catch(() => {})));
+}
+
+// ─── Details zu einer Goon-Session ─────────────────────────────────────────
+// Privat (nur für einen selbst): alles im Eintrag users/{uid}/goons/{id}, Foto in users/{uid}/goonPhotos/{id}.
+// Für Buddys: sessions/{id} mit NUR den öffentlich gestellten Angaben, öffentliches Foto in sessionPhotos/{id}.
+// Lesen dürfen das nur bestätigte Buddys (Sicherheitsregeln).
+
+const sessionRef = (id) => fs.doc(db, 'sessions', id);
+const privatePhotoRef = (uid, id) => fs.doc(db, 'users', uid, 'goonPhotos', id);
+const publicPhotoRef = (id) => fs.doc(db, 'sessionPhotos', id);
+export const SESSION_FIELDS = ['feeling', 'feelingText', 'trigger', 'triggerText', 'orgasm', 'amount'];
+// Sichtbarkeit gilt je Gruppe: Gefühl (feeling + Text), Auslöser (trigger + Text), Orgasmus, Menge, Foto
+const VIS_OF = { feeling: 'feeling', feelingText: 'feeling', trigger: 'trigger', triggerText: 'trigger', orgasm: 'orgasm', amount: 'amount' };
+
+/**
+ * Details speichern. d = { feeling, feelingText, trigger, triggerText, orgasm, amount, vis:{feeling,trigger,orgasm,amount,photo} }
+ * photo: Data-URL = neues Foto, null = Foto entfernen, undefined = Foto unverändert.
+ */
+export async function saveSessionDetails(uid, goon, d, photo) {
+  await ready;
+  const details = { vis: { ...d.vis } };
+  for (const k of SESSION_FIELDS) details[k] = d[k] === '' || d[k] === undefined ? null : d[k];
+  const hasPhoto = photo === undefined ? !!goon.hasPhoto : !!photo;
+  const pub = {};
+  for (const k of SESSION_FIELDS) if (details.vis[VIS_OF[k]] && details[k] !== null) pub[k] = details[k];
+  if (hasPhoto && details.vis.photo) pub.photo = true;
+  // Privater Teil (muss klappen)
+  const batch = fs.writeBatch(db);
+  batch.update(fs.doc(goonsCol(uid), goon.id), { details, hasPhoto });
+  if (photo) batch.set(privatePhotoRef(uid, goon.id), { photo });
+  else if (photo === null) batch.delete(privatePhotoRef(uid, goon.id));
+  await batch.commit();
+  // Teil für die Buddys (schlägt still fehl, falls die Regeln noch nicht veröffentlicht sind)
+  try {
+    const b2 = fs.writeBatch(db);
+    b2.set(sessionRef(goon.id), { uid, at: goon.at, day: goon.day, pub });
+    if (hasPhoto && details.vis.photo) {
+      const ph = photo || (await fs.getDoc(privatePhotoRef(uid, goon.id))).data()?.photo;
+      if (ph) b2.set(publicPhotoRef(goon.id), { uid, photo: ph });
+    } else b2.delete(publicPhotoRef(goon.id));
+    await b2.commit();
+  } catch (e) { console.warn('Buddy-Eintrag', e.code || e); }
+  return pub;
+}
+
+/** Eigenes Foto einer Goon-Session laden */
+export async function loadOwnSessionPhoto(uid, id) {
+  await ready;
+  const s = await fs.getDoc(privatePhotoRef(uid, id));
+  return s.exists() ? s.data().photo : null;
+}
+/** Öffentliches Foto einer Goon-Session eines Buddys laden */
+export async function loadPublicSessionPhoto(id) {
+  await ready;
+  const s = await fs.getDoc(publicPhotoRef(id));
+  return s.exists() ? s.data().photo : null;
+}
+/** Letzte Goon-Sessions eines Buddys (nur öffentliche Angaben), neueste zuerst */
+export async function loadBuddySessions(fid, max = 12) {
+  await ready;
+  const snap = await fs.getDocs(fs.query(fs.collection(db, 'sessions'), fs.where('uid', '==', fid), fs.limit(60)));
+  return snap.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => b.at - a.at).slice(0, max);
 }
 
 /** Eigene Einträge (die letzten `max`) live */
@@ -308,3 +377,28 @@ export async function createGoal({ title, type, target, startDay, endDay, member
 
 export const deleteGoal = async (id) => { await ready; return fs.deleteDoc(fs.doc(db, 'goals', id)); };
 export const leaveGoal = async (id, uid) => { await ready; return fs.updateDoc(fs.doc(db, 'goals', id), { members: fs.arrayRemove(uid) }); };
+
+// ─── Push-Mitteilungen ──────────────────────────────────────────────────────
+// Abo je Gerät unter pushSubs/{uid}/subs/{id}. Lesen dürfen es nur man selbst und bestätigte Buddys
+// (der Push-Dienst liest es mit der Anmeldung des Absenders).
+const subRef = (uid, id) => fs.doc(db, 'pushSubs', uid, 'subs', id);
+/** Kurze, feste ID aus der Abo-Adresse (gleiches Gerät → gleiche ID) */
+async function subId(endpoint) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+  return [...new Uint8Array(h)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+export async function savePushSub(uid, sub) {
+  await ready;
+  const id = await subId(sub.endpoint);
+  await fs.setDoc(subRef(uid, id), { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, at: Date.now(), ua: navigator.userAgent.slice(0, 120) });
+  return id;
+}
+export async function removePushSub(uid, endpoint) {
+  await ready;
+  await fs.deleteDoc(subRef(uid, await subId(endpoint))).catch(() => {});
+}
+/** Anmelde-Token für den Push-Dienst */
+export async function idToken() {
+  await ready;
+  return auth.currentUser ? auth.currentUser.getIdToken() : null;
+}
