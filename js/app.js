@@ -469,6 +469,22 @@ const afterFirstPaint = () => new Promise((r) => requestAnimationFrame(() => req
   if (window.requestIdleCallback) requestIdleCallback(r, { timeout: 700 }); else setTimeout(r, 120);
 })));
 
+/* ─── Startanimation (wie im Vermietertagebuch): mindestens bis die Tropfen gelandet sind, dann weich ausblenden ─── */
+function hideSplash(now = false) {
+  const el = document.getElementById('splash');
+  if (!el) { document.documentElement.classList.remove('splashing'); return; }
+  if (el.dataset.hiding) return;
+  el.dataset.hiding = '1';
+  const min = matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 2300; // ab Seitenstart gezählt
+  setTimeout(() => {
+    document.documentElement.classList.remove('splashing'); // App darunter zeichnen, dann ausblenden
+    requestAnimationFrame(() => el.classList.add('out'));
+    setTimeout(() => el.remove(), 520);
+  }, now ? 0 : Math.max(0, min - performance.now()));
+}
+document.getElementById('splash')?.addEventListener('click', () => { const el = document.getElementById('splash'); if (el) delete el.dataset.hiding; hideSplash(true); });
+setTimeout(() => hideSplash(true), 7000); // Sicherheitsnetz
+
 async function start() {
   if (!CONFIG) return renderSetup();
   // Sofort etwas zeigen – nicht erst auf Firebase warten. Firebase startet erst, wenn das erste Bild in Ruhe steht.
@@ -663,6 +679,7 @@ function render() {
 
 /** Sofort zeichnen. Ein Fehler beim Aufbau einer Seite darf die App nie lahmlegen. */
 function renderNow() {
+  queueMicrotask(() => hideSplash());
   try { paint(); } catch (e) {
     console.error('Anzeige', e);
     lastHtml = '';

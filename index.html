@@ -43,9 +43,27 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin>
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin>
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=43">
+  <link rel="stylesheet" href="css/style.css?v=46">
 </head>
 <body>
+  <!-- Startanimation: ein Cremetropfen fällt, spritzt – und daraus wächst das App-Icon (steht direkt im HTML, damit sie sofort erscheint) -->
+  <div class="splash" id="splash" aria-hidden="true">
+    <span class="sp-blob sp-b1"></span><span class="sp-blob sp-b2"></span><span class="sp-blob sp-b3"></span>
+    <div class="sp-stage">
+      <span class="sp-fall"></span>
+      <span class="sp-wave"></span><span class="sp-wave w2"></span>
+      <div class="sp-burst"><i style="--a:0deg;--r:118px;--s:1"></i><i style="--a:36deg;--r:92px;--s:0.8"></i><i style="--a:72deg;--r:128px;--s:0.9"></i><i style="--a:108deg;--r:100px;--s:1.1"></i><i style="--a:144deg;--r:120px;--s:0.75"></i><i style="--a:180deg;--r:96px;--s:1"></i><i style="--a:216deg;--r:130px;--s:0.85"></i><i style="--a:252deg;--r:104px;--s:1.05"></i><i style="--a:288deg;--r:124px;--s:0.8"></i><i style="--a:324deg;--r:98px;--s:0.95"></i></div>
+      <span class="sp-ring"></span>
+      <div class="sp-icon">
+        <div class="sp-tile"><img src="icons/logo.png" alt="" width="136" height="136" decoding="async"><span class="sp-shine"></span></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // Startanimation sofort zeigen (bei automatisierten Tests übersprungen)
+    if (navigator.webdriver) document.getElementById('splash').remove();
+    else document.documentElement.classList.add('splashing');
+  </script>
   <!-- Farbiger Hintergrund – damit das Glas etwas zum Brechen hat -->
   <div class="backdrop" aria-hidden="true">
     <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="blob b4"></span>
@@ -74,6 +92,6 @@
     <div class="sheet-backdrop"></div>
     <div class="sheet" id="dialog" role="dialog" aria-modal="true"></div>
   </div>
-  <script type="module" src="js/app.js?v=43"></script>
+  <script type="module" src="js/app.js?v=46"></script>
 </body>
 </html>
