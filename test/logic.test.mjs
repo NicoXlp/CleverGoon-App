@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, applyGoon, daysBetween, friendshipId, goalStatus, liveStreak, livePause, longestPause, streakAtRisk, validUsername } from '../js/logic.js';
+import { addDays, applyGoon, daysBetween, friendshipId, goalStatus, liveStreak, livePause, longestPause, statsAfterDelete, streakAtRisk, validUsername } from '../js/logic.js';
 
 test('Tage rechnen', () => {
   assert.equal(addDays('2026-02-28', 1), '2026-03-01');
@@ -94,4 +94,21 @@ test('Ziel „Längste Pausen-Streak“', () => {
   assert.deepEqual(st.winners, ['b']);
   assert.equal(st.value, 7);
   assert.equal(goalStatus(g, '2026-10-30').value, 0); // noch nicht begonnen
+});
+
+test('Statistik nach dem Löschen einer Goon-Session', () => {
+  const g = (day, at) => ({ day, at });
+  const old = { current: 4, best: 4, lastDay: '2026-11-10', total: 6, lastGoonAt: 99, bestPause: 3 };
+  // Verlauf: 1., 2., (Pause 3.–5.), 6., 7., 8., 9., 10. → wir löschen die einzige Session am 8.
+  let s = statsAfterDelete([g('2026-11-01', 1), g('2026-11-02', 2), g('2026-11-06', 6), g('2026-11-07', 7), g('2026-11-09', 9), g('2026-11-10', 10)], old, true);
+  assert.deepEqual([s.current, s.best, s.lastDay, s.total, s.lastGoonAt, s.bestPause], [2, 2, '2026-11-10', 5, 10, 3]);
+  // letzte Session gelöscht → letzter Tag rückt zurück
+  s = statsAfterDelete([g('2026-11-01', 1), g('2026-11-02', 2)], old, true);
+  assert.deepEqual([s.current, s.lastDay, s.lastGoonAt], [2, '2026-11-02', 2]);
+  // alles gelöscht
+  s = statsAfterDelete([], { ...old, total: 1 }, true);
+  assert.deepEqual([s.current, s.best, s.lastDay, s.total, s.bestPause], [0, 0, null, 0, 0]);
+  // unvollständiger Verlauf → Rekorde bleiben
+  s = statsAfterDelete([g('2026-11-10', 10)], { ...old, best: 30, bestPause: 9 }, false);
+  assert.deepEqual([s.best, s.bestPause, s.current], [30, 9, 1]);
 });

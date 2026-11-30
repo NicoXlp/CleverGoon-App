@@ -1111,6 +1111,19 @@ bind.home = () => {
   };
 };
 
+/** Goon-Session endgültig löschen (nach Rückfrage) */
+async function deleteSession(goon) {
+  const when = whenLabel(goon.at);
+  if (!(await confirmDialog('Goon-Session löschen?', `${when} wird endgültig gelöscht, samt Details, Foto und Video. Streak und Statistik werden neu berechnet.`, 'Löschen', true))) return;
+  try {
+    const rest = S.goons.filter((g) => g.id !== goon.id);
+    const full = S.goons.length < 400 || (S.me.stats?.total || 0) <= S.goons.length; // kompletter Verlauf geladen?
+    await db.deleteGoon(S.me, goon.id, rest, full, S.goals);
+    haptic(10);
+    toast('🗑️ Goon-Session gelöscht');
+  } catch (e) { console.error(e); toast('Das Löschen hat nicht geklappt. Versuch es gleich noch mal.'); }
+}
+
 async function undo(id) {
   try { await db.undoGoon(S.user.uid, id); toast('Goon-Session zurückgenommen'); } catch (e) { console.error(e); toast('Rückgängig hat nicht geklappt.'); }
 }
@@ -1271,7 +1284,7 @@ function openSessionDetails(goon, { isNew = false, msg = '', after = null } = {}
 
       <div class="err" id="sessErr"></div>
       <div class="actions"><button type="button" class="btn ghost" id="sessSkip">${isNew ? 'Überspringen' : 'Abbrechen'}</button><button class="btn" type="submit">Speichern</button></div>
-      ${isNew ? '<button type="button" class="btn link" id="sessUndo">↩︎ Goon-Session zurücknehmen</button>' : ''}
+      ${isNew ? '<button type="button" class="btn link" id="sessUndo">↩︎ Goon-Session zurücknehmen</button>' : '<button type="button" class="btn link danger-text sess-del" id="sessDelete">🗑️ Goon-Session löschen</button>'}
     </form>`;
     const f = $('#sessForm', $dialog);
     const keep = () => { v.feelingText = f.feelingText.value; v.triggerText = f.triggerText.value; };
@@ -1338,6 +1351,7 @@ function openSessionDetails(goon, { isNew = false, msg = '', after = null } = {}
     });
     $('#sessSkip', f).onclick = () => closeDialog();
     $('#sessUndo', f)?.addEventListener('click', () => { notified = true; undone = true; closeDialog(); undo(goon.id); });
+    $('#sessDelete', f)?.addEventListener('click', () => deleteSession(goon));
     f.onsubmit = async (e) => {
       e.preventDefault(); keep();
       const btn = f.querySelector('[type=submit]'); btn.disabled = true;

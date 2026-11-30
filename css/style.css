@@ -1115,3 +1115,6 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 /* „Bewegung reduzieren“: nur kurz der Weihnachtsmann, ohne Herumfliegen */
 .xg-fx.calm .xg-bit { display: none; }
 .xg-fx.calm .xg-hop { animation-duration: 1.2s; }
+
+/* Goon-Session löschen */
+.sess-del, .btn.link.sess-del { justify-self: center; font-weight: 650; color: #e5484d; }

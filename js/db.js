@@ -8,7 +8,7 @@
 //   goals/{id}                  { title, type:'count'|'streak', target, startDay, endDay, members:[uid],
 //                                 createdBy, createdAt, counts:{uid:n}, days:{uid:[day]} }
 
-import { applyGoon, dayKey, emptyStats, friendshipId, goalActiveOn, normalizeUsername, validUsername } from './logic.js';
+import { applyGoon, dayKey, emptyStats, friendshipId, goalActiveOn, normalizeUsername, statsAfterDelete, validUsername } from './logic.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 
@@ -416,6 +416,36 @@ export async function deleteSessionVideo(goonId) {
   const n = meta.data().chunks || 0;
   await Promise.all(Array.from({ length: n }, (_, i) => fs.deleteDoc(videoChunkRef(goonId, i)).catch(() => {})));
   await fs.deleteDoc(videoRef(goonId));
+}
+
+/**
+ * Eine beliebige Goon-Session endgültig löschen – samt Details, Foto, Video und Freigaben.
+ * Streak, Rekorde, Pause-Rekord und Gesamtzahl werden aus den übrigen Einträgen neu berechnet,
+ * Ziele werden angepasst (Anzahl −1; Tag nur entfernen, wenn an dem Tag keine andere Session mehr ist).
+ * rest = übrige eigene Einträge, full = rest ist der komplette Verlauf, goals = aktuelle Ziele
+ */
+export async function deleteGoon(me, goonId, rest, full, goals = []) {
+  await ready;
+  const uid = me.uid;
+  const ref = fs.doc(goonsCol(uid), goonId);
+  const snap = await fs.getDoc(ref);
+  if (!snap.exists()) return;
+  const g = snap.data();
+  const batch = fs.writeBatch(db);
+  batch.delete(ref);
+  batch.update(userRef(uid), { stats: statsAfterDelete(rest, me.stats, full) });
+  await batch.commit();
+  // Ziele: einzeln, damit ein inzwischen gelöschtes oder verlassenes Ziel nichts blockiert
+  const stillThatDay = rest.some((x) => x.day === g.day);
+  await Promise.all((g.goals || []).filter((x) => goals.some((y) => y.id === x.id && y.members?.includes(uid))).map((x) => {
+    const gRef = fs.doc(db, 'goals', x.id);
+    if (x.type === 'count') return fs.updateDoc(gRef, { [`counts.${uid}`]: fs.increment(-1) }).catch(() => {});
+    if (!stillThatDay) return fs.updateDoc(gRef, { [`days.${uid}`]: fs.arrayRemove(g.day) }).catch(() => {});
+    return null;
+  }));
+  await Promise.all([
+    fs.deleteDoc(sessionRef(goonId)), fs.deleteDoc(privatePhotoRef(uid, goonId)), fs.deleteDoc(publicPhotoRef(goonId)), deleteSessionVideo(goonId), syncGrants(uid, goonId, {}),
+  ].map((x) => x.catch(() => {})));
 }
 
 /** Eigene Einträge (die letzten `max`) live */

@@ -132,3 +132,27 @@ export function validUsername(name) {
 export function friendshipId(a, b) {
   return a < b ? `${a}_${b}` : `${b}_${a}`;
 }
+
+/**
+ * Statistik nach dem Löschen einer Goon-Session neu berechnen.
+ * rest = übrige Einträge [{ day, at }], old = bisherige Statistik,
+ * full = rest ist der komplette Verlauf (dann werden auch die Rekorde neu berechnet, sonst bleiben sie).
+ */
+export function statsAfterDelete(rest, old = {}, full = true) {
+  const o = { ...emptyStats(), ...old };
+  const total = Math.max(0, (o.total || 0) - 1);
+  const days = [...new Set(rest.map((g) => g.day).filter(Boolean))].sort();
+  if (!days.length) return { current: 0, best: full ? 0 : o.best, lastDay: null, total, lastGoonAt: null, bestPause: full ? 0 : (o.bestPause || 0) };
+  const lastDay = days[days.length - 1];
+  const lastGoonAt = Math.max(...rest.map((g) => g.at || 0)) || null;
+  // aktuelle Streak: Tage am Stück bis zum letzten Eintrag
+  let current = 1;
+  for (let i = days.length - 1; i > 0 && addDays(days[i - 1], 1) === days[i]; i--) current++;
+  let best = o.best || 0, bestPause = o.bestPause || 0;
+  if (full) {
+    best = 0; let run = 0;
+    days.forEach((d, i) => { run = i && addDays(days[i - 1], 1) === d ? run + 1 : 1; best = Math.max(best, run); });
+    bestPause = longestPause(days);
+  }
+  return { current, best: Math.max(best, current), lastDay, total, lastGoonAt, bestPause };
+}
