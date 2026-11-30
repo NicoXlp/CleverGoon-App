@@ -962,3 +962,18 @@ button.cal-day:active { transform: scale(.92); }
 .cal-best { margin-left: auto; }
 .help-list .grow { min-width: 0; }
 .help-list .name { white-space: normal; }
+
+/* Umschalter: Linse mit dem Finger ziehen (wie in der Navigationsleiste) */
+.seg { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.seg .thumb { pointer-events: none; }
+.seg.dragging .thumb { transition: none; }
+.seg .thumb-glass { transition: transform .42s cubic-bezier(.22, 1.16, .42, 1), background .25s, box-shadow .25s; }
+.seg.pressed:not(.dragging) .thumb-glass { transform: scale(.96); }
+.seg.dragging .thumb-glass {
+  transform: scale(1.08, 1.18);
+  background: rgba(255, 255, 255, .14);
+  -webkit-backdrop-filter: blur(1.5px) saturate(160%) brightness(1.08);
+  backdrop-filter: blur(1.5px) saturate(160%) brightness(1.08);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, .95), inset 0 -2px 3px rgba(255, 255, 255, .35), inset 0 0 16px rgba(255, 255, 255, .35), 0 8px 24px rgba(0, 0, 0, .16);
+}
+.seg button.hover { color: var(--text); }

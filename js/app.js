@@ -250,6 +250,70 @@ function bindSeg(root, name, cb) {
   });
 }
 
+/** Ziehen der Linse in jedem Umschalter – wie in der Navigationsleiste (wie im Vermietertagebuch) */
+(function segDrag() {
+  let d = null;
+  const geom = (seg) => {
+    const n = +getComputedStyle(seg).getPropertyValue('--n') || $$('button', seg).length;
+    return { n, w: (seg.clientWidth - 8) / n };
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const seg = e.target.closest('.seg');
+    if (!seg || e.button > 0) return;
+    const { w } = geom(seg);
+    const i = +getComputedStyle(seg).getPropertyValue('--i') || 0;
+    d = { seg, id: e.pointerId, x0: e.clientX, start: i * w, w, dragging: false, x: i * w };
+    seg.classList.add('pressed');
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x0;
+    if (!d.dragging) {
+      if (Math.abs(dx) < 8) return;
+      d.dragging = true;
+      d.seg.classList.add('dragging');
+      try { d.seg.setPointerCapture(e.pointerId); } catch { /* egal */ }
+      // Linse dort anfassen, wo der Finger ist
+      const r = d.seg.getBoundingClientRect();
+      const fingerX = e.clientX - r.left - 4;
+      if (fingerX < d.start || fingerX > d.start + d.w) d.start = Math.max(0, Math.min(fingerX - d.w / 2, (geom(d.seg).n - 1) * d.w));
+      d.x0 = e.clientX;
+      haptic(5);
+    }
+    const { n, w } = geom(d.seg);
+    d.x = Math.max(0, Math.min((n - 1) * w, d.start + (e.clientX - d.x0)));
+    $('.thumb', d.seg).style.transform = `translateX(${d.x}px)`;
+    const hi = Math.round(d.x / w);
+    $$('button', d.seg).forEach((b, k) => b.classList.toggle('hover', k === hi));
+  });
+  const end = (e, cancel) => {
+    if (!d || e.pointerId !== d.id) return;
+    const { seg, dragging, x } = d;
+    d = null;
+    seg.classList.remove('pressed');
+    if (!dragging) return; // normales Tippen → der Klick übernimmt
+    const { w } = geom(seg);
+    const btns = $$('button', seg);
+    const idx = Math.max(0, Math.min(btns.length - 1, Math.round(x / w)));
+    btns.forEach((b) => b.classList.remove('hover'));
+    seg.classList.remove('dragging');
+    $('.thumb', seg).style.transform = '';
+    seg.style.setProperty('--i', idx);
+    const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+    seg.addEventListener('click', swallow, { capture: true, once: true }); // Geister-Klick nach dem Ziehen verhindern
+    setTimeout(() => seg.removeEventListener('click', swallow, { capture: true }), 400);
+    if (!cancel && !btns[idx].classList.contains('on')) {
+      seg.removeEventListener('click', swallow, { capture: true });
+      btns[idx].click();
+    } else if (cancel) {
+      // abgebrochen: Linse zurück auf die gewählte Option
+      seg.style.setProperty('--i', Math.max(0, btns.findIndex((b) => b.classList.contains('on'))));
+    }
+  };
+  document.addEventListener('pointerup', (e) => end(e, false));
+  document.addEventListener('pointercancel', (e) => end(e, true));
+})();
+
 // ─── Symbole ──────────────────────────────────────────────────────────────────
 
 const svg = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
