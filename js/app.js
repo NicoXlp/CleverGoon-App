@@ -556,7 +556,7 @@ function viewHome() {
   else hint = `<div class="hint muted">Drück den Knopf und starte eine neue Streak.</div>`;
 
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => `
-    <div class="d ${d === today ? 'today' : ''}"><div class="c ${days.has(d) ? 'on' : ''}">${days.has(d) ? '🔥' : ''}</div>${d === today ? 'Heute' : weekday(d)}</div>`).join('');
+    <div class="d ${d === today ? 'today' : ''}"><div class="c ${days.has(d) ? 'on' : ''}">${days.has(d) ? '🍆' : ''}</div>${d === today ? 'Heute' : weekday(d)}</div>`).join('');
 
   const activeGoals = S.goals.filter((g) => goalStatus(g, today).state === 'active');
   const checkNew = todayCount !== S.checkShown && S.checkShown !== -1;
@@ -577,7 +577,7 @@ function viewHome() {
       <div class="today-count">Heute: <b>${todayCount}×</b> · Insgesamt: <b>${st.total || 0}×</b></div>
     </section>
     <section class="card streak">
-      <div class="flame ${streak ? '' : 'off'}">🔥</div>
+      <div class="flame ${streak ? '' : 'off'}">🍆</div>
       <div class="grow"><div class="row" style="gap:8px;align-items:baseline"><span class="num">${streak}</span><span class="lbl">${streak === 1 ? 'Tag' : 'Tage'} Streak</span></div>
         <div class="lbl">Rekord: ${plural(st.best || 0, 'Tag', 'Tage')}</div>${hint}</div>
     </section>
@@ -617,7 +617,7 @@ bind.home = () => {
     try {
       const before = liveStreak(S.me.stats);
       const { id, stats } = await db.logGoon(S.me, S.goals);
-      const msg = stats.current > before ? `Eingetragen! 🔥 ${plural(stats.current, 'Tag', 'Tage')} Streak` : 'Eingetragen! 💦';
+      const msg = stats.current > before ? `Eingetragen! 🍆 ${plural(stats.current, 'Tag', 'Tage')} Streak` : 'Eingetragen! 💦';
       toast(msg, { label: 'Rückgängig', ms: 7000, run: () => undo(id) });
       if (stats.current > 1 && stats.current % 7 === 0 && stats.current > before) confetti();
     } catch (e) {
@@ -660,7 +660,7 @@ function viewBuddies() {
     : `<div class="list">${sr.results.map((p) => {
       const rel = relationTo(p.uid);
       const action = { none: `<button class="btn sm" data-req="${p.uid}">Anfragen</button>`, sent: '<span class="badge">Angefragt</span>', received: `<button class="btn sm" data-accept="${p.uid}">Annehmen</button>`, buddy: '<span class="badge ok">Buddy ✓</span>' }[rel];
-      return `<div class="item">${avatar(p)}<div class="grow"><div class="name">@${esc(p.username)}</div><div class="sub">🔥 ${liveStreak(p.stats, today)}</div></div>${action}</div>`;
+      return `<div class="item">${avatar(p)}<div class="grow"><div class="name">@${esc(p.username)}</div><div class="sub">🍆 ${liveStreak(p.stats, today)}</div></div>${action}</div>`;
     }).join('')}</div>`;
 
   return `
@@ -677,7 +677,7 @@ function viewBuddies() {
       ${board.map((b, i) => `<div class="item ${b.u === me ? 'me' : ''}"><span class="rank">${i + 1}</span>${avatar(b.p)}
         <div class="grow"><div class="name">${b.u === me ? 'Du' : '@' + esc(b.p.username)}</div>
           <div class="sub">${b.p.stats?.lastDay === today ? '✓ heute dabei' : 'zuletzt ' + ago(b.p.stats?.lastGoonAt)} · ${b.p.stats?.total || 0}× gesamt</div></div>
-        <span class="badge flame">🔥 ${b.s}</span>
+        <span class="badge flame">🍆 ${b.s}</span>
         ${b.u === me ? '' : `<button class="btn sm link" data-remove="${b.u}" data-kind="remove" aria-label="Buddy entfernen">⋯</button>`}</div>`).join('')}
       ${board.length === 1 ? '<div class="empty"><span class="big">🫂</span>Such oben nach dem Benutzernamen deiner Freunde und schick ihnen eine Anfrage.</div>' : ''}
     </section>
@@ -756,7 +756,7 @@ function goalCard({ g, st }) {
       <div class="bar"><i style="width:${st.pct * 100}%"></i></div><div class="streak-grid">${rows}</div>${open}`;
   }
   return `<section class="card goal ${st.state}">
-    <div class="row between"><div class="grow"><h3>${esc(g.title)}</h3><div class="muted small">${g.type === 'count' ? '🔢 Gemeinsame Anzahl' : '🔥 Gemeinsame Streak'}</div></div>${state}</div>
+    <div class="row between"><div class="grow"><h3>${esc(g.title)}</h3><div class="muted small">${g.type === 'count' ? '🔢 Gemeinsame Anzahl' : '🍆 Gemeinsame Streak'}</div></div>${state}</div>
     ${body}
     <div class="row between"><div class="avatars">${g.members.map((u) => avatar(profile(u), 'sm')).join('')}</div>
       ${g.createdBy === me ? `<button class="btn sm link" data-del="${g.id}">Löschen</button>` : `<button class="btn sm link" data-leave="${g.id}">Verlassen</button>`}</div>
@@ -786,7 +786,7 @@ function openGoalDialog() {
     const count = f.type === 'count';
     $dialog.innerHTML = `<form class="dlg" id="goalForm" novalidate>
       <h3>Neues Goon-Ziel</h3>
-      ${seg([['count', '🔢 Anzahl'], ['streak', '🔥 Streak']], f.type, 'type')}
+      ${seg([['count', '🔢 Anzahl'], ['streak', '🍆 Streak']], f.type, 'type')}
       <p class="muted small">${count ? 'Alle Goons der Teilnehmer zählen zusammen. Schafft ihr die Zahl im Zeitraum?' : 'Jeder Teilnehmer muss jeden Tag mindestens einmal eintragen. Fällt einer aus, ist das Ziel verpasst.'}</p>
       <label class="field"><span>Name</span><input class="input" name="title" maxlength="60" placeholder="${count ? 'z. B. 50 Goons diese Woche' : 'z. B. Eine Woche durchziehen'}" value="${esc(f.title)}"></label>
       ${count ? `<label class="field"><span>Gemeinsame Anzahl</span><input class="input" name="target" type="number" min="1" max="10000" inputmode="numeric" value="${f.target}"></label>` : ''}
@@ -850,7 +850,7 @@ function viewProfile() {
     ${header('Du', 'Profil')}
     <section class="card row">${avatar(S.me, 'lg')}<div class="grow"><div class="name" style="font-weight:750;font-size:18px">@${esc(S.me.username)}</div><div class="muted small">${esc(S.user.email || '')}</div></div></section>
     <section class="stats">
-      <div class="card stat"><b>🔥 ${liveStreak(st, today)}</b><span>Aktuelle Streak</span></div>
+      <div class="card stat"><b>🍆 ${liveStreak(st, today)}</b><span>Aktuelle Streak</span></div>
       <div class="card stat"><b>🏆 ${st.best || 0}</b><span>Längste Streak</span></div>
       <div class="card stat"><b>${st.total || 0}</b><span>Goons insgesamt</span></div>
       <div class="card stat"><b>${thisWeek}</b><span>Letzte 7 Tage</span></div>
