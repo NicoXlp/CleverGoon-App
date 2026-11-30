@@ -33,7 +33,7 @@ Die einzelnen Einträge (Uhrzeiten) sieht nur man selbst. Buddys sehen nur Strea
 
 1. Im Repository unter *Settings → Pages → Build and deployment* als **Source** die Option **GitHub Actions** wählen.
 2. Jeder Push auf `main` veröffentlicht die App automatisch unter
-   **https://nicoxlp.github.io/clevergoon-app/**
+   **https://nicoxlp.github.io/CleverGoon-App/**
 
 ## Lokal ausprobieren und testen
 

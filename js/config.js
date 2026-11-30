@@ -9,14 +9,11 @@
 //  firestore.rules und die Anmeldung.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const FIREBASE_CONFIG = null;
-
-// Beispiel:
-// export const FIREBASE_CONFIG = {
-//   apiKey: "AIza...",
-//   authDomain: "clevergoon.firebaseapp.com",
-//   projectId: "clevergoon",
-//   storageBucket: "clevergoon.firebasestorage.app",
-//   messagingSenderId: "1234567890",
-//   appId: "1:1234567890:web:abcdef"
-// };
+export const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBZUELWq8WVvFmSYGCe1gqTCW9x6ytjpHQ",
+  authDomain: "clevergoon.firebaseapp.com",
+  projectId: "clevergoon",
+  storageBucket: "clevergoon.firebasestorage.app",
+  messagingSenderId: "433972391973",
+  appId: "1:433972391973:web:12fd658bde402b91a38fcc"
+};
