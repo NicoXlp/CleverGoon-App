@@ -1144,11 +1144,18 @@ function openProfileDialog() {
     </form>`;
     const f = $('#profForm', $dialog);
     const keep = () => { v.displayName = f.displayName.value; v.pronouns = f.pronouns.value; v.penis = f.penis.value.trim(); };
-    const redraw = () => { keep(); const y = $dialog.scrollTop; draw(); $dialog.scrollTop = y; };
+    // Neu zeichnen, ohne die Scroll-Position im Fenster zu verlieren (gescrollt wird der Inhalt, nicht das Fenster)
+    const redraw = () => {
+      keep();
+      const y = $('.dlg', $dialog)?.scrollTop || 0;
+      draw();
+      const d = $('.dlg', $dialog); if (d) d.scrollTop = y;
+    };
     f.addEventListener('click', (e) => {
       const em = e.target.closest('[data-e]'); if (em) { v.emoji = v.emoji === em.dataset.e ? '' : em.dataset.e; return redraw(); }
       const c = e.target.closest('[data-c]'); if (c) { v.color = c.dataset.c; return redraw(); }
-      const pn = e.target.closest('[data-pron]'); if (pn) { keep(); v.pronouns = pn.dataset.pron; return redraw(); }
+      // Vorschlag direkt ins Feld schreiben – sonst würde redraw() ihn mit dem alten Feldinhalt überschreiben
+      const pn = e.target.closest('[data-pron]'); if (pn) { haptic(6); f.pronouns.value = pn.dataset.pron; return redraw(); }
       const sx = e.target.closest('[data-sex]'); if (sx) { v.sexuality = sx.dataset.sex; return redraw(); }
       const vb = e.target.closest('[data-vis]'); if (vb) { haptic(6); v.vis[vb.dataset.vis] = !v.vis[vb.dataset.vis]; return redraw(); }
     });

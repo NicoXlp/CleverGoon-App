@@ -618,11 +618,16 @@ dialog {
   border: 0; border-radius: var(--r-xl); padding: 0; color: var(--text);
   background: var(--glass-bg-strong);
   width: min(520px, calc(100vw - 20px)); max-height: calc(100dvh - 40px);
-  overflow: auto;
+  /* Das Fenster selbst scrollt nicht – nur sein Inhalt. Sonst bliebe der Glasrand beim Scrollen
+     mitten im Fenster stehen. */
+  overflow: hidden;
 }
 dialog[open] { animation: dlgIn .35s var(--spring); }
 dialog::backdrop { background: rgba(0, 0, 0, .28); }
-dialog .dlg { padding: 22px 20px 20px; display: grid; gap: 14px; }
+dialog .dlg {
+  padding: 22px 20px 20px; display: grid; gap: 14px;
+  max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
 dialog .dlg h3 { font-size: 21px; font-weight: 800; }
 dialog .actions { display: flex; gap: 10px; justify-content: flex-end; }
 dialog .actions .btn { flex: 1; }
@@ -717,7 +722,7 @@ dialog .actions .btn { flex: 1; }
 }
 @supports not (height: 100dvh) {
   body, #app, .auth { min-height: 100vh; }
-  dialog { max-height: calc(100vh - 40px); }
+  dialog, dialog .dlg { max-height: calc(100vh - 40px); }
 }
 
 /* Fenster: auch dort, wo der Browser <dialog> noch nicht kennt (Ersatz in app.js) */
