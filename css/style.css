@@ -458,7 +458,6 @@ label.field > span { padding-left: 4px; }
   transition: transform .45s var(--spring);
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
   isolation: isolate; overflow: visible; /* sichtbar: der Zuckerguss läuft über den Rand */
-  padding-top: 16%;
 }
 /* Glanzlicht oben */
 .goon::before {
@@ -472,24 +471,16 @@ label.field > span { padding-left: 4px; }
   background: radial-gradient(closest-side, rgba(255, 255, 255, .35), transparent);
   pointer-events: none; z-index: -1;
 }
-.goon .g-emoji { position: relative; z-index: 2; font-size: calc(var(--s) * .3); line-height: 1; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .3)); }
+/* 💦 im Knopf: kleiner, genau mittig, halb durchsichtig – lenkt nicht vom Zuckerguss ab */
+.goon .g-emoji { position: relative; z-index: 2; font-size: calc(var(--s) * .2); line-height: 1; opacity: .5; }
 
-/* Zuckerguss: liegt auf der Kugel, läuft außen herab und tropft */
+/* Zuckerguss: Decke oben, lange Nasen laufen über die Kugel herunter */
 .goon .glaze { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
-.glaze .gz-drop {
-  transform-box: fill-box; transform-origin: 50% 0;
-  opacity: 0;
-  animation: gzDrip 3.6s cubic-bezier(.55, 0, .9, .45) infinite;
-}
-.glaze .gz-drop.d2 { animation-delay: 1.7s; animation-duration: 4.1s; }
-@keyframes gzDrip {
-  0%   { opacity: 0; transform: translateY(0) scale(.25); }
-  12%  { opacity: 1; }
-  58%  { opacity: 1; transform: translateY(1px) scale(1, 1.15); }   /* Tropfen wächst an der Nase */
-  84%  { opacity: .9; transform: translateY(26px) scale(.8, 1.15); }  /* löst sich und gleitet über die Kugel */
-  100% { opacity: 0; transform: translateY(38px) scale(.6); }
-}
-@media (prefers-reduced-motion: reduce) { .glaze .gz-drops { display: none; } }
+.glaze .gz-drip { transform-box: fill-box; transform-origin: 50% 0; }
+/* Beim ersten Öffnen fließen die Nasen einmal langsam herunter (versetzt), danach steht alles still */
+.glaze.ooze .gz-drip { animation: gzOoze 2.8s cubic-bezier(.25, .7, .3, 1) both; animation-delay: calc(var(--i) * .14s + .15s + var(--t, 0s)); }
+@keyframes gzOoze { from { transform: scaleY(.1); } }
+@media (prefers-reduced-motion: reduce) { .glaze.ooze .gz-drip { animation: none; } }
 .goon:active { transform: scale(.93); transition-duration: .12s; }
 .goon:disabled { cursor: default; }
 .goon:focus-visible { outline: 3px solid var(--accent); outline-offset: 6px; }

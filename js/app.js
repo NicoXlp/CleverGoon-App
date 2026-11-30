@@ -636,8 +636,9 @@ buildTabbar();
 const bind = {};
 
 // ── Zuckerguss auf der Glaskugel ──
-// Decke oben mit Nasen (auf die Kugel zugeschnitten); an den zwei längsten Nasen bilden sich immer wieder
-// Tropfen, die über die Kugel hinabgleiten. Koordinaten: Kugel = Kreis (100|100), Radius 100.
+// Decke oben, darunter lange Nasen, die über die Kugel herunterlaufen. Beim ersten Öffnen der Startseite
+// fließen die Nasen einmal langsam nach unten (nur transform – danach steht alles still, schont den Akku).
+// Koordinaten: Kugel = Kreis (100|100), Radius 100.
 const GLAZE = `<svg class="glaze" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="gzClip"><circle cx="100" cy="100" r="100"/></clipPath>
@@ -647,15 +648,20 @@ const GLAZE = `<svg class="glaze" viewBox="0 0 200 200" aria-hidden="true" focus
     <radialGradient id="gzShine" cx=".35" cy=".25" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <filter id="gzShadow" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dx="0" dy="2.4" stdDeviation="2.2" flood-color="#1b0f05" flood-opacity=".3"/></filter>
   </defs>
-  <g filter="url(#gzShadow)" fill="url(#gzFill)">
-    <path clip-path="url(#gzClip)" d="M-6 -6H206V74.8Q196.5 75.8 187 70.6Q183 67.9 183 72.9C183 80 184.2 84.9 183.6 84.9A5.6 5.6 0 0 1 172.4 84.9C171.8 84.9 173 80 173 72.9Q173 67.9 169 65.8Q163.8 67.6 158.5 65Q154.5 66.3 154.5 71.3C154.5 89.4 155.7 101.8 155.1 101.8A7.1 7.1 0 0 1 140.9 101.8C140.3 101.8 141.5 89.4 141.5 71.3Q141.5 66.3 137.5 69.2Q131.8 73.4 126 72.6Q122 74.6 122 79.6C122 91.1 123.2 98.6 122.6 98.6A6.6 6.6 0 0 1 109.4 98.6C108.8 98.6 110 91.1 110 79.6Q110 74.6 106 74.9Q101.5 76.9 97 73.5Q93 71.1 93 76.1C93 81 94.2 84.1 93.6 84.1A5.6 5.6 0 0 1 82.4 84.1C81.8 84.1 83 81 83 76.1Q83 71.1 79 68.3Q72.8 69.1 66.5 65.5Q62.5 65.1 62.5 70.1C62.5 87.1 63.7 98.6 63.1 98.6A7.1 7.1 0 0 1 48.9 98.6C48.3 98.6 49.5 87.1 49.5 70.1Q49.5 65.1 45.5 66.8Q39.5 70.9 33.5 70.2Q29.5 73 29.5 78C29.5 87.3 30.7 93.5 30.1 93.5A6.1 6.1 0 0 1 17.9 93.5C17.3 93.5 18.5 87.3 18.5 78Q18.5 73 14.5 74.7Q4.2 77.3 -6 72.9Z"/>
+  <g filter="url(#gzShadow)">
+    <g clip-path="url(#gzClip)" fill="url(#gzFill)">
+      <path d="M-6 -6H206V67.1L203 69.8L200 72.3L197 74L194 74.7L191 74.4L188 73.5L185 72.4L182 71.5L179 71.3L176 71.6L173 72.2L170 72.6L167 72.4L164 71.3L161 69.4L158 66.8L155 64.1L152 62L149 60.7L146 60.6L143 61.3L140 62.7L137 64L134 65L131 65.4L128 65.2L125 64.8L122 64.6L119 65.1L116 66.5L113 68.6L110 71.2L107 73.6L104 75.4L101 76.1L98 75.6L95 74.4L92 72.7L89 71.1L86 70.1L83 69.7L80 69.8L77 70L74 70L71 69.2L68 67.7L65 65.5L62 63.1L59 61L56 59.8L53 59.7L50 60.7L47 62.4L44 64.4L41 66.1L38 67.2L35 67.5L32 67.4L29 67.3L26 67.5L23 68.4L20 70L17 72.2L14 74.3L11 75.9L8 76.5L5 76L2 74.4L-1 72.3L-4 70.1Z"/>
+      <g class="gz-drip" style="--i:0"><path d="M5 70.4Q10.5 72.4 11 80.9C11.7 90 11.7 99.4 10.1 105.9A5.9 5.9 0 0 0 21.9 105.9C20.3 99.4 20.3 90 21 80.9Q21.5 72.4 27 70.4Z"/><g fill="#fff" opacity=".8"><ellipse cx="13.6" cy="105.4" rx="1.5" ry="2.7"/></g></g>
+      <g class="gz-drip" style="--i:1"><path d="M28.5 63.6Q34 65.6 34.5 74.1C35.2 95.8 35.2 117.2 33.6 125.6A7.4 7.4 0 0 0 48.4 125.6C46.8 117.2 46.8 95.8 47.5 74.1Q48 65.6 53.5 63.6Z"/><g fill="#fff" opacity=".8"><ellipse cx="38" cy="125.1" rx="1.9" ry="3.3"/></g></g>
+      <g class="gz-drip" style="--i:2"><path d="M55.5 63.7Q61 65.7 61.5 74.2C62.2 79.7 62.2 85.9 60.6 91.7A5.4 5.4 0 0 0 71.4 91.7C69.8 85.9 69.8 79.7 70.5 74.2Q71 65.7 76.5 63.7Z"/><g fill="#fff" opacity=".8"><ellipse cx="63.8" cy="91.2" rx="1.4" ry="2.4"/></g></g>
+      <g class="gz-drip" style="--i:3"><path d="M80 70.2Q85.5 72.2 86 80.7C86.7 97 86.7 112.9 85.1 120.7A6.9 6.9 0 0 0 98.9 120.7C97.3 112.9 97.3 97 98 80.7Q98.5 72.2 104 70.2Z"/><g fill="#fff" opacity=".8"><ellipse cx="89.2" cy="120.2" rx="1.8" ry="3.1"/></g></g>
+      <g class="gz-drip" style="--i:4"><path d="M106 63.4Q111.5 65.4 112 73.9C112.7 82.1 112.7 90.4 111.1 96.9A5.9 5.9 0 0 0 122.9 96.9C121.3 90.4 121.3 82.1 122 73.9Q122.5 65.4 128 63.4Z"/><g fill="#fff" opacity=".8"><ellipse cx="114.6" cy="96.4" rx="1.5" ry="2.7"/></g></g>
+      <g class="gz-drip" style="--i:5"><path d="M132.5 58.2Q138 60.2 138.5 68.7C139.2 93.1 139.2 117.8 137.6 126.2A7.4 7.4 0 0 0 152.4 126.2C150.8 117.8 150.8 93.1 151.5 68.7Q152 60.2 157.5 58.2Z"/><g fill="#fff" opacity=".8"><ellipse cx="142" cy="125.7" rx="1.9" ry="3.3"/></g></g>
+      <g class="gz-drip" style="--i:6"><path d="M159.5 70Q165 72 165.5 80.5C166.2 93.2 166.2 105.8 164.6 113A6.4 6.4 0 0 0 177.4 113C175.8 105.8 175.8 93.2 176.5 80.5Q177 72 182.5 70Z"/><g fill="#fff" opacity=".8"><ellipse cx="168.4" cy="112.5" rx="1.7" ry="2.9"/></g></g>
+      <g class="gz-drip" style="--i:7"><path d="M181 71.9Q186.5 73.9 187 82.4C187.7 85.2 187.7 89.2 186.1 94.4A4.9 4.9 0 0 0 195.9 94.4C194.3 89.2 194.3 85.2 195 82.4Q195.5 73.9 201 71.9Z"/><g fill="#fff" opacity=".8"><ellipse cx="189" cy="93.9" rx="1.3" ry="2.2"/></g></g>
+    </g>
   </g>
   <ellipse cx="68" cy="26" rx="36" ry="12" fill="url(#gzShine)" transform="rotate(-14 68 26)"/>
-  <g fill="#fff" opacity=".8"><ellipse cx="22" cy="92.5" rx="1.4" ry="2.4"/> <ellipse cx="53.7" cy="97.6" rx="1.7" ry="2.9"/> <ellipse cx="86.2" cy="83.1" rx="1.3" ry="2.2"/> <ellipse cx="113.8" cy="97.6" rx="1.6" ry="2.6"/> <ellipse cx="145.7" cy="100.8" rx="1.7" ry="2.9"/> <ellipse cx="176.2" cy="83.9" rx="1.3" ry="2.2"/></g>
-  <g fill="url(#gzFill)" class="gz-drops">
-    <g transform="translate(56 103.5)"><path class="gz-drop" d="M0 -2C2.4 1.5 4.6 4.6 4.6 7.4A4.6 4.6 0 0 1 -4.6 7.4C-4.6 4.6 -2.4 1.5 0 -2Z"/></g>
-    <g transform="translate(148 106.5)"><path class="gz-drop d2" d="M0 -2C2.4 1.5 4.6 4.6 4.6 7.4A4.6 4.6 0 0 1 -4.6 7.4C-4.6 4.6 -2.4 1.5 0 -2Z"/></g>
-  </g>
 </svg>`;
 
 // ── Start: der Knopf ──
@@ -719,6 +725,13 @@ function splash(stage) {
 }
 
 bind.home = () => {
+  // Zuckerguss fließt beim ersten Öffnen einmal herunter; ein Neuzeichnen mittendrin setzt nahtlos fort
+  const glaze = $('.glaze');
+  if (glaze) {
+    if (!S.oozeStart) S.oozeStart = performance.now();
+    const t = (performance.now() - S.oozeStart) / 1000;
+    if (t < 3.6) { glaze.style.setProperty('--t', `${-t.toFixed(2)}s`); glaze.classList.add('ooze'); }
+  }
   // Lichtring dreht nach dem Neuaufbau nahtlos weiter (Startpunkt aus der Uhrzeit)
   const orbit = $('.goon-orbit');
   if (orbit) orbit.style.animationDelay = `${-((performance.now() / 1000) % 9).toFixed(2)}s`;
