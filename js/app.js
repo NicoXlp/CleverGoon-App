@@ -167,6 +167,22 @@ function openDialog() {
   try { $dialog.showModal(); } catch { $dialog.setAttribute('open', ''); }
 }
 
+// Fenster schließen durch Tippen daneben. Nur wenn der Finger neben dem Fenster aufgesetzt UND
+// losgelassen wurde – so schließt es nicht, wenn man z. B. beim Markieren über den Rand zieht.
+const outsideDialog = (e) => {
+  if (!$dialog.open) return false;
+  const r = $dialog.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+};
+let downOutside = false;
+document.addEventListener('pointerdown', (e) => { downOutside = outsideDialog(e); }, true);
+document.addEventListener('click', (e) => {
+  if (e.detail === 0 || !downOutside || !outsideDialog(e)) return; // detail 0 = per Tastatur ausgelöst
+  downOutside = false;
+  e.preventDefault(); e.stopPropagation(); // das Antippen daneben löst sonst nichts auf der Seite dahinter aus
+  closeDialog();
+}, true);
+
 function confirmDialog(title, text, okLabel = 'OK', danger = false) {
   closeDialog();
   return new Promise((resolve) => {

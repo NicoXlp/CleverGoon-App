@@ -800,3 +800,12 @@ body.dlg-open::after { content: ""; position: fixed; inset: 0; z-index: 99; back
 .crop-mask { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(0, 0, 0, .45); pointer-events: none; }
 .crop-zoom { width: 100%; accent-color: var(--accent); }
 .center { text-align: center; }
+
+/* Schmale, dezente Scrollleiste wie am Handy (wie im Vermietertagebuch) – erscheint erst beim Darüberfahren */
+dialog .dlg, .heat { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+dialog .dlg:hover, .heat:hover { scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent; }
+dialog .dlg::-webkit-scrollbar, .heat::-webkit-scrollbar { width: 6px; height: 6px; }
+dialog .dlg::-webkit-scrollbar-track, .heat::-webkit-scrollbar-track { background: transparent; }
+dialog .dlg::-webkit-scrollbar-thumb, .heat::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
+dialog .dlg:hover::-webkit-scrollbar-thumb, .heat:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 28%, transparent); }
+dialog .dlg::-webkit-scrollbar-button, .heat::-webkit-scrollbar-button { display: none; height: 0; }
