@@ -167,7 +167,7 @@ function bindSeg(root, name, cb) {
 
 const svg = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
-  goon: svg('<path d="M15.8 8.2c2 2 2.1 5.7-.7 9.2-2.7 3.4-6.7 4.6-8.9 3-2.3-1.7-1.9-5.6.9-8.6 2.2-2.4 3.7-2.6 5-3.4 1.4-.8 2.2-1.6 3.7-.2Z"/><path d="M12.3 9.3c.2-1.9 1.4-3.3 3.3-3.6"/><path d="M15.6 5.7c.2 1.6 1.2 2.9 3.4 3.2"/><path d="M16.6 6.3 19 3.8"/>'),
+  goon: '<span class="tab-emoji" aria-hidden="true">💦</span>',
   buddies: svg('<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-3.4 3.1-5.6 6.2-5.6s5.6 2.2 6.2 5.6"/><path d="M15.2 4.9a3.3 3.3 0 0 1 0 6.3"/><path d="M17.6 14.6c2 .7 3.3 2.6 3.6 5.4"/>'),
   goals: svg('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'),
   profile: svg('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3"/>'),
@@ -635,6 +635,31 @@ buildTabbar();
 
 const bind = {};
 
+// ── Zuckerguss auf der Glaskugel ──
+// Decke oben mit Nasen (auf die Kugel zugeschnitten), dazu zwei Nasen, die außen am Rand herablaufen,
+// und Tropfen, die von dort immer wieder abfallen. Koordinaten: Kugel = Kreis (100|100), Radius 100.
+const GLAZE = `<svg class="glaze" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="gzClip"><circle cx="100" cy="100" r="100"/></clipPath>
+    <linearGradient id="gzFill" x1="0" y1="0" x2=".25" y2="1">
+      <stop offset="0" stop-color="#fffdf9"/><stop offset=".55" stop-color="#fbf2e3"/><stop offset="1" stop-color="#eedcc2"/>
+    </linearGradient>
+    <radialGradient id="gzShine" cx=".35" cy=".25" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="gzShadow" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dx="0" dy="2.4" stdDeviation="2.2" flood-color="#1b0f05" flood-opacity=".3"/></filter>
+  </defs>
+  <g filter="url(#gzShadow)" fill="url(#gzFill)">
+    <path clip-path="url(#gzClip)" d="M-6 -6H206V74.8Q196.5 75.8 187 70.6Q183 67.9 183 72.9C183 80 184.2 84.9 183.6 84.9A5.6 5.6 0 0 1 172.4 84.9C171.8 84.9 173 80 173 72.9Q173 67.9 169 65.8Q163.8 67.6 158.5 65Q154.5 66.3 154.5 71.3C154.5 89.4 155.7 101.8 155.1 101.8A7.1 7.1 0 0 1 140.9 101.8C140.3 101.8 141.5 89.4 141.5 71.3Q141.5 66.3 137.5 69.2Q131.8 73.4 126 72.6Q122 74.6 122 79.6C122 91.1 123.2 98.6 122.6 98.6A6.6 6.6 0 0 1 109.4 98.6C108.8 98.6 110 91.1 110 79.6Q110 74.6 106 74.9Q101.5 76.9 97 73.5Q93 71.1 93 76.1C93 81 94.2 84.1 93.6 84.1A5.6 5.6 0 0 1 82.4 84.1C81.8 84.1 83 81 83 76.1Q83 71.1 79 68.3Q72.8 69.1 66.5 65.5Q62.5 65.1 62.5 70.1C62.5 87.1 63.7 98.6 63.1 98.6A7.1 7.1 0 0 1 48.9 98.6C48.3 98.6 49.5 87.1 49.5 70.1Q49.5 65.1 45.5 66.8Q39.5 70.9 33.5 70.2Q29.5 73 29.5 78C29.5 87.3 30.7 93.5 30.1 93.5A6.1 6.1 0 0 1 17.9 93.5C17.3 93.5 18.5 87.3 18.5 78Q18.5 73 14.5 74.7Q4.2 77.3 -6 72.9Z"/>
+    <path d="M6.1 63.9A100.6 100.6 0 0 0 39.5 180.3C39.5 183.3 45.6 183.3 45.6 187.3A4.6 4.6 0 0 1 36.4 187.3C36.4 183.3 42.6 179.2 42.6 176.2L36.8 169.5L31.3 162.8L26 156L21.1 149L16.7 141.7L13.3 133.8L11.2 125.5L10.6 116.9L11.2 108.4L12.7 100.2L14.6 92.3L16.7 84.7L19 77.2L22 70Z"/>
+    <path d="M193.9 63.9A100.6 100.6 0 0 1 160.5 180.3C160.5 183.3 163.6 183.3 163.6 187.3A4.6 4.6 0 0 1 154.4 187.3C154.4 183.3 157.4 179.2 157.4 176.2L163.2 169.5L168.7 162.8L174 156L178.9 149L183.3 141.7L186.7 133.8L188.8 125.5L189.4 116.9L188.8 108.4L187.3 100.2L185.4 92.3L183.3 84.7L181 77.2L178 70Z"/>
+  </g>
+  <ellipse cx="68" cy="26" rx="36" ry="12" fill="url(#gzShine)" transform="rotate(-14 68 26)"/>
+  <g fill="#fff" opacity=".8"><ellipse cx="22" cy="92.5" rx="1.4" ry="2.4"/> <ellipse cx="53.7" cy="97.6" rx="1.7" ry="2.9"/> <ellipse cx="86.2" cy="83.1" rx="1.3" ry="2.2"/> <ellipse cx="113.8" cy="97.6" rx="1.6" ry="2.6"/> <ellipse cx="145.7" cy="100.8" rx="1.7" ry="2.9"/> <ellipse cx="176.2" cy="83.9" rx="1.3" ry="2.2"/></g>
+  <g fill="url(#gzFill)" class="gz-drops">
+    <g transform="translate(41 189.9)"><path class="gz-drop" d="M0 -2C2.4 1.5 4.6 4.6 4.6 7.4A4.6 4.6 0 0 1 -4.6 7.4C-4.6 4.6 -2.4 1.5 0 -2Z"/></g>
+    <g transform="translate(159 189.9)"><path class="gz-drop d2" d="M0 -2C2.4 1.5 4.6 4.6 4.6 7.4A4.6 4.6 0 0 1 -4.6 7.4C-4.6 4.6 -2.4 1.5 0 -2Z"/></g>
+  </g>
+</svg>`;
+
 // ── Start: der Knopf ──
 function viewHome() {
   const today = dayKey();
@@ -662,7 +687,7 @@ function viewHome() {
         <div class="goon-glow"></div>
         <div class="goon-orbit"></div>
         <span class="goon-wave"></span><span class="goon-wave w2"></span>
-        <button class="goon" id="goonBtn" type="button" ${S.busy ? 'disabled' : ''} aria-label="Goon eintragen"><span class="g-word">GOON</span><span class="g-sub">eintragen</span></button>
+        <button class="goon" id="goonBtn" type="button" ${S.busy ? 'disabled' : ''} aria-label="Goon eintragen">${GLAZE}<span class="g-emoji" aria-hidden="true">💦</span><span class="g-sub">eintragen</span></button>
         ${todayCount ? `<span class="goon-check" aria-label="Heute ${todayCount}× eingetragen">✓${todayCount > 1 ? ` ${todayCount}×` : ''}</span>` : ''}
       </div>
       <div class="today-count">Heute: <b>${todayCount}×</b> · Insgesamt: <b>${st.total || 0}×</b></div>
