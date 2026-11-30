@@ -110,7 +110,7 @@ label.field { display: grid; gap: 6px; font-size: .9rem; color: var(--muted); }
 /* ── Anmeldung ──────────────────────────────────────────────── */
 .auth { min-height: 100vh; padding: 32px 18px calc(32px + env(safe-area-inset-bottom)); display: grid; align-content: center; gap: 22px; }
 .logo { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.logo img { width: 84px; height: 84px; filter: drop-shadow(0 10px 24px rgba(139, 108, 255, .45)); }
+.logo img { width: 84px; height: 84px; filter: drop-shadow(0 10px 24px rgba(20, 140, 150, .45)); }
 .logo h1 { font-size: 2rem; letter-spacing: -.02em; }
 .brand-text { background: linear-gradient(90deg, var(--brand), var(--brand-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .85rem; }
