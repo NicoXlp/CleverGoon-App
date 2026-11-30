@@ -535,6 +535,7 @@ function startData() {
   if (!S.live || dataStarted) return;
   dataStarted = true;
   const uid = S.user.uid;
+  setTimeout(() => openPendingBuddy(), 300);
   beat(true);
   refreshPush();
   unsubs.push(
@@ -2135,6 +2136,48 @@ function openDaySessions(day) {
   openDialog();
 }
 
+/* ── CleverGoon teilen: Link zur App, der den eigenen Benutzernamen gleich in die Buddy-Suche einträgt ── */
+const canShare = () => typeof navigator.share === 'function';
+function appLink() {
+  const base = location.origin + location.pathname.replace(/index\.html$/, '');
+  return `${base}?buddy=${encodeURIComponent(S.me?.username || '')}`;
+}
+async function shareApp() {
+  haptic(8);
+  try {
+    await navigator.share({ title: 'CleverGoon', text: `Komm zu CleverGoon 💦 Such mich als @${S.me.username} und werde mein Goon Buddy!`, url: appLink() });
+  } catch (e) { if (e?.name !== 'AbortError') copyAppLink(); }
+}
+async function copyAppLink() {
+  haptic(8);
+  try { await navigator.clipboard.writeText(appLink()); toast('🔗 Link kopiert – schick ihn deinen Freunden'); }
+  catch { prompt('Link zu CleverGoon:', appLink()); }
+}
+// Über einen geteilten Link geöffnet (…?buddy=name): merken, Adresse aufräumen, nach der Anmeldung in die Buddy-Suche
+try {
+  const u = new URL(location.href);
+  const b = (u.searchParams.get('buddy') || '').trim().toLowerCase();
+  if (b) {
+    if (/^[a-z0-9_.]{3,20}$/.test(b)) LS.set('pendingBuddy', b);
+    u.searchParams.delete('buddy');
+    history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+  }
+} catch { /* egal */ }
+function openPendingBuddy(tries = 0) {
+  const name = LS.get('pendingBuddy', '');
+  if (!name || !S.user) return;
+  if (!S.me) { if (tries < 20) setTimeout(() => openPendingBuddy(tries + 1), 500); return; }
+  try { localStorage.removeItem('cg.pendingBuddy'); } catch { /* egal */ }
+  if (name === String(S.me.username || '').toLowerCase()) return; // eigener Link
+  switchTab('buddies');
+  setTimeout(() => {
+    const input = $('#search');
+    if (!input) return;
+    input.value = name;
+    input.dispatchEvent(new Event('input'));
+  }, 450);
+}
+
 /* ── Hilfe & Infos: warum CleverGoon helfen kann und wo es Hilfe gibt ── */
 const HELP_WHY = [
   ['👀', 'Sichtbar machen statt verdrängen', 'Jede Goon-Session wird mit einem Tipp festgehalten. Verlauf und Monatsansicht zeigen schwarz auf weiß, wie oft es wirklich passiert – viele unterschätzen das. Sich selbst zu beobachten ist ein bewährter erster Schritt, um ein Verhalten zu verändern.'],
@@ -2216,6 +2259,13 @@ function viewProfile() {
         || '<div class="empty"><span class="big">💦</span>Noch keine Goon-Sessions.</div>'}
     </section>
 
+    <h2 class="section-title">CleverGoon teilen</h2>
+    <section class="card share-card">
+      <div class="share-row"><span class="help-ico">💦</span><div class="grow"><b>Lade deine Freunde ein</b>
+        <p class="small muted">Schick ihnen den Link zur App. Wer ihn öffnet, findet dich nach der Anmeldung direkt als @${esc(S.me.username)} in der Buddy-Suche.</p></div></div>
+      <div class="share-actions">${canShare() ? '<button class="btn" type="button" id="shareApp">📤 Teilen</button>' : ''}<button class="btn ghost" type="button" id="copyApp">🔗 Link kopieren</button></div>
+    </section>
+
     <h2 class="section-title">Hilfe & Infos</h2>
     <section class="card list help-list">
       <div class="item tap" data-help="why"><span class="help-ico">💙</span><div class="grow"><div class="name">Wie CleverGoon helfen kann</div><div class="sub">Gegen die Sucht nach Selbstbefriedigung</div></div><span class="chev">›</span></div>
@@ -2252,6 +2302,8 @@ function viewProfile() {
 bind.profile = () => {
   $('#editProfile').onclick = openProfileDialog;
   $$('[data-help]', $app).forEach((el) => el.onclick = () => openHelp(el.dataset.help));
+  $('#shareApp')?.addEventListener('click', shareApp);
+  $('#copyApp')?.addEventListener('click', copyAppLink);
   $$('[data-calnav]', $app).forEach((b) => b.onclick = () => {
     haptic(6);
     calMonth = shiftMonth(calMonth || dayKey().slice(0, 7), Number(b.dataset.calnav));

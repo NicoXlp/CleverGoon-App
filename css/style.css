@@ -1114,3 +1114,11 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 90px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 90px), transparent); }
   html.splashing:not(.phone-ua) #snow { right: 0; -webkit-mask-image: none; mask-image: none; }
 }
+
+/* CleverGoon teilen */
+.share-card { display: grid; gap: 14px; }
+.share-row { display: flex; gap: 12px; align-items: flex-start; }
+.share-row .grow { min-width: 0; }
+.share-row p { margin: 3px 0 0; line-height: 1.4; }
+.share-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.share-actions .btn { flex: 1 1 140px; }
