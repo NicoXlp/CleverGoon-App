@@ -8,7 +8,7 @@ const PUSH_WORKER_URL = CONFIG_FILE.PUSH_WORKER_URL ?? null;
 import * as db from './db.js';
 import { NEWS } from './news.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText, VIDEO_MAX_SEC } from './video.js';
-import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, validUsername } from './logic.js';
+import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, validUsername, livePause, longestPause } from './logic.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -830,6 +830,7 @@ function viewHome() {
       <div class="grow"><div class="row" style="gap:8px;align-items:baseline"><span class="num">${streak}</span><span class="lbl">${streak === 1 ? 'Tag' : 'Tage'} Streak</span></div>
         <div class="lbl">Rekord: ${plural(st.best || 0, 'Tag', 'Tage')}</div>${hint}</div>
     </section>
+    ${pauseCard(st, today)}
     <section class="card"><div class="week">${week}</div></section>
     </div><div class="home-col">
     ${newsCard()}
@@ -902,6 +903,24 @@ function homeGoals(active, today) {
       </div></div>`;
     }).join('')}
     ${active.length > 3 ? `<button class="btn link block" type="button" data-go="goals">Alle ${active.length} Ziele ›</button>` : ''}</section>`;
+}
+
+/** Pause-Streak: Tage seit der letzten Goon-Session, mit Rekord (längste Pause) */
+function myBestPause(st, today) {
+  return Math.max(st.bestPause || 0, longestPause(S.goons.map((g) => g.day), today), livePause(st, today));
+}
+function pauseCard(st, today) {
+  const pause = livePause(st, today);
+  const best = myBestPause(st, today);
+  const hint = !st.lastDay ? '<div class="hint">Noch keine Goon-Session eingetragen.</div>'
+    : pause === 0 ? '<div class="hint">Heute hattest du eine Goon-Session – ab morgen zählt deine Pause.</div>'
+      : pause >= best && pause > 1 ? '<div class="hint ok">🎉 Neuer Pause-Rekord – stark!</div>'
+        : '<div class="hint ok">Seit deiner letzten Goon-Session – weiter so! 💪</div>';
+  return `<section class="card streak pause">
+      <div class="flame ${pause ? '' : 'off'}">🌿</div>
+      <div class="grow"><div class="row" style="gap:8px;align-items:baseline"><span class="num">${pause}</span><span class="lbl">${pause === 1 ? 'Tag' : 'Tage'} Pause</span></div>
+        <div class="lbl">Rekord: ${plural(best, 'Tag', 'Tage')}</div>${hint}</div>
+    </section>`;
 }
 
 /** Kachel „Deine Goon-Sessions“: die letzten Sessions mit ihren Details */
@@ -1864,6 +1883,8 @@ function openBuddyProfile(uid, obj) {
     <div class="stats">
       <div class="card stat"><b>🔥 ${liveStreak(st, dayKey())}</b><span>Aktuelle Streak</span></div>
       <div class="card stat"><b>${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
+      <div class="card stat"><b>🌿 ${livePause(st, dayKey())}</b><span>Tage Pause</span></div>
+      <div class="card stat"><b>🌱 ${Math.max(st.bestPause || 0, livePause(st, dayKey()))}</b><span>Längste Pause</span></div>
     </div>
     <span class="field-label">Letzte Goon-Sessions</span>
     <div id="bpSessions" class="card list"><p class="small muted" style="padding:12px 0">Wird geladen …</p></div>
@@ -1989,6 +2010,8 @@ function viewProfile() {
       <div class="card stat"><b>🏆 ${st.best || 0}</b><span>Längste Streak</span></div>
       <div class="card stat"><b>${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
       <div class="card stat"><b>${thisWeek}</b><span>Letzte 7 Tage</span></div>
+      <div class="card stat"><b>🌿 ${livePause(st, today)}</b><span>Aktuelle Pause (Tage)</span></div>
+      <div class="card stat"><b>🌱 ${myBestPause(st, today)}</b><span>Längste Pause (Tage)</span></div>
     </section>
     <section class="card stack"><div class="row between"><b>Verlauf</b><span class="muted small">${plural(activeDays, 'aktiver Tag', 'aktive Tage')}</span></div><div class="heat">${cells}</div>${monthCal(perDay, today)}</section>
 

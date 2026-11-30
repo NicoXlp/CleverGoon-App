@@ -20,7 +20,7 @@ export function daysBetween(a, b) {
   return Math.round((t(b) - t(a)) / 86400000);
 }
 
-export const emptyStats = () => ({ current: 0, best: 0, lastDay: null, total: 0, lastGoonAt: null });
+export const emptyStats = () => ({ current: 0, best: 0, lastDay: null, total: 0, lastGoonAt: null, bestPause: 0 });
 
 /** Neue Statistik nach einem Eintrag am Tag `today` */
 export function applyGoon(stats, today, now = Date.now()) {
@@ -29,7 +29,23 @@ export function applyGoon(stats, today, now = Date.now()) {
   if (s.lastDay === today) current = Math.max(1, s.current);
   else if (s.lastDay && addDays(s.lastDay, 1) === today) current = s.current + 1;
   else current = 1;
-  return { current, best: Math.max(s.best, current), lastDay: today, total: s.total + 1, lastGoonAt: now };
+  // Pause, die mit diesem Eintrag endet: volle Tage ohne Goon-Session dazwischen
+  const pause = s.lastDay && s.lastDay < today ? daysBetween(s.lastDay, today) - 1 : 0;
+  return { current, best: Math.max(s.best, current), lastDay: today, total: s.total + 1, lastGoonAt: now, bestPause: Math.max(s.bestPause || 0, pause) };
+}
+
+/** Pause-Streak: Tage seit der letzten Goon-Session (heute ohne Session zählt mit) */
+export function livePause(stats, today = dayKey()) {
+  if (!stats?.lastDay) return 0;
+  return Math.max(0, daysBetween(stats.lastDay, today));
+}
+
+/** Längste Pause aus einer Liste von Tagen (für Einträge von vor der Pause-Streak) */
+export function longestPause(days, today = dayKey()) {
+  const u = [...new Set(days)].sort();
+  let best = 0;
+  for (let i = 1; i < u.length; i++) best = Math.max(best, daysBetween(u[i - 1], u[i]) - 1);
+  return best;
 }
 
 /** Aktuell gültige Streak: verfällt, wenn gestern und heute nichts eingetragen wurde */

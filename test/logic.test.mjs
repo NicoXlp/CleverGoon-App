@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, applyGoon, daysBetween, friendshipId, goalStatus, liveStreak, streakAtRisk, validUsername } from '../js/logic.js';
+import { addDays, applyGoon, daysBetween, friendshipId, goalStatus, liveStreak, livePause, longestPause, streakAtRisk, validUsername } from '../js/logic.js';
 
 test('Tage rechnen', () => {
   assert.equal(addDays('2026-02-28', 1), '2026-03-01');
@@ -60,4 +60,21 @@ test('Benutzernamen und Freundschafts-ID', () => {
   assert.equal(validUsername('mit leerzeichen'), false);
   assert.equal(friendshipId('b', 'a'), 'a_b');
   assert.equal(friendshipId('a', 'b'), 'a_b');
+});
+
+test('Pause-Streak und Pause-Rekord', () => {
+  let s = applyGoon({}, '2026-11-01');
+  assert.equal(s.bestPause, 0);
+  assert.equal(livePause(s, '2026-11-01'), 0);
+  assert.equal(livePause(s, '2026-11-02'), 1);
+  assert.equal(livePause(s, '2026-11-05'), 4);
+  s = applyGoon(s, '2026-11-02'); // direkt am nächsten Tag: keine volle Pause
+  assert.equal(s.bestPause, 0);
+  s = applyGoon(s, '2026-11-06'); // 3., 4., 5. ohne Session
+  assert.equal(s.bestPause, 3);
+  s = applyGoon(s, '2026-11-07');
+  assert.equal(s.bestPause, 3);
+  assert.equal(livePause(null), 0);
+  assert.equal(longestPause(['2026-11-01', '2026-11-01', '2026-11-10', '2026-11-04'], '2026-11-12'), 5);
+  assert.equal(longestPause([]), 0);
 });

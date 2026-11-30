@@ -921,3 +921,7 @@ button.cal-day:active { transform: scale(.92); }
 .pause-hint p { margin: 0; line-height: 1.45; }
 .pause-hint .actions { width: 100%; }
 .pause-hint .actions .btn { flex: 1; }
+
+/* Pause-Streak */
+.streak.pause .flame { filter: drop-shadow(0 4px 10px rgba(47, 179, 80, .35)); }
+.streak.pause .flame.off { filter: grayscale(1) opacity(.45); }
