@@ -155,7 +155,7 @@ function checkCelebrations() {
 
 function renderSetup() {
   $app.innerHTML = `<div class="auth">
-    <div class="logo"><img src="icons/icon.svg" alt=""><h1><span class="brand-text">CleverGoon</span></h1></div>
+    <div class="logo"><img src="icons/logo.png" alt=""><h1><span class="brand-text">CleverGoon</span></h1></div>
     <div class="card stack">
       <h3>Fast fertig 🛠️</h3>
       <p class="muted" style="margin:0">Es fehlt noch die Firebase-Konfiguration. Trag sie in <code>js/config.js</code> ein. Die Schritte stehen in der README unter „Firebase einrichten“.</p>
@@ -164,13 +164,13 @@ function renderSetup() {
 }
 
 function renderLoading() {
-  $app.innerHTML = `<div class="splash"><img src="icons/icon.svg" alt="" width="72" height="72"><p>Einen Moment …</p></div>`;
+  $app.innerHTML = `<div class="splash"><img src="icons/logo.png" alt="" width="72" height="72"><p>Einen Moment …</p></div>`;
 }
 
 function renderAuth(error = '') {
   const reg = S.authMode === 'register';
   $app.innerHTML = `<div class="auth">
-    <div class="logo"><img src="icons/icon.svg" alt=""><h1><span class="brand-text">CleverGoon</span></h1>
+    <div class="logo"><img src="icons/logo.png" alt=""><h1><span class="brand-text">CleverGoon</span></h1>
       <p class="muted" style="margin:0">Ein Knopf. Deine Streak. Deine Goon Buddys.</p></div>
     <form class="card stack" id="authForm" novalidate>
       <div class="seg"><button type="button" data-mode="login" class="${reg ? '' : 'on'}">Anmelden</button><button type="button" data-mode="register" class="${reg ? 'on' : ''}">Registrieren</button></div>
@@ -209,7 +209,7 @@ function renderAuth(error = '') {
 
 function renderUsername(error = '') {
   $app.innerHTML = `<div class="auth">
-    <div class="logo"><img src="icons/icon.svg" alt=""><h1>Willkommen! 👋</h1>
+    <div class="logo"><img src="icons/logo.png" alt=""><h1>Willkommen! 👋</h1>
       <p class="muted" style="margin:0">Wie sollen dich deine Goon Buddys finden?</p></div>
     <form class="card stack" id="nameForm" novalidate>
       <label class="field">Benutzername<input class="input" name="name" autocomplete="username" maxlength="20" placeholder="z. B. goonmaster3000" autocapitalize="none" spellcheck="false" required></label>
@@ -290,7 +290,7 @@ function viewHome() {
   const activeGoals = S.goals.filter((g) => goalStatus(g, today).state === 'active');
 
   return `
-    <div class="topbar"><div class="mini-logo"><img src="icons/icon.svg" alt=""><span class="brand-text">CleverGoon</span></div><span class="muted small">@${esc(S.me.username)}</span></div>
+    <div class="topbar"><div class="mini-logo"><img src="icons/logo.png" alt=""><span class="brand-text">CleverGoon</span></div><span class="muted small">@${esc(S.me.username)}</span></div>
     <section class="card streak">
       <div class="flame ${streak ? '' : 'off'}">🔥</div>
       <div class="grow"><div class="row" style="gap:8px;align-items:baseline"><span class="num">${streak}</span><span class="lbl">${streak === 1 ? 'Tag' : 'Tage'} Streak</span></div>
