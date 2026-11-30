@@ -78,3 +78,20 @@ test('Pause-Streak und Pause-Rekord', () => {
   assert.equal(longestPause(['2026-11-01', '2026-11-01', '2026-11-10', '2026-11-04'], '2026-11-12'), 5);
   assert.equal(longestPause([]), 0);
 });
+
+test('Ziel „Längste Pausen-Streak“', () => {
+  const g = { type: 'pause', startDay: '2026-11-01', endDay: '2026-11-10', members: ['a', 'b', 'c'],
+    days: { a: ['2026-11-01', '2026-11-05'], b: ['2026-11-03'], c: [] } };
+  let st = goalStatus(g, '2026-11-06');
+  // a: 2.–4. = 3, 6. = 1 läuft; b: 1.–2. = 2, 4.–6. = 3 läuft; c: 1.–6. = 6
+  assert.equal(st.state, 'active');
+  assert.equal(st.value, 6);
+  assert.deepEqual(st.ranking.map((r) => [r.uid, r.best, r.current]), [['c', 6, 6], ['b', 3, 3], ['a', 3, 1]]);
+  assert.deepEqual(st.winners, []);
+  st = goalStatus({ ...g, days: { ...g.days, c: ['2026-11-04'] } }, '2026-11-12');
+  // nach Ablauf: a 2.–4. + 6.–10. = 5; b 4.–10. = 7; c 5.–10. = 6
+  assert.equal(st.state, 'done');
+  assert.deepEqual(st.winners, ['b']);
+  assert.equal(st.value, 7);
+  assert.equal(goalStatus(g, '2026-10-30').value, 0); // noch nicht begonnen
+});

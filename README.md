@@ -6,11 +6,12 @@ CleverGoon ist eine kleine Web-App für dich und deine Freunde:
 
 - **Ein Knopf:** Ein Tipp auf den Knopf legt eine neue Goon-Session an. Wer sich vertippt hat, kann es ein paar Sekunden lang rückgängig machen.
 - **Tägliche Streak:** Jeder Tag mit mindestens einem Eintrag verlängert deine Streak. Wenn du gestern dabei warst und heute noch nicht, erinnert dich die App daran.
-- **Pause-Streak:** Zählt die Tage seit deiner letzten Goon-Session, mit Pause-Rekord (deine längste Pause). Zu sehen auf der Startseite unter der Streak und im Profil.
+- **Pause-Streak:** Zählt die Tage seit deiner letzten Goon-Session, mit Pause-Rekord (deine längste Pause). Zu sehen auf der Startseite unter der Streak, im Profil, in der Monatsansicht (Pausentage grün, längste Pause im Monat) und in einer eigenen Rangliste bei den Goon Buddys.
 - **Goon Buddys:** Freunde über den Benutzernamen suchen, Anfrage schicken, annehmen. Die Rangliste zeigt, wer die längste Streak hat und wer heute schon dabei war.
 - **Gemeinsame Ziele:**
   - 🔢 **Anzahl:** Alle Goon-Sessions der Teilnehmer zählen zusammen, z. B. „50 Goon-Sessions in 7 Tagen“.
   - 🔥 **Streak:** Alle müssen an jedem Tag des Zeitraums dabei sein, z. B. „7 Tage am Stück“.
+  - 🌿 **Längste Pausen-Streak:** Wer schafft im Zeitraum die meisten Tage am Stück ohne Goon-Session? Eine Rangliste zeigt den Stand, am Ende gewinnt die längste Pause.
 - **Profil:** Statistiken, Verlauf der letzten 17 Wochen mit Monatsansicht und die Rubrik „Hilfe & Infos“ (warum CleverGoon gegen die Sucht nach Selbstbefriedigung helfen kann und wo es Hilfe gibt).
 - Installierbar auf dem Handy-Homebildschirm und startet auch offline.
 
@@ -25,7 +26,7 @@ Wer das Gefühl hat, beim Masturbieren die Kontrolle zu verlieren, braucht vor a
 - **Ehrlich auf das Gefühl danach schauen:** Die App fragt, wie du dich danach fühlst, z. B. entspannt, leer, müde oder mit schlechtem Gewissen. Fühlt es sich danach oft schlecht an, ist das ein wichtiges Signal. Die eigenen Antworten von früher machen das greifbar.
 - **Pausen sichtbar belohnen:** Die Pause-Streak zählt die Tage seit deiner letzten Goon-Session, und der Pause-Rekord zeigt deine längste Pause. So wird jeder Tag ohne Goon-Session zu einem kleinen Erfolg, den du siehst und an dem du wachsen kannst – „Neuer Pause-Rekord“ inklusive.
 - **Regelmäßige Erinnerung an Pausen:** Nach jeder 5. Goon-Session erinnert dich CleverGoon daran, auch mal eine Goon-Pause einzulegen. Das unterbricht den Autopiloten und gibt dir einen Moment zum Nachdenken.
-- **Nicht allein damit sein:** Über Goon Buddys könnt ihr euch gegenseitig begleiten. Wer will, teilt Angaben, und jeder entscheidet selbst, was öffentlich ist. Offen über ein Tabuthema zu sprechen nimmt Scham und Druck, und jemand an der Seite hilft beim Durchhalten. Ihr könnt euch auch gegenseitig bei euren Pause-Streaks anfeuern.
+- **Nicht allein damit sein:** Über Goon Buddys könnt ihr euch gegenseitig begleiten. Wer will, teilt Angaben, und jeder entscheidet selbst, was öffentlich ist. Offen über ein Tabuthema zu sprechen nimmt Scham und Druck, und jemand an der Seite hilft beim Durchhalten. Ihr könnt euch auch gegenseitig bei euren Pause-Streaks anfeuern oder im Ziel „Längste Pausen-Streak“ gegeneinander antreten: Wer hält am längsten durch?
 - **Privatsphäre schützt die Ehrlichkeit:** Alle Angaben sind standardmäßig privat und für jede Angabe einzeln einstellbar. Nur wer sich sicher fühlt, trägt ehrlich ein, und nur ehrliche Einträge helfen.
 
 **Wichtig:** CleverGoon ersetzt keine Therapie. Wenn Selbstbefriedigung deinen Alltag, deine Beziehungen, deine Arbeit oder dein Wohlbefinden belastet und du es allein nicht in den Griff bekommst, hol dir Unterstützung. Das ist keine Schwäche. Mögliche Anlaufstellen sind deine Hausärztin bzw. dein Hausarzt, eine Psychotherapeutin bzw. ein Psychotherapeut, eine Suchtberatungsstelle in deiner Nähe oder eine Selbsthilfegruppe. Anonym und rund um die Uhr erreichst du in Deutschland die **TelefonSeelsorge** unter **0800 111 0 111** oder **0800 111 0 222** (kostenlos).

@@ -474,9 +474,14 @@ function syncProfiles() {
 function checkCelebrations() {
   for (const g of S.goals) {
     if (S.celebrated.has(g.id)) continue;
-    if (goalStatus(g).state === 'done') {
+    const st = goalStatus(g);
+    if (st.state === 'done') {
       S.celebrated.add(g.id);
-      if (g.createdAt > Date.now() - 1000 * 60 * 60 * 24 * 60) { confetti(); toast(`Ziel geschafft: ${g.title} 🎉`); }
+      if (g.createdAt < Date.now() - 1000 * 60 * 60 * 24 * 60) continue;
+      if (g.type === 'pause') {
+        if (st.winners.includes(S.user.uid)) { confetti(); toast(`🏆 Du hast „${g.title}“ gewonnen – ${plural(st.value, 'Tag', 'Tage')} Pause!`); }
+        else if (st.winners.length) toast(`🌿 „${g.title}“ ist vorbei – längste Pause: ${st.winners.map((u) => nameOf(u)).join(' & ')} (${plural(st.value, 'Tag', 'Tage')})`);
+      } else { confetti(); toast(`Ziel geschafft: ${g.title} 🎉`); }
     }
   }
   LS.set('celebrated', [...S.celebrated]);
@@ -895,9 +900,11 @@ function homeGoals(active, today) {
     <section class="card list">${active.slice(0, 3).map((g) => {
       const st = goalStatus(g, today);
       const left = daysBetween(today, g.endDay);
-      const val = g.type === 'count' ? `${st.value} / ${st.target}` : `${st.value} / ${plural(st.target, 'Tag', 'Tage')}`;
+      const val = g.type === 'count' ? `${st.value} / ${st.target}`
+        : g.type === 'pause' ? `Längste Pause: ${plural(st.value, 'Tag', 'Tage')}${st.value ? ` (${st.ranking.filter((r) => r.best === st.value).map((r) => esc(nameOf(r.uid))).join(', ')})` : ''}`
+          : `${st.value} / ${plural(st.target, 'Tag', 'Tage')}`;
       return `<div class="item tap goal-mini" data-go="goals"><div class="grow">
-        <div class="row between"><div class="name">${g.type === 'count' ? '🔢' : '🔥'} ${esc(g.title)}</div><span class="small muted">${left === 0 ? 'letzter Tag' : `noch ${plural(left + 1, 'Tag', 'Tage')}`}</span></div>
+        <div class="row between"><div class="name">${GOAL_ICON[g.type] || '🎯'} ${esc(g.title)}</div><span class="small muted">${left === 0 ? 'letzter Tag' : `noch ${plural(left + 1, 'Tag', 'Tage')}`}</span></div>
         <div class="bar"><i style="width:${st.pct * 100}%"></i></div>
         <div class="row between small"><span class="muted">${val}</span><span class="avatars">${g.members.slice(0, 5).map((u) => avatar(profile(u), 'sm')).join('')}</span></div>
       </div></div>`;
@@ -1487,14 +1494,21 @@ function relationTo(uid) {
   return f.requestedBy === S.user.uid ? 'sent' : 'received';
 }
 
+const rankMode = () => (LS.get('rankMode', 'streak') === 'pause' ? 'pause' : 'streak');
 function viewBuddies() {
   const me = S.user.uid;
   const today = dayKey();
   const incoming = S.friendships.filter((f) => f.status === 'pending' && f.requestedBy !== me).map((f) => f.users.find((u) => u !== me));
   const outgoing = S.friendships.filter((f) => f.status === 'pending' && f.requestedBy === me).map((f) => f.users.find((u) => u !== me));
-  // Rangliste inkl. mir selbst, nach aktueller Streak
-  const board = [me, ...acceptedBuddies()].map((u) => ({ u, p: profile(u), s: liveStreak(profile(u).stats, today) }))
-    .sort((a, b) => b.s - a.s || (b.p.stats?.total || 0) - (a.p.stats?.total || 0));
+  // Rangliste inkl. mir selbst: nach aktueller Streak oder nach aktueller Pause-Streak
+  const mode = rankMode();
+  const pauseBest = (u, st) => (u === me ? myBestPause(st || {}, today) : Math.max(st?.bestPause || 0, livePause(st, today)));
+  const board = [me, ...acceptedBuddies()].map((u) => {
+    const st = profile(u).stats;
+    return { u, p: profile(u), s: liveStreak(st, today), pz: livePause(st, today), pb: pauseBest(u, st) };
+  }).sort(mode === 'pause'
+    ? (a, b) => b.pz - a.pz || b.pb - a.pb || (a.p.stats?.total || 0) - (b.p.stats?.total || 0)
+    : (a, b) => b.s - a.s || (b.p.stats?.total || 0) - (a.p.stats?.total || 0));
 
   return `
     ${header('Gemeinsam', 'Goon Buddys')}
@@ -1506,11 +1520,14 @@ function viewBuddies() {
       <div class="item tap" data-profile="${u}">${avatar(profile(u))}<div class="grow"><div class="name">${esc(dn(profile(u)))}</div><div class="sub">möchte dein Goon Buddy sein</div></div>
       <button class="btn sm" data-accept="${u}">Annehmen</button><button class="btn sm ghost" data-remove="${u}" data-kind="decline" aria-label="Ablehnen">✕</button></div>`).join('')}</section>` : ''}
     <h2 class="section-title">Rangliste</h2>
+    ${seg([['streak', '🔥 Streak'], ['pause', '🌿 Pause-Streak']], mode, 'rank')}
     <section class="card list">
       ${board.map((b, i) => `<div class="item tap ${b.u === me ? 'me' : ''}" data-profile="${b.u}"><span class="rank">${i + 1}</span>${avatar(b.p)}
         <div class="grow"><div class="name">${b.u === me ? 'Du' : esc(dn(b.p))}</div>
-          <div class="sub">${b.p.stats?.lastDay === today ? '✓ heute dabei' : 'zuletzt ' + ago(b.p.stats?.lastGoonAt)} · ${b.p.stats?.total || 0}× gesamt</div></div>
-        <span class="badge flame">🔥 ${b.s}</span>
+          <div class="sub">${mode === 'pause'
+            ? `${b.p.stats?.lastDay ? (b.pz ? `Pause seit ${plural(b.pz, 'Tag', 'Tagen')}` : 'heute eine Goon-Session') : 'noch keine Goon-Session'} · Rekord ${plural(b.pb, 'Tag', 'Tage')}`
+            : `${b.p.stats?.lastDay === today ? '✓ heute dabei' : 'zuletzt ' + ago(b.p.stats?.lastGoonAt)} · ${b.p.stats?.total || 0}× gesamt`}</div></div>
+        ${mode === 'pause' ? `<span class="badge pausebadge">🌿 ${b.pz}</span>` : `<span class="badge flame">🔥 ${b.s}</span>`}
         ${b.u === me ? '' : `<button class="btn sm link" data-remove="${b.u}" data-kind="remove" aria-label="Buddy entfernen">⋯</button>`}</div>`).join('')}
       ${board.length === 1 ? '<div class="empty"><span class="big">🫂</span>Such oben nach dem Benutzernamen deiner Freunde und schick ihnen eine Anfrage.</div>' : ''}
     </section>
@@ -1544,6 +1561,7 @@ function updateSearchResults() {
 
 let searchTimer;
 bind.buddies = () => {
+  bindSeg($app, 'rank', (v) => { LS.set('rankMode', v); lastHtml = ''; render(); });
   const input = $('#search');
   input.oninput = () => {
     S.search.q = input.value;
@@ -1599,11 +1617,14 @@ function viewGoals() {
   `;
 }
 
+const GOAL_ICON = { count: '🔢', streak: '🔥', pause: '🌿' };
+const GOAL_KIND = { count: 'Gemeinsame Anzahl', streak: 'Gemeinsame Streak', pause: 'Längste Pausen-Streak' };
 function goalCard({ g, st }) {
   const today = dayKey();
   const me = S.user.uid;
   const left = daysBetween(today, g.endDay);
-  const state = st.state === 'done' ? '<span class="badge ok">Geschafft 🎉</span>' : st.state === 'failed' ? '<span class="badge bad">Verpasst</span>'
+  const state = g.type === 'pause' && st.state === 'done' ? `<span class="badge ok">${st.winners.length ? '🏆 Beendet' : 'Beendet'}</span>`
+    : st.state === 'done' ? '<span class="badge ok">Geschafft 🎉</span>' : st.state === 'failed' ? '<span class="badge bad">Verpasst</span>'
     : `<span class="badge">${left === 0 ? 'letzter Tag' : `noch ${plural(left + 1, 'Tag', 'Tage')}`}</span>`;
   let body;
   if (g.type === 'count') {
@@ -1611,6 +1632,27 @@ function goalCard({ g, st }) {
     body = `<div class="row between small"><b>${st.value} / ${st.target} Goon-Sessions</b><span class="muted">${fmtDate(g.startDay)} – ${fmtDate(g.endDay)}</span></div>
       <div class="bar"><i style="width:${st.pct * 100}%"></i></div>
       <div class="muted small">${per.map((x) => `${esc(nameOf(x.u))}: ${x.n}`).join(' · ')}</div>`;
+  } else if (g.type === 'pause') {
+    // Rangliste: längste Pause im Zeitraum, darunter je Tag grün = Pause, rot = Goon-Session
+    const allDays = Array.from({ length: st.target }, (_, i) => addDays(g.startDay, i));
+    const medal = ['🥇', '🥈', '🥉'];
+    const rank = st.ranking.map((r, i) => {
+      const lead = r.best > 0 && r.best === st.value;
+      const running = st.state === 'active' && r.current > 0 && r.current === r.best;
+      return `<div class="prank ${lead ? 'lead' : ''}"><span class="pm">${r.best ? medal[st.ranking.findIndex((x) => x.best === r.best)] || `${i + 1}.` : '–'}</span>
+        <span class="who">${esc(nameOf(r.uid))}</span><b>${plural(r.best, 'Tag', 'Tage')}</b>${running ? '<span class="small muted">läuft 🌿</span>' : ''}</div>`;
+    }).join('');
+    const rows = g.members.map((u) => `<div class="r"><span class="who">${esc(nameOf(u))}</span><span class="cells">${allDays.map((d) => {
+      const had = (g.days?.[u] || []).includes(d);
+      const cls = d > today ? '' : had ? 'miss' : 'on';
+      return `<i class="cell ${cls} ${d === today ? 'today' : ''}" title="${fmtDate(d)}: ${had ? 'Goon-Session' : 'Pause'}"></i>`;
+    }).join('')}</span></div>`).join('');
+    const win = st.state === 'done' ? (st.winners.length
+      ? `<div class="hint ok small">🏆 Längste Pause: ${st.winners.map((u) => esc(nameOf(u))).join(' & ')} mit ${plural(st.value, 'Tag', 'Tage')}</div>`
+      : '<div class="hint small">Niemand hat eine Pause geschafft.</div>') : '';
+    body = `<div class="row between small"><b>Längste Pause: ${plural(st.value, 'Tag', 'Tage')}</b><span class="muted">${fmtDate(g.startDay)} – ${fmtDate(g.endDay)}</span></div>
+      <div class="bar pausebar"><i style="width:${st.pct * 100}%"></i></div>
+      <div class="pranks">${rank}</div><div class="streak-grid pausegrid">${rows}</div>${win}`;
   } else {
     const allDays = Array.from({ length: st.target }, (_, i) => addDays(g.startDay, i));
     const rows = g.members.map((u) => `<div class="r"><span class="who">${esc(nameOf(u))}</span><span class="cells">${allDays.map((d) => {
@@ -1623,7 +1665,7 @@ function goalCard({ g, st }) {
       <div class="bar"><i style="width:${st.pct * 100}%"></i></div><div class="streak-grid">${rows}</div>${open}`;
   }
   return `<section class="card goal ${st.state}">
-    <div class="row between"><div class="grow"><h3>${esc(g.title)}</h3><div class="muted small">${g.type === 'count' ? '🔢 Gemeinsame Anzahl' : '🔥 Gemeinsame Streak'}</div></div>${state}</div>
+    <div class="row between"><div class="grow"><h3>${esc(g.title)}</h3><div class="muted small">${GOAL_ICON[g.type] || '🎯'} ${GOAL_KIND[g.type] || 'Ziel'}</div></div>${state}</div>
     ${body}
     <div class="row between"><div class="avatars">${g.members.map((u) => avatar(profile(u), 'sm')).join('')}</div>
       ${g.createdBy === me ? `<button class="btn sm link" data-del="${g.id}">Löschen</button>` : `<button class="btn sm link" data-leave="${g.id}">Verlassen</button>`}</div>
@@ -1651,13 +1693,16 @@ function openGoalDialog() {
   const f = { type: 'count', title: '', target: 20, days: 7, members: new Set(buddies) };
   const draw = () => {
     const count = f.type === 'count';
+    const pauseT = f.type === 'pause';
     $dialog.innerHTML = `<form class="dlg" id="goalForm" novalidate>
       <h3>Neues Goon-Ziel</h3>
-      ${seg([['count', '🔢 Anzahl'], ['streak', '🔥 Streak']], f.type, 'type')}
-      <p class="muted small">${count ? 'Alle Goon-Sessions der Teilnehmer zählen zusammen. Schafft ihr die Zahl im Zeitraum?' : 'Jeder Teilnehmer muss jeden Tag mindestens eine Goon-Session anlegen. Fällt einer aus, ist das Ziel verpasst.'}</p>
-      <label class="field"><span>Name</span><input class="input" name="title" maxlength="60" placeholder="${count ? 'z. B. 50 Goon-Sessions diese Woche' : 'z. B. Eine Woche durchziehen'}" value="${esc(f.title)}"></label>
+      ${seg([['count', '🔢 Anzahl'], ['streak', '🔥 Streak'], ['pause', '🌿 Pause']], f.type, 'type')}
+      <p class="muted small">${count ? 'Alle Goon-Sessions der Teilnehmer zählen zusammen. Schafft ihr die Zahl im Zeitraum?'
+        : pauseT ? 'Wer schafft die längste Pause? Gezählt werden die Tage am Stück ohne Goon-Session im Zeitraum. Wer am Ende die längste Pausen-Streak hat, gewinnt. 🏆'
+          : 'Jeder Teilnehmer muss jeden Tag mindestens eine Goon-Session anlegen. Fällt einer aus, ist das Ziel verpasst.'}</p>
+      <label class="field"><span>Name</span><input class="input" name="title" maxlength="60" placeholder="${count ? 'z. B. 50 Goon-Sessions diese Woche' : pauseT ? 'z. B. Wer hält am längsten durch?' : 'z. B. Eine Woche durchziehen'}" value="${esc(f.title)}"></label>
       ${count ? `<label class="field"><span>Gemeinsame Anzahl</span><input class="input" name="target" type="number" min="1" max="10000" inputmode="numeric" value="${f.target}"></label>` : ''}
-      <div class="stack" style="gap:8px"><span class="field-label">${count ? 'Zeitraum' : 'Wie viele Tage am Stück?'}</span>
+      <div class="stack" style="gap:8px"><span class="field-label">${count || pauseT ? 'Zeitraum' : 'Wie viele Tage am Stück?'}</span>
         <div class="chips">${[3, 7, 14, 30].map((d) => `<button type="button" class="chip ${f.days === d ? 'on' : ''}" data-days="${d}">${d} Tage</button>`).join('')}</div></div>
       <div class="stack" style="gap:8px"><span class="field-label">Mit wem?</span>
         ${buddies.length ? `<div class="chips">${buddies.map((u) => `<button type="button" class="chip ${f.members.has(u) ? 'on' : ''}" data-member="${u}">@${esc(profile(u).username)}</button>`).join('')}</div>`
@@ -1676,7 +1721,7 @@ function openGoalDialog() {
       const err = $('#goalErr', form);
       const target = count ? Math.round(f.target) : f.days;
       if (count && !(target >= 1 && target <= 10000)) { err.textContent = 'Bitte gib eine Anzahl zwischen 1 und 10.000 ein.'; return; }
-      const title = f.title.trim() || (count ? `${target} Goon-Sessions in ${f.days} Tagen` : `${f.days} Tage Streak`);
+      const title = f.title.trim() || (count ? `${target} Goon-Sessions in ${f.days} Tagen` : pauseT ? `Längste Pause in ${f.days} Tagen` : `${f.days} Tage Streak`);
       const startDay = dayKey();
       const members = [S.user.uid, ...[...f.members].filter((u) => buddies.includes(u))];
       const doneToday = members.filter((u) => profile(u).stats?.lastDay === startDay);
@@ -1937,16 +1982,20 @@ function monthCal(perDay, today) {
   const daysIn = new Date(y, mo, 0).getDate();
   const lead = (new Date(y, mo - 1, 1).getDay() + 6) % 7;
   const label = new Date(y, mo - 1, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
-  let total = 0, active = 0;
+  let total = 0, active = 0, run = 0, bestRun = 0;
+  const firstDay = S.goons.length ? S.goons[S.goons.length - 1].day : null;
   const days = Array.from({ length: daysIn }, (_, i) => {
     const key = `${m}-${String(i + 1).padStart(2, '0')}`;
     const n = perDay[key] || 0;
     total += n; if (n) active++;
+    // Pausentag: kein Eintrag, nach der ersten Goon-Session und nicht in der Zukunft
+    const pause = !n && firstDay && key > firstDay && key <= today;
+    if (pause) { run++; bestRun = Math.max(bestRun, run); } else if (key <= today) run = 0;
     const l = n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : 3;
-    const cls = [key === today ? 'today' : '', key > today ? 'future' : ''].join(' ').trim();
+    const cls = [key === today ? 'today' : '', key > today ? 'future' : '', pause ? 'pause' : ''].join(' ').trim();
     return n
       ? `<button type="button" class="cal-day ${cls}" data-l="${l}" data-calday="${key}" aria-label="${fmtDate(key)}: ${plural(n, 'Goon-Session', 'Goon-Sessions')}"><span>${i + 1}</span>${n > 1 ? `<b>${n}×</b>` : ''}</button>`
-      : `<span class="cal-day ${cls}" data-l="0"><span>${i + 1}</span></span>`;
+      : `<span class="cal-day ${cls}" data-l="0" ${pause ? `title="${fmtDate(key)}: Pause"` : ''}><span>${i + 1}</span></span>`;
   });
   return `<div class="cal" id="cal">
     <div class="cal-head">
@@ -1955,6 +2004,8 @@ function monthCal(perDay, today) {
       <button type="button" class="cal-nav" data-calnav="1" aria-label="Nächster Monat" ${m >= cur ? 'disabled' : ''}>›</button>
     </div>
     <div class="cal-grid">${WD_SHORT.map((d) => `<span class="cal-wd">${d}</span>`).join('')}${'<span></span>'.repeat(lead)}${days.join('')}</div>
+    <div class="cal-foot"><span class="cal-leg"><i class="s"></i>Goon-Session</span><span class="cal-leg"><i class="p"></i>Pause</span>
+      <span class="cal-best">🌿 Längste Pause: <b>${plural(bestRun, 'Tag', 'Tage')}</b></span></div>
   </div>`;
 }
 const shiftMonth = (m, by) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + by, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };

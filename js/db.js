@@ -456,7 +456,7 @@ export function watchGoals(uid, cb) {
 export async function createGoal({ title, type, target, startDay, endDay, members, createdBy, doneToday = [] }) {
   await ready;
   const counts = {}; const days = {};
-  for (const u of members) { counts[u] = 0; days[u] = type === 'streak' && doneToday.includes(u) ? [startDay] : []; }
+  for (const u of members) { counts[u] = 0; days[u] = (type === 'streak' || type === 'pause') && doneToday.includes(u) ? [startDay] : []; }
   const ref = fs.doc(fs.collection(db, 'goals'));
   await fs.setDoc(ref, { title, type, target, startDay, endDay, members, createdBy, createdAt: Date.now(), counts, days });
   return ref.id;

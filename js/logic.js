@@ -79,6 +79,7 @@ export function goalStatus(goal, today = dayKey()) {
     const state = value >= target ? 'done' : today > goal.endDay ? 'failed' : 'active';
     return { state, value, target, pct: Math.min(1, value / target), openToday: [] };
   }
+  if (goal.type === 'pause') return pauseGoalStatus(goal, today);
   // streak
   const target = daysBetween(goal.startDay, goal.endDay) + 1;
   const has = (u, d) => (goal.days?.[u] || []).includes(d);
@@ -92,6 +93,31 @@ export function goalStatus(goal, today = dayKey()) {
   const openToday = goalActiveOn(goal, today) ? members.filter((u) => !has(u, today)) : [];
   const state = failed ? 'failed' : complete >= target ? 'done' : 'active';
   return { state, value: complete, target, pct: Math.min(1, complete / target), openToday };
+}
+
+/**
+ * Ziel „Längste Pausen-Streak“: Wer hat im Zeitraum die meisten Tage am Stück ohne Goon-Session?
+ * goal.days[u] = Tage MIT Goon-Session. Heute zählt als Pausentag, solange heute nichts eingetragen ist.
+ * Rückgabe zusätzlich: ranking [{ uid, best, current }] (absteigend), winners [uid] (nach Ablauf)
+ */
+export function pauseGoalStatus(goal, today = dayKey()) {
+  const members = goal.members || [];
+  const target = daysBetween(goal.startDay, goal.endDay) + 1;
+  const last = today < goal.endDay ? today : goal.endDay;
+  const ranking = members.map((uid) => {
+    const had = new Set(goal.days?.[uid] || []);
+    let best = 0, run = 0;
+    if (last >= goal.startDay) {
+      for (let d = goal.startDay; d <= last; d = addDays(d, 1)) {
+        if (had.has(d)) run = 0; else { run++; if (run > best) best = run; }
+      }
+    }
+    return { uid, best, current: run };
+  }).sort((a, b) => b.best - a.best || b.current - a.current);
+  const value = ranking[0]?.best || 0;
+  const state = today > goal.endDay ? 'done' : 'active';
+  const winners = state === 'done' && value > 0 ? ranking.filter((r) => r.best === value).map((r) => r.uid) : [];
+  return { state, value, target, pct: Math.min(1, value / target), openToday: [], ranking, winners };
 }
 
 /** Benutzername prüfen: 3–20 Zeichen, a–z, 0–9, _ und . */
