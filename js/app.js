@@ -951,7 +951,9 @@ bind.home = () => {
       const msg = streakUp ? `Goon-Session angelegt! 🔥 ${plural(stats.current, 'Tag', 'Tage')} Streak` : 'Goon-Session angelegt! 💦';
       if (stats.current > 1 && stats.current % 7 === 0 && streakUp) confetti();
       // Nach der Knopf-Animation: Fenster für die Details öffnen
-      setTimeout(() => openSessionDetails({ id, at, day, hasPhoto: false, details: null }, { isNew: true, msg }), 650);
+      // Jede 5. Goon-Session: nach dem Details-Fenster an eine Goon-Pause erinnern
+      const after = stats.total > 0 && stats.total % 5 === 0 ? () => showPauseHint(stats.total) : null;
+      setTimeout(() => openSessionDetails({ id, at, day, hasPhoto: false, details: null }, { isNew: true, msg, after }), 650);
     } catch (e) {
       console.error(e);
       toast('Das hat nicht geklappt. Versuch es gleich noch mal.');
@@ -995,6 +997,20 @@ function sessionChips(d, { withVis = false, photo = false, video = false } = {})
   return out.length ? `<div class="schips">${out.join('')}</div>` : '';
 }
 
+/** Hinweis alle 5 Goon-Sessions: auch mal eine Goon-Pause einlegen (lässt sich wegklicken) */
+function showPauseHint(total) {
+  if ($dialog.open) return; // nicht über ein anderes Fenster legen
+  $dialog.innerHTML = `<form method="dialog" class="dlg pause-hint">
+    <div class="pause-ico" aria-hidden="true">🧘</div>
+    <h3>Zeit für eine Goon-Pause</h3>
+    <p class="muted">Das war schon deine <b>${total}.</b> Goon-Session. Denk dran: Du musst auch mal eine Goon-Pause einlegen – dein Körper und dein Kopf brauchen zwischendurch Erholung. 💙</p>
+    <div class="actions"><button class="btn" value="ok">Verstanden</button></div>
+  </form>`;
+  $dialog.onclose = null;
+  haptic(12);
+  openDialog();
+}
+
 /** Video-Player (spielt inline, zeigt das erste Bild als Vorschau) */
 const videoTag = (url) => `<video class="sess-video" src="${esc(url)}#t=0.1" controls playsinline preload="metadata"></video>`;
 
@@ -1023,7 +1039,8 @@ function compressPhoto(file, max = 960) {
  * Fenster „Goon-Session“: Gefühl danach, Auslöser, Orgasmus, Menge, Foto, Video – je Angabe privat oder öffentlich.
  * isNew: direkt nach dem Drücken (mit „Zurücknehmen“ und Benachrichtigung der Buddys beim Schließen).
  */
-function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
+function openSessionDetails(goon, { isNew = false, msg = '', after = null } = {}) {
+  let undone = false;
   const old = goon.details || {};
   const v = {
     feeling: old.feeling || '', feelingText: old.feelingText || '', trigger: old.trigger || '', triggerText: old.triggerText || '',
@@ -1173,7 +1190,7 @@ function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
       } catch { b.textContent = 'Video nicht verfügbar'; }
     });
     $('#sessSkip', f).onclick = () => closeDialog();
-    $('#sessUndo', f)?.addEventListener('click', () => { notified = true; closeDialog(); undo(goon.id); });
+    $('#sessUndo', f)?.addEventListener('click', () => { notified = true; undone = true; closeDialog(); undo(goon.id); });
     f.onsubmit = async (e) => {
       e.preventDefault(); keep();
       const btn = f.querySelector('[type=submit]'); btn.disabled = true;
@@ -1209,6 +1226,7 @@ function openSessionDetails(goon, { isNew = false, msg = '' } = {}) {
       notifyOnce(null);
       if (isNew) toast(msg || 'Goon-Session angelegt! 💦', { label: 'Rückgängig', ms: 7000, run: () => undo(goon.id) });
     }
+    if (after && !undone) setTimeout(after, 380); // erst wenn das Fenster zu ist
   };
   openDialog();
   // Vorhandenes Foto nachladen (nur beim Bearbeiten)

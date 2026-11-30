@@ -914,3 +914,10 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 button.cal-day { cursor: pointer; }
 button.cal-day:active { transform: scale(.92); }
 @media (min-width: 700px) { .cal-grid { gap: 7px; } .cal-day { font-size: 14.5px; } }
+
+/* Hinweis: Goon-Pause */
+.pause-hint { text-align: center; justify-items: center; }
+.pause-hint .pause-ico { font-size: 52px; line-height: 1; }
+.pause-hint p { margin: 0; line-height: 1.45; }
+.pause-hint .actions { width: 100%; }
+.pause-hint .actions .btn { flex: 1; }
