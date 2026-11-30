@@ -13,6 +13,10 @@ import { applyGoon, dayKey, emptyStats, friendshipId, goalActiveOn, normalizeUse
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 
 let fs, au, db, auth;
+// Wird erfüllt, sobald Firebase geladen ist. Aktionen (Eintragen, Anfragen …) warten darauf,
+// damit sie auch funktionieren, wenn man schon tippt, während die App noch den gespeicherten Stand zeigt.
+let markReady;
+const ready = new Promise((r) => { markReady = r; });
 
 export async function initFirebase(config, { emulator = false } = {}) {
   const [appMod, fsMod, authMod] = await Promise.all([
@@ -33,19 +37,22 @@ export async function initFirebase(config, { emulator = false } = {}) {
     fs.connectFirestoreEmulator(db, '127.0.0.1', 8080);
   }
   try { await au.setPersistence(auth, au.browserLocalPersistence); } catch { /* egal */ }
-  try { await au.getRedirectResult(auth); } catch (e) { console.warn('Redirect-Login', e); }
+  // Rückkehr von der Google-Anmeldung nebenher prüfen – hält den Start nicht mehr auf
+  au.getRedirectResult(auth).catch((e) => console.warn('Redirect-Login', e));
+  markReady();
 }
 
 // ─── Anmeldung ──────────────────────────────────────────────────────────────
 
 export const onAuth = (cb) => au.onAuthStateChanged(auth, cb);
 export const currentUser = () => auth.currentUser;
-export const signIn = (email, pw) => au.signInWithEmailAndPassword(auth, email.trim(), pw);
-export const signUp = (email, pw) => au.createUserWithEmailAndPassword(auth, email.trim(), pw);
-export const resetPassword = (email) => au.sendPasswordResetEmail(auth, email.trim());
-export const signOut = () => au.signOut(auth);
+export const signIn = async (email, pw) => { await ready; return au.signInWithEmailAndPassword(auth, email.trim(), pw); };
+export const signUp = async (email, pw) => { await ready; return au.createUserWithEmailAndPassword(auth, email.trim(), pw); };
+export const resetPassword = async (email) => { await ready; return au.sendPasswordResetEmail(auth, email.trim()); };
+export const signOut = async () => { await ready; return au.signOut(auth); };
 
 export async function signInGoogle() {
+  await ready;
   const provider = new au.GoogleAuthProvider();
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (standalone) return au.signInWithRedirect(auth, provider); // Popups gehen in installierten Apps oft nicht
@@ -89,6 +96,7 @@ export function watchMe(uid, cb) {
 
 /** Benutzernamen reservieren und Profil anlegen. Wirft Error mit Klartext. */
 export async function createProfile(uid, username) {
+  await ready;
   const name = String(username).trim();
   const lower = normalizeUsername(name);
   if (!validUsername(lower)) throw new Error('3–20 Zeichen: Buchstaben, Zahlen, _ und Punkt.');
@@ -108,6 +116,7 @@ export async function createProfile(uid, username) {
 
 /** Benutzer nach Namensanfang suchen */
 export async function searchUsers(prefix, myUid) {
+  await ready;
   const p = normalizeUsername(prefix);
   if (p.length < 2) return [];
   const q = fs.query(fs.collection(db, 'users'), fs.where('usernameLower', '>=', p), fs.where('usernameLower', '<=', p + ''), fs.limit(10));
@@ -140,6 +149,7 @@ const goonsCol = (uid) => fs.collection(db, 'users', uid, 'goons');
  * `me` = aktuelles Profil, `goals` = meine Ziele (für den gemeinsamen Fortschritt).
  */
 export async function logGoon(me, goals) {
+  await ready;
   const now = Date.now();
   const today = dayKey(now);
   const prev = { ...emptyStats(), ...me.stats };
@@ -165,6 +175,7 @@ export async function logGoon(me, goals) {
 
 /** Letzten Eintrag rückgängig machen */
 export async function undoGoon(uid, goonId) {
+  await ready;
   const ref = fs.doc(goonsCol(uid), goonId);
   const snap = await fs.getDoc(ref);
   if (!snap.exists()) return;
@@ -202,13 +213,14 @@ export function watchFriendships(uid, cb) {
   return fs.onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.error('Buddys', e));
 }
 
-export function requestBuddy(myUid, otherUid) {
+export async function requestBuddy(myUid, otherUid) {
+  await ready;
   const users = [myUid, otherUid].sort();
   return fs.setDoc(friendRef(myUid, otherUid), { users, status: 'pending', requestedBy: myUid, createdAt: Date.now() });
 }
 
-export const acceptBuddy = (myUid, otherUid) => fs.updateDoc(friendRef(myUid, otherUid), { status: 'accepted', acceptedAt: Date.now() });
-export const removeBuddy = (myUid, otherUid) => fs.deleteDoc(friendRef(myUid, otherUid));
+export const acceptBuddy = async (myUid, otherUid) => { await ready; return fs.updateDoc(friendRef(myUid, otherUid), { status: 'accepted', acceptedAt: Date.now() }); };
+export const removeBuddy = async (myUid, otherUid) => { await ready; return fs.deleteDoc(friendRef(myUid, otherUid)); };
 
 // ─── Ziele ──────────────────────────────────────────────────────────────────
 
@@ -222,6 +234,7 @@ export function watchGoals(uid, cb) {
  * für alle, die heute bereits eingetragen haben (`doneToday`).
  */
 export async function createGoal({ title, type, target, startDay, endDay, members, createdBy, doneToday = [] }) {
+  await ready;
   const counts = {}; const days = {};
   for (const u of members) { counts[u] = 0; days[u] = type === 'streak' && doneToday.includes(u) ? [startDay] : []; }
   const ref = fs.doc(fs.collection(db, 'goals'));
@@ -229,5 +242,5 @@ export async function createGoal({ title, type, target, startDay, endDay, member
   return ref.id;
 }
 
-export const deleteGoal = (id) => fs.deleteDoc(fs.doc(db, 'goals', id));
-export const leaveGoal = (id, uid) => fs.updateDoc(fs.doc(db, 'goals', id), { members: fs.arrayRemove(uid) });
+export const deleteGoal = async (id) => { await ready; return fs.deleteDoc(fs.doc(db, 'goals', id)); };
+export const leaveGoal = async (id, uid) => { await ready; return fs.updateDoc(fs.doc(db, 'goals', id), { members: fs.arrayRemove(uid) }); };

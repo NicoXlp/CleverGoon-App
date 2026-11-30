@@ -118,6 +118,8 @@ code { font-size: .9em; padding: 1px 5px; border-radius: 6px; background: var(--
 
 /* ─── Hintergrund: weiche Farbflecken (stehen still – das schont den Akku) ─── */
 .backdrop { position: fixed; inset: 0; bottom: -240px; z-index: -1; overflow: hidden; pointer-events: none; }
+/* Reicht immer bis ganz unten – auch wenn das iPhone die Fensterhöhe beim Start kurz zu klein meldet (kein schwarzer Balken) */
+.backdrop { min-height: calc(100vh + 240px); min-height: calc(100lvh + 240px); }
 .blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .75; }
 .b1 { width: 60vmax; height: 60vmax; background: var(--blob-1); top: -22vmax; left: -18vmax; }
 .b2 { width: 48vmax; height: 48vmax; background: var(--blob-2); top: 18vh; right: -20vmax; }

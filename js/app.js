@@ -265,32 +265,84 @@ applyTheme();
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 
+// ── Sofortstart: letzter Stand liegt auf dem Gerät und wird ohne Warten angezeigt ──
+// Firebase (Skripte laden, Anmeldung prüfen, Daten holen) braucht beim Kaltstart ein paar Sekunden.
+// Bis dahin zeigt die App den zuletzt gesehenen Stand; die frischen Daten ersetzen ihn danach nahtlos.
+const SNAP_KEY = 'snapshot';
+let snapTimer = 0;
+function saveSnapshot() {
+  clearTimeout(snapTimer);
+  snapTimer = setTimeout(() => {
+    if (!S.user || !S.me || !S.live) return;
+    LS.set(SNAP_KEY, {
+      v: 1, uid: S.user.uid, email: S.user.email || '', tab: S.tab, me: S.me,
+      goons: S.goons.slice(0, 400).map((g) => ({ id: g.id, day: g.day, at: g.at })),
+      friendships: S.friendships, profiles: S.profiles, goals: S.goals,
+    });
+  }, 800);
+}
+function restoreSnapshot() {
+  const c = LS.get(SNAP_KEY, null);
+  if (!c || c.v !== 1 || !c.uid || !c.me) return false;
+  Object.assign(S, {
+    user: { uid: c.uid, email: c.email }, me: c.me, goons: c.goons || [], friendships: c.friendships || [],
+    profiles: c.profiles || {}, goals: c.goals || [], tab: c.tab || 'home', fromSnapshot: true,
+  });
+  return true;
+}
+const clearSnapshot = () => { try { localStorage.removeItem('cg.' + SNAP_KEY); } catch { /* egal */ } };
+
+/* iPhone-Web-App: Beim Kaltstart meldet Safari die Fensterhöhe manchmal zu klein (schwarzer Balken unten),
+   bis man einmal zieht. Wie im Vermietertagebuch ahmen wir dieses „Anziehen“ nach: Seite minimal
+   scrollbar machen, 2 px hin und zurück scrollen – das iPhone berechnet das Fenster dann neu. */
+function nudgeIosViewport() {
+  if (!navigator.standalone) return;
+  const body = document.body, y = window.scrollY, prev = body.style.minHeight;
+  body.style.minHeight = `calc(100vh + ${y + 4}px)`;
+  window.scrollTo(0, y + 2);
+  requestAnimationFrame(() => requestAnimationFrame(() => { window.scrollTo(0, y); body.style.minHeight = prev; }));
+}
+addEventListener('pageshow', () => { nudgeIosViewport(); setTimeout(nudgeIosViewport, 350); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(nudgeIosViewport, 120); });
+
 async function start() {
   if (!CONFIG) return renderSetup();
+  // Sofort etwas zeigen – nicht erst auf Firebase warten
+  if (restoreSnapshot()) renderNow();
+  nudgeIosViewport();
   try {
     await db.initFirebase(CONFIG, { emulator: EMU });
   } catch (e) {
     console.error(e);
+    if (S.fromSnapshot) { toast('Keine Verbindung – du siehst den zuletzt gespeicherten Stand.'); return; }
     showDock(false);
     $app.innerHTML = `<div class="auth"><div class="card stack"><h3>Keine Verbindung</h3><p class="muted">CleverGoon konnte nicht geladen werden. Prüf deine Internetverbindung und lade die Seite neu.</p><button class="btn" onclick="location.reload()">Neu laden</button></div></div>`;
     return;
   }
   db.onAuth((user) => {
     closeDialog();
-    lastHtml = '';
     unsubs.forEach((u) => u()); unsubs = [];
     unwatchProfiles(); watchedUids = '';
-    Object.assign(S, { user, me: undefined, goons: [], friendships: [], profiles: {}, goals: [] });
-    if (!user) return renderAuth();
-    showDock(false);
-    $app.innerHTML = '';
+    // Derselbe Nutzer wie im gespeicherten Stand: Anzeige stehen lassen, nur die Live-Daten anschließen
+    const same = user && S.fromSnapshot && S.user?.uid === user.uid;
+    S.fromSnapshot = false;
+    S.live = !!user;
+    if (same) {
+      S.user = user;
+    } else {
+      lastHtml = '';
+      Object.assign(S, { user, me: undefined, goons: [], friendships: [], profiles: {}, goals: [] });
+      if (!user) { clearSnapshot(); return renderAuth(); }
+      showDock(false);
+      $app.innerHTML = '';
+    }
     unsubs.push(db.watchMe(user.uid, (me) => { S.me = me; render(); }));
   });
 }
 
-/** Läuft, sobald ein Profil existiert */
+/** Läuft, sobald ein Profil existiert (und Firebase bereit ist) */
 function startData() {
-  if (unsubs.length > 1) return;
+  if (!S.live || unsubs.length > 1) return;
   const uid = S.user.uid;
   unsubs.push(
     db.watchMyGoons(uid, (g) => { S.goons = g; render(); }),
@@ -477,6 +529,7 @@ function paint() {
   }
   // Scroll-Position nur zurücksetzen, wenn der Umbau sie verschoben hat (sonst stoppt das Wischen)
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+  saveSnapshot();
 }
 
 let tabRender = 0;
