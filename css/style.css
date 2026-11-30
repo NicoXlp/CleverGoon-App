@@ -135,7 +135,7 @@ code { font-size: .9em; padding: 1px 5px; border-radius: 6px; background: var(--
 }
 
 /* ─── Glas-Material ───────────────────────────────────────────────────────── */
-.glass, .card, .seg, .toast, dialog {
+.glass, .card, .seg, .toast, .sheet {
   position: relative;
   background: var(--glass-bg);
   -webkit-backdrop-filter: blur(22px) saturate(185%);
@@ -144,7 +144,7 @@ code { font-size: .9em; padding: 1px 5px; border-radius: 6px; background: var(--
   isolation: isolate;
 }
 /* Spiegelnder Lichtrand */
-.glass::before, .card::before, .seg::before, .toast::before, dialog::before {
+.glass::before, .card::before, .seg::before, .toast::before, .sheet::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -613,24 +613,49 @@ label.field > span { padding-left: 4px; }
 .toast button { padding: 8px 14px; border-radius: 999px; background: var(--fill); color: var(--accent); font-weight: 750; white-space: nowrap; }
 body.no-dock .toast { bottom: calc(var(--safe-b) + 24px); }
 
-/* ─── Dialog ──────────────────────────────────────────────────────────────── */
-dialog {
-  border: 0; border-radius: var(--r-xl); padding: 0; color: var(--text);
+/* ─── Fenster („Sheets“) wie im Vermietertagebuch ─────────────────────────────
+   Am Handy schwebend zwischen Statusleiste und Navigationsleiste, nie höher als 78 % des Bildschirms.
+   Dahinter scrollt nichts mit; gescrollt wird nur der Inhalt des Fensters. */
+.sheet-wrap {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(var(--safe-t) + 10px) 10px calc(var(--dock-b) + 74px);
+}
+.sheet-wrap[hidden] { display: none; }
+body.no-dock .sheet-wrap { padding-bottom: calc(var(--safe-b) + 10px); }
+.sheet-backdrop { position: absolute; inset: 0; bottom: -240px; background: rgba(0, 0, 0, .28); opacity: 0; transition: opacity .3s; touch-action: none; }
+.sheet {
+  position: relative; color: var(--text);
+  width: min(100%, 520px); max-height: min(100%, 78dvh);
+  display: flex; flex-direction: column;
+  border-radius: 28px;
   background: var(--glass-bg-strong);
-  width: min(520px, calc(100vw - 20px)); max-height: calc(100dvh - 40px);
-  /* Das Fenster selbst scrollt nicht – nur sein Inhalt. Sonst bliebe der Glasrand beim Scrollen
-     mitten im Fenster stehen. */
-  overflow: hidden;
+  -webkit-backdrop-filter: blur(40px) saturate(190%); backdrop-filter: blur(40px) saturate(190%);
+  overscroll-behavior: contain;
+  transform: translateY(28px) scale(.96); opacity: 0;
+  transition: transform .42s var(--spring), opacity .22s;
 }
-dialog[open] { animation: dlgIn .35s var(--spring); }
-dialog::backdrop { background: rgba(0, 0, 0, .28); }
-dialog .dlg {
-  padding: 22px 20px 20px; display: grid; gap: 14px;
-  max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+.sheet-wrap.open .sheet { transform: none; opacity: 1; }
+.sheet-wrap.open .sheet-backdrop { opacity: 1; }
+.sheet-wrap.closing .sheet { transform: translateY(28px) scale(.96); opacity: 0; transition-duration: .25s; transition-timing-function: ease-in; }
+/* Beim Schließen gehen Fingertipps schon durch – sonst würde ein schnelles Antippen danach verschluckt */
+.sheet-wrap.closing { pointer-events: none; }
+.sheet .dlg {
+  padding: 22px 20px 20px; display: grid; gap: 14px; align-content: start;
+  min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
 }
-dialog .dlg h3 { font-size: 21px; font-weight: 800; }
-dialog .actions { display: flex; gap: 10px; justify-content: flex-end; }
-dialog .actions .btn { flex: 1; }
+.sheet .dlg h3 { font-size: 21px; font-weight: 800; }
+.sheet .actions { display: flex; gap: 10px; justify-content: flex-end; }
+.sheet .actions .btn { flex: 1; }
+/* Offenes Fenster: Seite dahinter scrollt nicht mit */
+html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: none; }
+/* iPad, Tablet & PC: mittig, etwas höher erlaubt */
+@media (min-width: 700px) {
+  .sheet-wrap { padding: 24px; }
+  html:not(.phone-ua) .sheet-wrap { padding-right: calc(76px + max(14px, calc(env(safe-area-inset-right, 0px) + 8px)) + 24px); }
+  .sheet { max-height: min(100%, 86dvh); border-radius: 32px; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet-wrap.closing .sheet { transform: none; transition: opacity .15s; } }
 
 /* Konfetti */
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
@@ -641,7 +666,6 @@ dialog .actions .btn { flex: 1; }
 @keyframes drop { 0% { opacity: 0; transform: rotate(var(--r)) translate(0, calc(var(--s) * -.4)) rotate(-45deg) scale(.4); } 15% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--r)) translate(0, calc(var(--s) * -.72)) rotate(-45deg) scale(1); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes checkIn { from { transform: scale(0); } }
-@keyframes dlgIn { from { opacity: 0; transform: scale(.94); } }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
 
 /* ═══ Breite Bildschirme: Startseite zweispaltig ═══ */
@@ -722,13 +746,9 @@ dialog .actions .btn { flex: 1; }
 }
 @supports not (height: 100dvh) {
   body, #app, .auth { min-height: 100vh; }
-  dialog, dialog .dlg { max-height: calc(100vh - 40px); }
+  .sheet { max-height: min(100%, 78vh); }
 }
 
-/* Fenster: auch dort, wo der Browser <dialog> noch nicht kennt (Ersatz in app.js) */
-dialog:not([open]) { display: none; }
-dialog.fallback[open] { display: block; position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); margin: 0 auto; z-index: 100; }
-body.dlg-open::after { content: ""; position: fixed; inset: 0; z-index: 99; background: rgba(0, 0, 0, .28); }
 
 /* Farbschema-Namen: lange Namen (z. B. „Sonnenuntergang“) brechen sauber um statt aus der Kachel zu ragen */
 .pal-name { display: block; max-width: 100%; padding: 0 2px; line-height: 1.15; overflow-wrap: break-word; -webkit-hyphens: manual; hyphens: manual; }
@@ -802,10 +822,10 @@ body.dlg-open::after { content: ""; position: fixed; inset: 0; z-index: 99; back
 .center { text-align: center; }
 
 /* Schmale, dezente Scrollleiste wie am Handy (wie im Vermietertagebuch) – erscheint erst beim Darüberfahren */
-dialog .dlg, .heat { scrollbar-width: thin; scrollbar-color: transparent transparent; }
-dialog .dlg:hover, .heat:hover { scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent; }
-dialog .dlg::-webkit-scrollbar, .heat::-webkit-scrollbar { width: 6px; height: 6px; }
-dialog .dlg::-webkit-scrollbar-track, .heat::-webkit-scrollbar-track { background: transparent; }
-dialog .dlg::-webkit-scrollbar-thumb, .heat::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
-dialog .dlg:hover::-webkit-scrollbar-thumb, .heat:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 28%, transparent); }
-dialog .dlg::-webkit-scrollbar-button, .heat::-webkit-scrollbar-button { display: none; height: 0; }
+.sheet .dlg, .heat { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.sheet .dlg:hover, .heat:hover { scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent; }
+.sheet .dlg::-webkit-scrollbar, .heat::-webkit-scrollbar { width: 6px; height: 6px; }
+.sheet .dlg::-webkit-scrollbar-track, .heat::-webkit-scrollbar-track { background: transparent; }
+.sheet .dlg::-webkit-scrollbar-thumb, .heat::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
+.sheet .dlg:hover::-webkit-scrollbar-thumb, .heat:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 28%, transparent); }
+.sheet .dlg::-webkit-scrollbar-button, .heat::-webkit-scrollbar-button { display: none; height: 0; }

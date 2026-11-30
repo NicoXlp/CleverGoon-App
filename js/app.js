@@ -139,21 +139,49 @@ function toast(msg, action) {
 }
 function hideToast() { $toast.classList.remove('show'); }
 
-// Ersatz für Browser ohne <dialog> (z. B. iPhone/iPad mit iOS 15.0–15.3)
-if (typeof $dialog.showModal !== 'function') {
-  $dialog.classList.add('fallback');
-  let lastValue = '';
-  $dialog.showModal = () => { $dialog.setAttribute('open', ''); document.body.classList.add('dlg-open'); };
+// ── Fenster („Sheets“) wie im Vermietertagebuch ──
+// Eigenes Fenster statt <dialog>: schwebt am Handy zwischen Statusleiste und Navigationsleiste,
+// die Seite dahinter scrollt nicht mit, öffnet und schließt mit derselben Bewegung wie im Vermietertagebuch.
+// Nach außen verhält es sich wie ein <dialog> (showModal, close, open, returnValue, onclose).
+const $sheetWrap = $('#sheetWrap');
+{
+  const html = document.documentElement;
+  const backdrop = $('.sheet-backdrop', $sheetWrap);
+  let lastValue = '', hideTimer = 0;
+  $dialog.returnValue = '';
+  $dialog.showModal = () => {
+    clearTimeout(hideTimer);
+    $sheetWrap.hidden = false;
+    $sheetWrap.classList.remove('closing');
+    $dialog.setAttribute('open', '');
+    html.classList.add('sheet-open');
+    void $sheetWrap.offsetWidth; // Ausgangslage übernehmen, dann sanft einblenden
+    $sheetWrap.classList.add('open');
+  };
   $dialog.close = (v) => {
     if (!$dialog.hasAttribute('open')) return;
-    $dialog.returnValue = v ?? lastValue;
-    $dialog.removeAttribute('open'); document.body.classList.remove('dlg-open');
+    $dialog.returnValue = v ?? lastValue; lastValue = '';
+    $dialog.removeAttribute('open');
+    html.classList.remove('sheet-open');
+    $sheetWrap.classList.remove('open');
+    $sheetWrap.classList.add('closing');
+    hideTimer = setTimeout(() => { $sheetWrap.hidden = true; $sheetWrap.classList.remove('closing'); }, 260);
     $dialog.onclose?.();
   };
   Object.defineProperty($dialog, 'open', { get: () => $dialog.hasAttribute('open') });
-  $dialog.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) lastValue = b.value || ''; }, true);
+  // Knöpfe mit value (z. B. „yes“/„no“ in Bestätigungen) wie beim <dialog> zurückgeben
+  $dialog.addEventListener('click', (e) => { const btn = e.target.closest('button'); if (btn) lastValue = btn.value || ''; }, true);
   $dialog.addEventListener('submit', (e) => { if (e.target.getAttribute('method') === 'dialog') { e.preventDefault(); $dialog.close(lastValue); } });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') $dialog.close(''); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && $dialog.open) closeDialog(); });
+  // Daneben tippen schließt – nur wenn der Finger auf dem Hintergrund aufgesetzt UND losgelassen wurde
+  let downOnBackdrop = false;
+  const isBackdrop = (t) => t === backdrop || t === $sheetWrap;
+  $sheetWrap.addEventListener('pointerdown', (e) => { downOnBackdrop = isBackdrop(e.target); });
+  $sheetWrap.addEventListener('click', (e) => {
+    const go = downOnBackdrop && isBackdrop(e.target) && e.detail !== 0;
+    downOnBackdrop = false;
+    if (go) closeDialog();
+  });
 }
 /** Offenes Fenster schließen, ohne dass dessen Rückruf noch etwas auslöst */
 function closeDialog() {
@@ -166,22 +194,6 @@ function closeDialog() {
 function openDialog() {
   try { $dialog.showModal(); } catch { $dialog.setAttribute('open', ''); }
 }
-
-// Fenster schließen durch Tippen daneben. Nur wenn der Finger neben dem Fenster aufgesetzt UND
-// losgelassen wurde – so schließt es nicht, wenn man z. B. beim Markieren über den Rand zieht.
-const outsideDialog = (e) => {
-  if (!$dialog.open) return false;
-  const r = $dialog.getBoundingClientRect();
-  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-};
-let downOutside = false;
-document.addEventListener('pointerdown', (e) => { downOutside = outsideDialog(e); }, true);
-document.addEventListener('click', (e) => {
-  if (e.detail === 0 || !downOutside || !outsideDialog(e)) return; // detail 0 = per Tastatur ausgelöst
-  downOutside = false;
-  e.preventDefault(); e.stopPropagation(); // das Antippen daneben löst sonst nichts auf der Seite dahinter aus
-  closeDialog();
-}, true);
 
 function confirmDialog(title, text, okLabel = 'OK', danger = false) {
   closeDialog();
