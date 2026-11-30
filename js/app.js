@@ -183,7 +183,7 @@ const PALETTES = {
     light: ['#cdb4f5', '#f2b8e6', '#a9e8d6', '#ffe0c2'], dark: ['#4a2484', '#7a1f68', '#145e50', '#5e3d1a'] },
   indigo: { name: 'Indigo', accent: ['#0a7cff', '#3d9bff'], accent2: ['#5e5ce6', '#7d7aff'],
     light: ['#7cc4ff', '#ffb1d6', '#b9a7ff', '#ffd89a'], dark: ['#1f5fd1', '#a8326e', '#5a3fd1', '#b8701a'] },
-  sunset: { name: 'Sonnenuntergang', accent: ['#ea580c', '#fb8c3c'], accent2: ['#db2777', '#f472b6'],
+  sunset: { name: 'Sonnenuntergang', label: 'Sonnen&shy;untergang', accent: ['#ea580c', '#fb8c3c'], accent2: ['#db2777', '#f472b6'],
     light: ['#fdba74', '#f9a8d4', '#fca5a5', '#fde68a'], dark: ['#9a3412', '#9d174d', '#7f1d1d', '#92400e'] },
   forest: { name: 'Wald', accent: ['#16a34a', '#34d36e'], accent2: ['#65a30d', '#a3e635'],
     light: ['#86efac', '#d9f99d', '#a7f3d0', '#fde68a'], dark: ['#14532d', '#3f6212', '#065f46', '#713f12'] },
@@ -192,7 +192,7 @@ const PALETTES = {
   graphite: { name: 'Graphit', accent: ['#3f3f46', '#d4d4d8'], accent2: ['#52525b', '#a1a1aa'],
     light: ['#d4d4d8', '#e4e4e7', '#cbd5e1', '#e7e5e4'], dark: ['#27272a', '#3f3f46', '#1e293b', '#292524'] },
   // Sonder-Farbschema Weihnachten – nur bis einschließlich 26.12.2026
-  xmas: { name: 'Weihnachten', until: '2026-12-27', badge: 'bis 26.12.', badgeBg: 'linear-gradient(90deg, #e23b45, #2fa35f)', accent: ['#c8202f', '#ff5a64'], accent2: ['#1d7f45', '#3fcf7c'],
+  xmas: { name: 'Weihnachten', label: 'Weih&shy;nachten', until: '2026-12-27', badge: 'bis 26.12.', badgeBg: 'linear-gradient(90deg, #e23b45, #2fa35f)', accent: ['#c8202f', '#ff5a64'], accent2: ['#1d7f45', '#3fcf7c'],
     light: ['#ffb0b5', '#b7e4c4', '#ffe2a0', '#f6cfd4'], dark: ['#8c1b28', '#1b5a37', '#7f6116', '#5e1a28'] },
 };
 const DEFAULT_PALETTE = 'lagune';
@@ -254,10 +254,10 @@ function paletteHtml() {
   return `<div class="palettes">${Object.entries(PALETTES).filter(([, p]) => paletteAvailable(p)).map(([k, p]) => `
     <button type="button" class="palette ${cur === k ? 'on' : ''}" data-palette="${k}" aria-label="Farbschema ${p.name}">${p.badge ? `<b class="pal-badge" style="background:${p.badgeBg}">${p.badge}</b>` : ''}
       <span class="pal-swatch" style="background:linear-gradient(135deg, ${p[d ? 'dark' : 'light'][0]}, ${p[d ? 'dark' : 'light'][1]} 55%, ${p[d ? 'dark' : 'light'][2]})"><i style="background:${p.accent[d]}"></i></span>
-      <span>${p.name}</span></button>`).join('')}
+      <span class="pal-name">${p.label || p.name}</span></button>`).join('')}
     <label class="palette ${cur === 'custom' ? 'on' : ''}" aria-label="Eigene Farbe">
       <span class="pal-swatch custom" style="${LS.get('accentCustom') ? `background:${esc(LS.get('accentCustom'))}` : ''}"><input type="color" id="palCustom" value="${esc(LS.get('accentCustom', '#0d8f9a'))}"></span>
-      <span>Eigene</span></label>
+      <span class="pal-name">Eigene</span></label>
   </div>`;
 }
 

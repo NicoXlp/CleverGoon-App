@@ -548,6 +548,7 @@ label.field > span { padding-left: 4px; }
 /* Farbschemata */
 .palettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
 .palette {
+  min-width: 0; /* lange Namen dürfen die Kachel nicht breiter machen */
   position: relative; display: grid; justify-items: center; gap: 6px; padding: 10px 4px; border-radius: 16px;
   background: var(--fill); font-size: 12.5px; font-weight: 650; cursor: pointer; text-align: center;
   transition: transform .25s var(--spring), outline-color .2s;
@@ -691,3 +692,6 @@ dialog .actions .btn { flex: 1; }
 dialog:not([open]) { display: none; }
 dialog.fallback[open] { display: block; position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); margin: 0 auto; z-index: 100; }
 body.dlg-open::after { content: ""; position: fixed; inset: 0; z-index: 99; background: rgba(0, 0, 0, .28); }
+
+/* Farbschema-Namen: lange Namen (z. B. „Sonnenuntergang“) brechen sauber um statt aus der Kachel zu ragen */
+.pal-name { display: block; max-width: 100%; padding: 0 2px; line-height: 1.15; overflow-wrap: break-word; -webkit-hyphens: manual; hyphens: manual; }
