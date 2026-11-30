@@ -82,14 +82,43 @@ function toast(msg, action) {
 }
 function hideToast() { $toast.classList.remove('show'); }
 
+// Ersatz für Browser ohne <dialog> (z. B. iPhone/iPad mit iOS 15.0–15.3)
+if (typeof $dialog.showModal !== 'function') {
+  $dialog.classList.add('fallback');
+  let lastValue = '';
+  $dialog.showModal = () => { $dialog.setAttribute('open', ''); document.body.classList.add('dlg-open'); };
+  $dialog.close = (v) => {
+    if (!$dialog.hasAttribute('open')) return;
+    $dialog.returnValue = v ?? lastValue;
+    $dialog.removeAttribute('open'); document.body.classList.remove('dlg-open');
+    $dialog.onclose?.();
+  };
+  Object.defineProperty($dialog, 'open', { get: () => $dialog.hasAttribute('open') });
+  $dialog.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) lastValue = b.value || ''; }, true);
+  $dialog.addEventListener('submit', (e) => { if (e.target.getAttribute('method') === 'dialog') { e.preventDefault(); $dialog.close(lastValue); } });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') $dialog.close(''); });
+}
+/** Offenes Fenster schließen, ohne dass dessen Rückruf noch etwas auslöst */
+function closeDialog() {
+  if (!$dialog.open) return;
+  const cb = $dialog.onclose; $dialog.onclose = null;
+  $dialog.returnValue = '';
+  $dialog.close();
+  cb?.call($dialog);
+}
+function openDialog() {
+  try { $dialog.showModal(); } catch { $dialog.setAttribute('open', ''); }
+}
+
 function confirmDialog(title, text, okLabel = 'OK', danger = false) {
+  closeDialog();
   return new Promise((resolve) => {
     $dialog.innerHTML = `<form method="dialog" class="dlg">
       <h3>${esc(title)}</h3><p class="muted">${esc(text)}</p>
       <div class="actions"><button class="btn ghost" value="no">Abbrechen</button><button class="btn ${danger ? 'danger' : ''}" value="yes">${esc(okLabel)}</button></div>
     </form>`;
-    $dialog.onclose = () => resolve($dialog.returnValue === 'yes');
-    $dialog.showModal();
+    $dialog.onclose = () => { $dialog.onclose = null; resolve($dialog.returnValue === 'yes'); };
+    openDialog();
   });
 }
 
@@ -242,6 +271,8 @@ async function start() {
     return;
   }
   db.onAuth((user) => {
+    closeDialog();
+    lastHtml = '';
     unsubs.forEach((u) => u()); unsubs = [];
     unwatchProfiles(); watchedUids = '';
     Object.assign(S, { user, me: undefined, goons: [], friendships: [], profiles: {}, goals: [] });
@@ -387,28 +418,51 @@ const TABS = [
 
 let holdUntil = 0, holdTimer = 0; // während der Knopf-Animation nicht neu zeichnen
 let animNext = false;
+let lastHtml = '';      // zuletzt gezeichneter Inhalt – unveränderte Seiten werden nicht neu aufgebaut
+let renderQueued = false;
 
+/** Neu zeichnen – mehrere Datenänderungen kurz hintereinander werden zu einem Bild zusammengefasst */
 function render() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; renderNow(); });
+}
+
+function renderNow() {
   if (!S.user || S.me === undefined) return;
-  if (S.me === null) return renderUsername();
+  if (S.me === null) {
+    // Benutzernamen-Formular nur einmal aufbauen, sonst verschwindet beim Tippen die Eingabe
+    if (lastHtml !== '#username') { lastHtml = '#username'; renderUsername(); }
+    return;
+  }
   startData();
   const wait = holdUntil - Date.now();
   if (wait > 0) { clearTimeout(holdTimer); holdTimer = setTimeout(render, wait); return; }
 
+  const views = { home: viewHome, buddies: viewBuddies, goals: viewGoals, profile: viewProfile };
+  const html = views[S.tab]();
+  const key = S.tab + '|' + html;
+  showDock(true);
+  syncTabbar();
+  // Nichts geändert → Seite bleibt stehen. So geht kein Antippen verloren und Scrollen läuft weiter.
+  if (key === lastHtml && $('.view', $app)) return;
+  lastHtml = key;
+
   // Fokus und Eingabe im Suchfeld beim Neuzeichnen erhalten
   const active = document.activeElement;
   const keepSearch = active?.id === 'search' ? { start: active.selectionStart } : null;
-  const scroll = window.scrollY;
+  const y = window.scrollY;
 
-  const views = { home: viewHome, buddies: viewBuddies, goals: viewGoals, profile: viewProfile };
-  $app.innerHTML = `<div class="view ${S.tab} ${animNext ? 'anim' : ''}">${views[S.tab]()}</div>`;
+  $app.innerHTML = `<div class="view ${S.tab} ${animNext ? 'anim' : ''}">${html}</div>`;
   animNext = false;
-  showDock(true);
-  syncTabbar();
   bind[S.tab]?.();
 
-  if (keepSearch) { const el = $('#search'); el?.focus(); el?.setSelectionRange(keepSearch.start, keepSearch.start); }
-  window.scrollTo(0, scroll);
+  if (keepSearch) {
+    const el = $('#search');
+    try { el?.focus({ preventScroll: true }); el?.setSelectionRange(keepSearch.start, keepSearch.start); } catch { /* egal */ }
+  }
+  // Scroll-Position nur zurücksetzen, wenn der Umbau sie verschoben hat (sonst stoppt das Wischen)
+  if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
 }
 
 function switchTab(id) {
@@ -417,8 +471,9 @@ function switchTab(id) {
   S.tab = id;
   animNext = true;
   holdUntil = 0;
-  render();
+  lastHtml = '';
   window.scrollTo(0, 0);
+  renderNow();
 }
 
 function showDock(on) {
@@ -559,20 +614,15 @@ function viewHome() {
     <div class="d ${d === today ? 'today' : ''}"><div class="c ${days.has(d) ? 'on' : ''}">${days.has(d) ? '🔥' : ''}</div>${d === today ? 'Heute' : weekday(d)}</div>`).join('');
 
   const activeGoals = S.goals.filter((g) => goalStatus(g, today).state === 'active');
-  const checkNew = todayCount !== S.checkShown && S.checkShown !== -1;
-  S.checkShown = todayCount;
-  // Lichtring dreht beim Neuzeichnen nahtlos weiter (Startpunkt aus der Uhrzeit)
-  const orbitDelay = -((performance.now() / 1000) % 9).toFixed(2);
-
   return `
     ${header(`${greeting()}, @${esc(S.me.username)}`, '<span class="brand-text">CleverGoon</span>', '<img class="top-logo" src="icons/logo.png?v=2" alt="">')}
     <section class="goon-wrap">
       <div class="goon-stage" id="goonStage">
         <div class="goon-glow"></div>
-        <div class="goon-orbit" style="animation-delay:${orbitDelay}s"></div>
+        <div class="goon-orbit"></div>
         <span class="goon-wave"></span><span class="goon-wave w2"></span>
         <button class="goon" id="goonBtn" type="button" ${S.busy ? 'disabled' : ''} aria-label="Goon eintragen"><span class="g-word">GOON</span><span class="g-sub">eintragen</span></button>
-        ${todayCount ? `<span class="goon-check ${checkNew ? 'new' : ''}" aria-label="Heute ${todayCount}× eingetragen">✓${todayCount > 1 ? ` ${todayCount}×` : ''}</span>` : ''}
+        ${todayCount ? `<span class="goon-check" aria-label="Heute ${todayCount}× eingetragen">✓${todayCount > 1 ? ` ${todayCount}×` : ''}</span>` : ''}
       </div>
       <div class="today-count">Heute: <b>${todayCount}×</b> · Insgesamt: <b>${st.total || 0}×</b></div>
     </section>
@@ -605,6 +655,13 @@ function splash(stage) {
 }
 
 bind.home = () => {
+  // Lichtring dreht nach dem Neuaufbau nahtlos weiter (Startpunkt aus der Uhrzeit)
+  const orbit = $('.goon-orbit');
+  if (orbit) orbit.style.animationDelay = `${-((performance.now() / 1000) % 9).toFixed(2)}s`;
+  // Häkchen nur einblenden, wenn sich die Zahl gerade geändert hat
+  const n = S.goons.filter((g) => g.day === dayKey()).length;
+  if (S.checkShown !== -1 && n !== S.checkShown) $('.goon-check')?.classList.add('new');
+  S.checkShown = n;
   $$('[data-go]', $app).forEach((el) => el.onclick = () => switchTab(el.dataset.go));
   const btn = $('#goonBtn');
   btn.onclick = async () => {
@@ -624,7 +681,8 @@ bind.home = () => {
       console.error(e);
       toast('Das hat nicht geklappt. Versuch es gleich noch mal.');
     } finally {
-      setTimeout(() => { S.busy = false; render(); }, 1200); // schützt vor versehentlichem Doppeltippen
+      // schützt vor versehentlichem Doppeltippen; danach den Knopf sicher wieder freigeben
+      setTimeout(() => { S.busy = false; lastHtml = ''; render(); }, 1200);
     }
   };
 };
@@ -654,20 +712,11 @@ function viewBuddies() {
   const board = [me, ...acceptedBuddies()].map((u) => ({ u, p: profile(u), s: liveStreak(profile(u).stats, today) }))
     .sort((a, b) => b.s - a.s || (b.p.stats?.total || 0) - (a.p.stats?.total || 0));
 
-  const sr = S.search;
-  const results = sr.q.trim().length < 2 ? '' : sr.loading && !sr.results.length ? '<p class="muted small">Suche …</p>'
-    : !sr.results.length ? '<p class="muted small">Niemanden gefunden.</p>'
-    : `<div class="list">${sr.results.map((p) => {
-      const rel = relationTo(p.uid);
-      const action = { none: `<button class="btn sm" data-req="${p.uid}">Anfragen</button>`, sent: '<span class="badge">Angefragt</span>', received: `<button class="btn sm" data-accept="${p.uid}">Annehmen</button>`, buddy: '<span class="badge ok">Buddy ✓</span>' }[rel];
-      return `<div class="item">${avatar(p)}<div class="grow"><div class="name">@${esc(p.username)}</div><div class="sub">🔥 ${liveStreak(p.stats, today)}</div></div>${action}</div>`;
-    }).join('')}</div>`;
-
   return `
     ${header('Gemeinsam', 'Goon Buddys')}
     <section class="card stack">
-      <input class="input" id="search" type="search" placeholder="Benutzername suchen …" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(sr.q)}">
-      ${results}
+      <input class="input" id="search" type="search" enterkeyhint="search" placeholder="Benutzername suchen …" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(S.search.q)}">
+      <div id="results">${searchResultsHtml()}</div>
     </section>
     ${incoming.length ? `<h2 class="section-title">Anfragen an dich</h2><section class="card list">${incoming.map((u) => `
       <div class="item">${avatar(profile(u))}<div class="grow"><div class="name">@${esc(profile(u).username)}</div><div class="sub">möchte dein Goon Buddy sein</div></div>
@@ -687,36 +736,63 @@ function viewBuddies() {
   `;
 }
 
+function searchResultsHtml() {
+  const sr = S.search;
+  const today = dayKey();
+  if (sr.q.trim().length < 2) return '';
+  if (sr.loading && !sr.results.length) return '<p class="muted small">Suche …</p>';
+  if (!sr.results.length) return '<p class="muted small">Niemanden gefunden.</p>';
+  return `<div class="list">${sr.results.map((p) => {
+    const rel = relationTo(p.uid);
+    const action = { none: `<button class="btn sm" data-req="${p.uid}">Anfragen</button>`, sent: '<span class="badge">Angefragt</span>', received: `<button class="btn sm" data-accept="${p.uid}">Annehmen</button>`, buddy: '<span class="badge ok">Buddy ✓</span>' }[rel];
+    return `<div class="item">${avatar(p)}<div class="grow"><div class="name">@${esc(p.username)}</div><div class="sub">🔥 ${liveStreak(p.stats, today)}</div></div>${action}</div>`;
+  }).join('')}</div>`;
+}
+/** Nur die Trefferliste erneuern – das Eingabefeld bleibt, Tastatur und Cursor bleiben ruhig */
+function updateSearchResults() {
+  const box = $('#results');
+  if (!box || S.tab !== 'buddies') return;
+  box.innerHTML = searchResultsHtml();
+  bindBuddyActions(box);
+  // Gespeicherter Stand passt nun nicht mehr zur Seite → beim nächsten Datenbild neu vergleichen
+  lastHtml = '';
+}
+
 let searchTimer;
 bind.buddies = () => {
   const input = $('#search');
   input.oninput = () => {
     S.search.q = input.value;
     clearTimeout(searchTimer);
-    if (input.value.trim().length < 2) { S.search.results = []; render(); return; }
+    if (input.value.trim().length < 2) { S.search.results = []; S.search.loading = false; updateSearchResults(); return; }
     S.search.loading = true;
     searchTimer = setTimeout(async () => {
       const q = input.value;
       try {
         const r = await db.searchUsers(q, S.user.uid);
-        if (S.search.q === q) { S.search.results = r; S.search.loading = false; render(); }
-      } catch (e) { console.error(e); S.search.loading = false; render(); }
+        if (S.search.q === q) { S.search.results = r; S.search.loading = false; updateSearchResults(); }
+      } catch (e) { console.error(e); S.search.loading = false; updateSearchResults(); }
     }, 250);
   };
-  $$('[data-req]', $app).forEach((b) => b.onclick = async () => {
+  input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
+  bindBuddyActions($app);
+};
+
+function bindBuddyActions(root) {
+  $$('[data-req]', root).forEach((b) => b.onclick = async () => {
     b.disabled = true;
     try { await db.requestBuddy(S.user.uid, b.dataset.req); toast('Anfrage gesendet 📨'); } catch (e) { console.error(e); toast('Anfrage konnte nicht gesendet werden.'); b.disabled = false; }
   });
-  $$('[data-accept]', $app).forEach((b) => b.onclick = async () => {
+  $$('[data-accept]', root).forEach((b) => b.onclick = async () => {
     b.disabled = true;
     try { await db.acceptBuddy(S.user.uid, b.dataset.accept); toast('Ihr seid jetzt Goon Buddys 🤝'); } catch (e) { console.error(e); toast('Das hat nicht geklappt.'); b.disabled = false; }
   });
-  $$('[data-remove]', $app).forEach((b) => b.onclick = async () => {
+  $$('[data-remove]', root).forEach((b) => b.onclick = async () => {
     const uid = b.dataset.remove; const kind = b.dataset.kind;
     if (kind === 'remove' && !(await confirmDialog('Buddy entfernen?', `Möchtest du @${profile(uid).username} wirklich als Buddy entfernen?`, 'Entfernen', true))) return;
     try { await db.removeBuddy(S.user.uid, uid); toast({ decline: 'Anfrage abgelehnt', cancel: 'Anfrage zurückgezogen', remove: 'Buddy entfernt' }[kind]); } catch (e) { console.error(e); toast('Das hat nicht geklappt.'); }
   });
-};
+}
 
 // ── Ziele ──
 function viewGoals() {
@@ -821,9 +897,10 @@ function openGoalDialog() {
       } catch (ex) { console.error(ex); err.textContent = 'Das Ziel konnte nicht gespeichert werden.'; form.querySelector('[type=submit]').disabled = false; }
     };
   };
+  closeDialog();
   draw();
   $dialog.onclose = null;
-  $dialog.showModal();
+  openDialog();
 }
 
 // ── Profil ──
