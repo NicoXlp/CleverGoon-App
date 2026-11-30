@@ -1,7 +1,8 @@
 // „Neues“: Ankündigungen auf der Startseite.
 // Neuen Eintrag OBEN einfügen → die Kachel zeigt immer den neuesten, ältere erreicht man per Scrollen.
 // Pro Tag je ein Eintrag für „❗ Wichtiges“ (ganz oben), „✨ Neue Funktionen“ und „🛠️ Bug-Fixes“.
-// Bereits angekündigte ids nicht ändern – sonst kommt die Mitteilung zu „Neues“ noch einmal.
+// Schreibweise der Texte: keine Gedankenstriche (– oder —) und keine Doppelpunkte, nur Punkt und Komma. Das Vermietertagebuch nicht erwähnen.
+// Bereits angekündigte ids nicht ändern, sonst kommt die Mitteilung zu „Neues“ noch einmal.
 // Jede Meldung braucht eine neue, eindeutige id. label: „✨ Neue Funktionen“, „🛠️ Bug-Fixes“ oder „❗ Wichtiges“.
 // Ein Punkt kann einen Knopf haben: go = Reiter, zu dem er springt ('home' | 'buddies' | 'goals' | 'profile'), oder fb = 'bug' | 'wish' (öffnet „Wünsche & Anregungen“); btn = Beschriftung.
 // Bitte keine Browser-APIs hier verwenden.
@@ -19,19 +20,19 @@ export const NEWS = [
     date: '2026-11-30',
     label: '✨ Neue Funktionen',
     items: [
-      { icon: '❄️', title: 'Es schneit', text: 'In der ganzen App rieselt jetzt bis zum 26. Dezember leise Schnee – sogar schon in der Startanimation.' },
+      { icon: '❄️', title: 'Es schneit', text: 'In der ganzen App rieselt jetzt bis zum 26. Dezember leise Schnee, sogar schon in der Startanimation.' },
       { icon: '🎅', title: 'Weihnachtsmützen', text: 'Passend zum Winter trägt jedes Profilbild bis zum 26. Dezember eine kleine Weihnachtsmütze.', go: 'buddies', btn: 'Buddys ansehen' },
-      { icon: '🎄', title: 'Farbschema „Weihnachten“', text: 'Festliches Farbschema in Weihnachtsrot, Tannengrün und warmem Gold, nur bis zum 26. Dezember. 💡 Tipp: Am schönsten wirkt es, wenn die App auf „Dunkel“ eingestellt ist.', go: 'profile', btn: 'Farbschema wählen' },
+      { icon: '🎄', title: 'Farbschema „Weihnachten“', text: 'Festliches Farbschema in Weihnachtsrot, Tannengrün und warmem Gold, nur bis zum 26. Dezember. 💡 Am schönsten wirkt es, wenn die App auf „Dunkel“ eingestellt ist.', go: 'profile', btn: 'Farbschema wählen' },
       { icon: '🐞', title: 'Bugs melden', text: 'Etwas funktioniert nicht? Melde es direkt auf der Startseite unter „Wünsche & Anregungen“.', fb: 'bug', btn: 'Bug melden' },
-      { icon: '💡', title: 'Wünsche äußern', text: 'Dir fehlt eine Funktion? Schreib sie auf – sie landet direkt beim Entwickler zum Umsetzen. Du bekommst Bescheid, sobald sich etwas tut.', fb: 'wish', btn: 'Wunsch äußern' },
-      { icon: '🔒', title: 'Private Ziele', text: 'Im Reiter Ziele gibt es jetzt „👥 Gemeinsam“ und „🔒 Privat“. Unter „Privat“ legst du jedes Ziel – Anzahl, Streak oder Pause – nur für dich an. Niemand sonst sieht es.', go: 'goals', btn: 'Zu den Zielen' },
-      { icon: '🌿', title: 'Pause-Streak und Ziel „Längste Pausen-Streak“', text: 'Die Pause-Streak zählt die Tage seit deiner letzten Goon-Session, mit Pause-Rekord – mit eigener Rangliste bei den Buddys und grünen Pausentagen in der Monatsansicht. Neu bei den Goon-Zielen: Wer schafft im Zeitraum die längste Pause? Am Ende gewinnt die längste Pausen-Streak. 🏆', go: 'goals', btn: 'Ziel anlegen' },
-      { icon: '📅', title: 'Monatsansicht im Verlauf', text: 'Im Profil zeigt der Verlauf jetzt auch einen Monatskalender: Blättere durch die Monate und tippe auf einen Tag, um die Goon-Sessions dieses Tages zu sehen.', go: 'profile', btn: 'Zum Verlauf' },
+      { icon: '💡', title: 'Wünsche äußern', text: 'Dir fehlt eine Funktion? Schreib sie auf, sie landet direkt beim Entwickler zum Umsetzen. Du bekommst Bescheid, sobald sich etwas tut.', fb: 'wish', btn: 'Wunsch äußern' },
+      { icon: '🔒', title: 'Private Ziele', text: 'Im Reiter Ziele gibt es jetzt „👥 Gemeinsam“ und „🔒 Privat“. Unter „Privat“ legst du jedes Ziel, egal ob Anzahl, Streak oder Pause, nur für dich an. Niemand sonst sieht es.', go: 'goals', btn: 'Zu den Zielen' },
+      { icon: '🌿', title: 'Pause-Streak und Ziel „Längste Pausen-Streak“', text: 'Die Pause-Streak zählt die Tage seit deiner letzten Goon-Session, mit Pause-Rekord, eigener Rangliste bei den Buddys und grünen Pausentagen in der Monatsansicht. Neu bei den Goon-Zielen ist die längste Pausen-Streak. Wer im Zeitraum die längste Pause schafft, gewinnt. 🏆', go: 'goals', btn: 'Ziel anlegen' },
+      { icon: '📅', title: 'Monatsansicht im Verlauf', text: 'Im Profil zeigt der Verlauf jetzt auch einen Monatskalender. Blättere durch die Monate und tippe auf einen Tag, um die Goon-Sessions dieses Tages zu sehen.', go: 'profile', btn: 'Zum Verlauf' },
       { icon: '🔥', title: 'Streak-Erinnerung', text: 'Hast du bis 22 Uhr noch keine Goon-Session eingetragen, erinnert dich CleverGoon, bevor deine Streak um Mitternacht endet. Unter Profil › Mitteilungen kannst du jede Mitteilungsart einzeln an- und ausschalten.', go: 'profile', btn: 'Zu den Mitteilungen' },
-      { icon: '🏠', title: 'Neue Startseite', text: 'Auf einen Blick: Neuigkeiten, deine Buddys, eure Ziele und deine letzten Goon-Sessions.' },
+      { icon: '🏠', title: 'Neue Startseite', text: 'Auf einen Blick siehst du Neuigkeiten, deine Buddys, eure Ziele und deine letzten Goon-Sessions.' },
       { icon: '💦', title: 'Details zu jeder Goon-Session', text: 'Nach dem Drücken kannst du festhalten, wie du dich danach fühlst, was dich dazu gebracht hat, ob du einen Orgasmus hattest, wie viel es war und ein Foto. Jede Angabe kannst du privat oder öffentlich stellen. Fertige Sessions findest du unten auf der Startseite und im Profil, dort kannst du sie auch nachträglich ergänzen.' },
       { icon: '🫂', title: 'Sessions deiner Buddys', text: 'Tipp in der Rangliste auf einen Buddy, um sein Profil und seine letzten Goon-Sessions mit den öffentlichen Angaben zu sehen.' },
-      { icon: '👤', title: 'Dein Profil', text: 'Profilbild, Anzeigename, Farbe und Emoji – dazu Pronomen, Sexualität und Penisgröße, jeweils privat oder öffentlich. Du findest alles unter Profil › „Profil bearbeiten“.', go: 'profile', btn: 'Profil bearbeiten' },
+      { icon: '👤', title: 'Dein Profil', text: 'Profilbild, Anzeigename, Farbe und Emoji, dazu Pronomen, Sexualität und Penisgröße, jeweils privat oder öffentlich. Du findest alles unter Profil › „Profil bearbeiten“.', go: 'profile', btn: 'Profil bearbeiten' },
       { icon: '🟢', title: 'Online-Status', text: 'Ein grüner Punkt am Profilbild zeigt, wer gerade online ist. Unter Profil › Privatsphäre kannst du deinen Status verbergen.' },
       { icon: '🎨', title: 'Neues Design und Farbschemata', text: 'Neue Glas-Optik, eine Navigationsleiste mit verschiebbarer Linse und mehrere Farbschemata unter Profil › Darstellung.' },
     ],
