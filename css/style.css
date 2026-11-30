@@ -981,15 +981,15 @@ button.cal-day:active { transform: scale(.92); }
 /* Ziele: Reiter „Gemeinsam“ / „Privat“ */
 .view.goals .seg[data-seg="goaltab"] { margin-bottom: 14px; }
 
-/* ═══ Startanimation: ein Cremetropfen fällt, spritzt – und daraus wächst das App-Icon ═══
-   Fast nur transform/opacity (flüssig auf allen Geräten), Farbflecken als weiche Verläufe.
+/* ═══ Startanimation „Der Knopf erwacht“ ═══
+   Glasscheibe schwebt herein, Farbring und Tropfen-Symbol zeichnen sich, der Knopf wird gedrückt
+   (Wellen in der Akzentfarbe) und zoomt in die App. Fast nur transform/opacity – flüssig auf allen Geräten.
    Die App darunter wird erst gezeichnet, wenn die Animation ausblendet. */
 html.splashing #app, html.splashing .dock, html.splashing .backdrop, html.splashing #toast { visibility: hidden; }
 .splash {
   position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow: hidden;
   background: var(--bg); transition: opacity .45s ease;
   -webkit-user-select: none; user-select: none; contain: strict; isolation: isolate; transform: translateZ(0);
-  --cream: #f3eee8; --cream-2: #ddd4cb;
 }
 .splash.out { opacity: 0; pointer-events: none; }
 .sp-blob { position: absolute; opacity: .9; will-change: opacity, transform; backface-visibility: hidden; animation: spBlob 1.4s ease-out both; }
@@ -998,79 +998,47 @@ html.splashing #app, html.splashing .dock, html.splashing .backdrop, html.splash
 .sp-b3 { width: 40vmax; height: 40vmax; top: 35%; left: 55%; background: radial-gradient(closest-side, var(--blob-3, #7fd6c2), transparent); opacity: .7; }
 @keyframes spBlob { from { opacity: 0; transform: scale(.85); } }
 
-.sp-stage { position: relative; width: 136px; height: 136px; transform: translateY(-28px); }
+.sp-stage { position: relative; width: 168px; height: 168px; }
 .sp-stage > * { position: absolute; }
-
-/* 1) Der Tropfen fällt von oben in die Mitte und zerplatzt */
-.sp-fall {
-  left: 50%; top: 50%; width: 30px; height: 40px; margin: -20px 0 0 -15px; z-index: 4; opacity: 0;
-  background: radial-gradient(circle at 38% 34%, #fff, var(--cream) 55%, var(--cream-2));
-  border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 6px 14px rgba(0, 0, 0, .2);
-  animation: spFall .58s cubic-bezier(.55, 0, .9, .6) .05s both; will-change: transform, opacity;
+/* 1) Glasscheibe schwebt herein */
+.sp-zoom { inset: 0; z-index: 2; animation: spZoomOut .5s cubic-bezier(.6, 0, .9, .5) 1.95s forwards; will-change: transform, opacity; }
+@keyframes spZoomOut { to { transform: scale(7); opacity: 0; } }
+.sp-btn {
+  position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center;
+  color: var(--accent, #0d8f9a);
+  background: color-mix(in srgb, var(--glass-bg-strong, rgba(255,255,255,.7)) 70%, var(--bg));
+  box-shadow: var(--glass-shadow, 0 10px 30px rgba(0,0,0,.15)), inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .18);
+  animation: spBtnIn .7s cubic-bezier(.2, .9, .3, 1.15) both, spPress .55s cubic-bezier(.3, .7, .3, 1) 1.42s forwards;
+  will-change: transform, opacity;
 }
-@keyframes spFall {
-  0% { opacity: 1; transform: translateY(-62vh) scale(.7, 1.25); }
-  85% { opacity: 1; transform: translateY(0) scale(.85, 1.3); }
-  100% { opacity: 0; transform: translateY(6px) scale(2.4, .35); }
-}
-/* 2) Spritzer strahlenförmig nach außen */
-.sp-burst { left: 50%; top: 50%; width: 0; height: 0; z-index: 3; }
-.sp-burst i {
-  position: absolute; left: -5px; top: -7px; width: 10px; height: 14px; opacity: 0;
-  background: radial-gradient(circle at 38% 34%, #fff, var(--cream) 60%, var(--cream-2));
-  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, .18);
-  animation: spBurst .75s cubic-bezier(.15, .7, .35, 1) .6s forwards; will-change: transform, opacity;
-}
-@keyframes spBurst {
-  0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(calc(var(--s) * .6)); }
-  70% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--r))) scale(calc(var(--s) * .35), calc(var(--s) * .8)); }
-}
-/* Wellenringe beim Aufprall */
-.sp-wave {
-  left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; z-index: 1; opacity: 0;
-  box-shadow: 0 0 0 3px var(--cream), 0 0 0 4px rgba(0, 0, 0, .06);
-  animation: spWave .9s ease-out .6s forwards; will-change: transform, opacity;
-}
-.sp-wave.w2 { animation-delay: .78s; }
-@keyframes spWave { 0% { opacity: .95; transform: scale(.15); } 100% { opacity: 0; transform: scale(2.6); } }
-
-/* 3) Das Icon wächst aus dem Aufprall – mit Wackelpudding-Effekt */
-.sp-icon { inset: 0; z-index: 2; animation: spJelly .85s cubic-bezier(.3, .8, .3, 1) .6s both; will-change: transform; }
-@keyframes spJelly {
-  0% { transform: scale(.55); }
-  35% { transform: scale(1.14, .88); }
-  55% { transform: scale(.93, 1.08); }
-  75% { transform: scale(1.03, .98); }
-  100% { transform: none; }
-}
-.sp-tile {
-  position: absolute; inset: 0; border-radius: 31px; overflow: hidden; background: #0f8f95;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, .25), inset 0 0 0 1px rgba(255, 255, 255, .22);
-  clip-path: circle(0% at 50% 50%);
-  animation: spReveal .6s cubic-bezier(.3, .7, .2, 1) .6s both;
-}
-@keyframes spReveal { to { clip-path: circle(75% at 50% 50%); } }
-.sp-tile img { display: block; width: 100%; height: 100%; animation: spZoom 1s cubic-bezier(.2, .8, .2, 1) .6s both; will-change: transform; }
-@keyframes spZoom { from { transform: scale(1.45) rotate(-6deg); } }
-/* 4) Glanzstreifen und pulsierender Ring in der Akzentfarbe */
-.sp-shine {
-  position: absolute; inset: -20%; pointer-events: none;
-  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .55) 48%, rgba(255, 255, 255, .1) 56%, transparent 64%);
-  transform: translateX(-90%); animation: spShine .75s ease-in-out 1.3s both; will-change: transform;
-}
-@keyframes spShine { to { transform: translateX(90%); } }
-.sp-ring {
-  inset: -10px; border-radius: 40px; z-index: 1; opacity: 0;
-  box-shadow: 0 0 0 3px var(--accent, #0f8f95);
-  animation: spRing 1.2s ease-out 1.05s forwards; will-change: transform, opacity;
-}
-@keyframes spRing { 0% { opacity: .85; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes spBtnIn { from { opacity: 0; transform: translateY(14px) scale(.82); } }
+/* 4) Drücken: einfedern und zurückschnellen (erst nach dem Hereinschweben, daher ohne Vorlauf-Füllung) */
+@keyframes spPress { 0% { transform: none; } 30% { transform: scale(.88); } 65% { transform: scale(1.05); } 100% { transform: none; } }
+/* 2) Farbring zeichnet sich einmal rundherum */
+.sp-ring { position: absolute; inset: 9%; width: 82%; height: 82%; transform: rotate(-90deg); overflow: visible; }
+.sp-ring circle { fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: spDraw .8s cubic-bezier(.45, 0, .2, 1) .3s forwards; }
+/* 3) Die drei Tropfen des Symbols zeichnen sich nacheinander */
+.sp-glyph { width: 36%; height: 36%; overflow: visible; }
+.sp-glyph path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: spDraw .45s ease-out forwards; }
+.sp-glyph .g1 { animation-delay: .75s; }
+.sp-glyph .g2 { animation-delay: .95s; }
+.sp-glyph .g3 { animation-delay: 1.1s; }
+@keyframes spDraw { to { stroke-dashoffset: 0; } }
+/* Wellen und Leuchten beim Drücken */
+.sp-wave { inset: 0; border-radius: 50%; z-index: 1; opacity: 0; box-shadow: 0 0 0 2.5px var(--accent, #0d8f9a);
+  animation: spWave 1s ease-out 1.55s forwards; will-change: transform, opacity; }
+.sp-wave.w2 { animation-delay: 1.7s; }
+.sp-wave.w3 { animation-delay: 1.85s; }
+@keyframes spWave { 0% { opacity: .9; transform: scale(.95); } 100% { opacity: 0; transform: scale(2.3); } }
+.sp-glow { inset: -30%; border-radius: 50%; z-index: 0; opacity: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent, #0d8f9a) 55%, transparent), transparent);
+  animation: spGlow .9s ease-out 1.5s forwards; will-change: transform, opacity; }
+@keyframes spGlow { 0% { opacity: 0; transform: scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.4); } }
 @media (prefers-reduced-motion: reduce) {
   .splash *, .splash *::before { animation-duration: .01s !important; animation-delay: 0s !important; }
-  .sp-fall, .sp-burst, .sp-wave, .sp-ring, .sp-shine { display: none; }
+  .sp-wave, .sp-glow { display: none; }
+  .sp-zoom { animation: none; }
 }
 
 /* ═══ Winterzeit (wie im Vermietertagebuch) – nur bis einschließlich 26.12.2026 ═══ */

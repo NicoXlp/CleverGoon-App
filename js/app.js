@@ -486,7 +486,7 @@ function hideSplash(now = false) {
   if (!el) { document.documentElement.classList.remove('splashing'); return; }
   if (el.dataset.hiding) return;
   el.dataset.hiding = '1';
-  const min = matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 2300; // ab Seitenstart gezählt
+  const min = matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 2250; // ab Seitenstart gezählt
   setTimeout(() => {
     document.documentElement.classList.remove('splashing'); // App darunter zeichnen, dann ausblenden
     requestAnimationFrame(() => el.classList.add('out'));
