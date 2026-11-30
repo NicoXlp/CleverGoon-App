@@ -1248,7 +1248,7 @@ function openSessionDetails(goon, { isNew = false, msg = '', after = null } = {}
       <div class="pf-field"><div class="row between"><span class="field-label">Orgasmus</span>${visBtn('orgasm')}</div>
         <div class="chips"><button type="button" class="chip ${v.orgasm === true ? 'on' : ''}" data-org="1">💥 Ja</button><button type="button" class="chip ${v.orgasm === false ? 'on' : ''}" data-org="0">🚫 Nein</button></div></div>
 
-      <div class="pf-field"><div class="row between"><span class="field-label">Wie viel?</span>${visBtn('amount')}</div>
+      <div class="pf-field"><div class="row between"><span class="field-label">Wie viel Sperma?</span>${visBtn('amount')}</div>
         <div class="chips">${Object.entries(AMOUNTS).map(([k, l]) => `<button type="button" class="chip ${v.amount === k ? 'on' : ''}" data-amt="${k}">${l}</button>`).join('')}</div></div>
 
       <div class="pf-field"><div class="row between"><span class="field-label">Foto</span>${visBtn('photo')}</div>
