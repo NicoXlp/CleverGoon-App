@@ -295,21 +295,33 @@ const clearSnapshot = () => { try { localStorage.removeItem('cg.' + SNAP_KEY); }
 /* iPhone-Web-App: Beim Kaltstart meldet Safari die Fensterhöhe manchmal zu klein (schwarzer Balken unten),
    bis man einmal zieht. Wie im Vermietertagebuch ahmen wir dieses „Anziehen“ nach: Seite minimal
    scrollbar machen, 2 px hin und zurück scrollen – das iPhone berechnet das Fenster dann neu. */
+// Nur eingreifen, wenn das Fenster wirklich zu klein gemeldet wird – sonst würde die Seite beim Öffnen sichtbar zucken.
+let nudges = 0;
+function iosWindowTooSmall() {
+  if (!navigator.standalone) return false;
+  const full = matchMedia('(orientation: portrait)').matches ? screen.height : screen.width;
+  return full - window.innerHeight > 2;
+}
 function nudgeIosViewport() {
-  if (!navigator.standalone) return;
+  if (nudges > 2 || !iosWindowTooSmall()) return;
+  nudges++;
   const body = document.body, y = window.scrollY, prev = body.style.minHeight;
   body.style.minHeight = `calc(100vh + ${y + 4}px)`;
   window.scrollTo(0, y + 2);
   requestAnimationFrame(() => requestAnimationFrame(() => { window.scrollTo(0, y); body.style.minHeight = prev; }));
 }
-addEventListener('pageshow', () => { nudgeIosViewport(); setTimeout(nudgeIosViewport, 350); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(nudgeIosViewport, 120); });
+addEventListener('pageshow', () => setTimeout(nudgeIosViewport, 250));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { nudges = 0; setTimeout(nudgeIosViewport, 250); } });
+
+/** Wartet, bis das erste Bild steht und der Browser kurz Luft hat – dann erst den schweren Firebase-Start */
+const afterFirstPaint = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => {
+  if (window.requestIdleCallback) requestIdleCallback(r, { timeout: 700 }); else setTimeout(r, 120);
+})));
 
 async function start() {
   if (!CONFIG) return renderSetup();
-  // Sofort etwas zeigen – nicht erst auf Firebase warten
-  if (restoreSnapshot()) renderNow();
-  nudgeIosViewport();
+  // Sofort etwas zeigen – nicht erst auf Firebase warten. Firebase startet erst, wenn das erste Bild in Ruhe steht.
+  if (restoreSnapshot()) { renderNow(); await afterFirstPaint(); }
   try {
     await db.initFirebase(CONFIG, { emulator: EMU });
   } catch (e) {
@@ -770,9 +782,6 @@ function splash(stage) {
 }
 
 bind.home = () => {
-  // Lichtring dreht nach dem Neuaufbau nahtlos weiter (Startpunkt aus der Uhrzeit)
-  const orbit = $('.goon-orbit');
-  if (orbit) orbit.style.animationDelay = `${-((performance.now() / 1000) % 9).toFixed(2)}s`;
   // Häkchen nur einblenden, wenn sich die Zahl gerade geändert hat
   const n = S.goons.filter((g) => g.day === dayKey()).length;
   if (S.checkShown !== -1 && n !== S.checkShown) $('.goon-check')?.classList.add('new');
