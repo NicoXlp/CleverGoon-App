@@ -1,4 +1,4 @@
-# CleverGoon 🍆
+# CleverGoon 🔥
 
 Ein Knopf, deine Streak, deine Goon Buddys.
 
@@ -9,7 +9,7 @@ CleverGoon ist eine kleine Web-App für dich und deine Freunde:
 - **Goon Buddys:** Freunde über den Benutzernamen suchen, Anfrage schicken, annehmen. Die Rangliste zeigt, wer die längste Streak hat und wer heute schon dabei war.
 - **Gemeinsame Ziele:**
   - 🔢 **Anzahl:** Alle Einträge der Teilnehmer zählen zusammen, z. B. „50 Goons in 7 Tagen“.
-  - 🍆 **Streak:** Alle müssen an jedem Tag des Zeitraums dabei sein, z. B. „7 Tage am Stück“.
+  - 🔥 **Streak:** Alle müssen an jedem Tag des Zeitraums dabei sein, z. B. „7 Tage am Stück“.
 - **Profil:** Statistiken und Verlauf der letzten 17 Wochen.
 - Installierbar auf dem Handy-Homebildschirm und startet auch offline.
 

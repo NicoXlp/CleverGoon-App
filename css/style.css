@@ -17,7 +17,6 @@
   --success: #2fb350;
   --flame: #ff8a3d;
   --cream: #fff6e6;
-  --aub: #7b3fbf;
 
   --glass-bg: rgba(255, 255, 255, .42);
   --glass-bg-strong: rgba(250, 253, 253, .78);
@@ -394,7 +393,7 @@ label.field > span { padding-left: 4px; }
 .badge { font-size: 12.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: var(--fill); color: var(--text-2); white-space: nowrap; }
 .badge.ok { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
 .badge.bad { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
-.badge.flame { background: color-mix(in srgb, var(--aub) 18%, transparent); color: color-mix(in srgb, var(--aub) 75%, var(--text)); }
+.badge.flame { background: color-mix(in srgb, var(--flame) 20%, transparent); color: color-mix(in srgb, var(--flame) 80%, var(--text)); }
 
 .empty { text-align: center; color: var(--text-2); padding: 22px 10px; }
 .empty .big { font-size: 40px; display: block; margin-bottom: 6px; }
@@ -413,7 +412,7 @@ label.field > span { padding-left: 4px; }
 
 /* ─── Startseite ──────────────────────────────────────────────────────────── */
 .streak { display: flex; align-items: center; gap: 16px; }
-.streak .flame { font-size: 46px; line-height: 1; filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--aub) 45%, transparent)); }
+.streak .flame { font-size: 46px; line-height: 1; filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--flame) 45%, transparent)); }
 .streak .flame.off { filter: grayscale(1) opacity(.45); }
 .streak .num { font-size: 40px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
 .streak .lbl { color: var(--text-2); font-size: 15px; }
