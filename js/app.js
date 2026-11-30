@@ -433,7 +433,16 @@ function render() {
   requestAnimationFrame(() => { renderQueued = false; renderNow(); });
 }
 
+/** Sofort zeichnen. Ein Fehler beim Aufbau einer Seite darf die App nie lahmlegen. */
 function renderNow() {
+  try { paint(); } catch (e) {
+    console.error('Anzeige', e);
+    lastHtml = '';
+    try { showDock(true); syncTabbar(); } catch { /* Leiste bleibt wie sie ist */ }
+  }
+}
+
+function paint() {
   if (!S.user || S.me === undefined) return;
   if (S.me === null) {
     // Benutzernamen-Formular nur einmal aufbauen, sonst verschwindet beim Tippen die Eingabe
@@ -470,15 +479,21 @@ function renderNow() {
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
 }
 
+let tabRender = 0;
 function switchTab(id) {
-  if (S.tab === id) return;
+  if (S.tab === id) { window.scrollTo({ top: 0, behavior: 'smooth' }); syncTabbar(); return; }
   haptic(6);
   S.tab = id;
   animNext = true;
   holdUntil = 0;
   lastHtml = '';
-  window.scrollTo(0, 0);
-  renderNow();
+  // Wie im Vermietertagebuch: erst die Linse losgleiten lassen, dann (zwei Bilder später) den neuen
+  // Inhalt aufbauen – nicht mehr mitten im Antippen der Leiste. Das war ein Auslöser für Hänger am iPhone.
+  syncTabbar();
+  cancelAnimationFrame(tabRender);
+  tabRender = requestAnimationFrame(() => {
+    tabRender = requestAnimationFrame(() => { tabRender = 0; window.scrollTo(0, 0); renderNow(); });
+  });
 }
 
 function showDock(on) {
@@ -533,6 +548,8 @@ function buildTabbar() {
   };
   bar.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return;
+    // Hängt noch ein alter Druck fest (Loslassen kam nie an), räumen wir ihn zuerst auf
+    if (down) reset();
     down = { x: along(e), idx: idxAt(along(e)), id: e.pointerId, offset: 0 };
     dragging = false;
     bar.classList.add('pressed');
@@ -563,14 +580,33 @@ function buildTabbar() {
     const idx = cancel ? activeIdx() : dragging ? idxAt(start(r) + x + w / 2) : down.idx;
     cancelAnimationFrame(raf); raf = 0; pendingX = null;
     if (dragging) setX(x);
+    const id = down.id;
     down = null; dragging = false;
     setHover(-1);
     bar.classList.remove('dragging', 'pressed');
+    try { if (bar.hasPointerCapture?.(id)) bar.releasePointerCapture(id); } catch { /* egal */ }
     if (TABS[idx].id === S.tab) placeLens(idx); else switchTab(TABS[idx].id);
   };
+  /** Leiste in den Ruhezustand zurück, ohne den Reiter zu wechseln */
+  function reset() {
+    if (!down) return;
+    const id = down.id;
+    cancelAnimationFrame(raf); raf = 0; pendingX = null;
+    down = null; dragging = false;
+    setHover(-1);
+    bar.classList.remove('dragging', 'pressed');
+    try { if (bar.hasPointerCapture?.(id)) bar.releasePointerCapture(id); } catch { /* egal */ }
+    placeLens(activeIdx());
+  }
   bar.addEventListener('pointerup', (e) => finish(e, false));
   bar.addEventListener('pointercancel', (e) => finish(e, true));
   bar.addEventListener('lostpointercapture', (e) => { if (down) finish(e, !dragging); });
+  // Sicherheitsnetz: Loslassen irgendwo auf dem Bildschirm zählt auch (falls die Leiste es verpasst)
+  addEventListener('pointerup', (e) => { if (down && e.pointerId === down.id) finish(e, false); }, true);
+  addEventListener('pointercancel', (e) => { if (down && e.pointerId === down.id) finish(e, true); }, true);
+  // App in den Hintergrund, Anruf, Kontrollzentrum … → Druck auf der Leiste verwerfen
+  addEventListener('blur', reset);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
   bar.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') { const t = e.target.closest('.tab'); if (t) { e.preventDefault(); switchTab(t.dataset.tab); } }
   });

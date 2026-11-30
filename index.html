@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>CleverGoon</title>
   <meta name="description" content="Ein Knopf, deine Streak, deine Goon Buddys.">
   <meta name="theme-color" content="#eef5f6" media="(prefers-color-scheme: light)">
@@ -25,10 +25,21 @@
         if (c) for (var k in c) document.documentElement.style.setProperty(k, c[k]);
       } catch (e) { /* Standardfarben */ }
     })();
+    // Kein Heranzoomen: Zwei-Finger-Zoom (iPhone/iPad ignorieren dafür die Viewport-Angabe),
+    // Doppeltippen und Strg + Mausrad bzw. Trackpad-Zoom am PC
+    (function () {
+      var stop = function (e) { e.preventDefault(); };
+      document.addEventListener('gesturestart', stop, { passive: false });
+      document.addEventListener('gesturechange', stop, { passive: false });
+      document.addEventListener('gestureend', stop, { passive: false });
+      document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+      document.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+      // Doppeltippen erledigt touch-action in style.css – ohne dabei schnelles Antippen zu verschlucken
+    })();
   </script>
   <link rel="icon" href="icons/favicon.png?v=2" type="image/png">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=2">
-  <link rel="stylesheet" href="css/style.css?v=8">
+  <link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
   <!-- Farbiger Hintergrund – damit das Glas etwas zum Brechen hat -->
@@ -55,6 +66,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="dialog"></dialog>
-  <script type="module" src="js/app.js?v=8"></script>
+  <script type="module" src="js/app.js?v=9"></script>
 </body>
 </html>

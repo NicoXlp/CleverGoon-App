@@ -93,8 +93,8 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-/* Kein Zoomen durch schnelles Doppeltippen (iPhone) – Antippen reagiert sofort */
-html { touch-action: manipulation; }
+/* Kein Zoomen (Doppeltippen, zwei Finger) – nur Scrollen erlaubt, Antippen reagiert sofort */
+html, body { touch-action: pan-x pan-y; }
 html, body { overscroll-behavior-y: none; }
 body {
   margin: 0;
