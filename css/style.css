@@ -638,8 +638,8 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 @keyframes checkIn { from { transform: scale(0); } }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
 
-/* ═══ Startseite (wie im Vermietertagebuch): oben „Neues“, darunter zwei Spalten ab Tablet-Breite ═══ */
-.home-grid, .home-col { display: grid; gap: 14px; align-content: start; min-width: 0; }
+/* ═══ Startseite (wie im Vermietertagebuch): Knopf zuerst, dann „Neues“ über den Buddys; zwei Spalten ab Tablet-Breite ═══ */
+.home-grid, .home-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-width: 0; }
 .section-title .link { font-size: 15px; font-weight: 600; color: var(--accent); }
 .section-title .st-when { font-size: 14px; font-weight: 600; color: var(--text-2); margin-left: 8px; letter-spacing: 0; }
 .section-title { justify-content: flex-start; gap: 6px; }
@@ -648,7 +648,7 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 .goal-mini .bar { height: 8px; }
 @media (min-width: 900px) {
   .view.home { max-width: 1040px; }
-  .home-grid { grid-template-columns: 1fr 1.1fr; gap: 0 22px; }
+  .home-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0 22px; }
   .view.home .goon-stage { --s: 280px; }
 }
 
@@ -852,3 +852,24 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 /* Mitteilungen: einzelne Arten eingerückt unter dem Hauptschalter */
 .push-prefs { display: grid; gap: 8px; margin-top: -4px; }
 .push-prefs .toggle-row { margin-left: 14px; font-weight: 550; font-size: 15px; }
+
+/* Wünsche & Anregungen (wie im Vermietertagebuch) */
+.fb-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.fb-intro { margin: 0 2px; line-height: 1.35; }
+.fb-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fb-actions .btn { min-width: 0; padding-left: 8px; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fb-list { padding: 0; grid-template-columns: minmax(0, 1fr); }
+.fb-ico { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; font-size: 18px; background: var(--fill); }
+.fb-item .grow { min-width: 0; }
+.fb-item.done .name { color: var(--text-2); text-decoration: line-through; text-decoration-color: var(--text-3); }
+.fb-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fb-text { color: var(--text-2); font-size: 14px; margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fb-more { justify-self: start; font-weight: 600; color: var(--accent); padding: 0; }
+.fb-area { resize: vertical; min-height: 96px; line-height: 1.4; }
+.pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--fill); color: var(--text-2); }
+.pill.blue { background: color-mix(in srgb, #0a84ff 18%, transparent); color: #0a6cd6; }
+.pill.green { background: color-mix(in srgb, #2fb350 20%, transparent); color: #1f8a3c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pill.blue { color: #64aaff; } :root:not([data-theme="light"]) .pill.green { color: #5fd47e; } }
+:root[data-theme="dark"] .pill.blue { color: #64aaff; }
+:root[data-theme="dark"] .pill.green { color: #5fd47e; }
+.danger-text, .btn.ghost.danger-text { color: #e5484d; }

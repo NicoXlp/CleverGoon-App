@@ -407,3 +407,20 @@ export async function idToken() {
   await ready;
   return auth.currentUser ? auth.currentUser.getIdToken() : null;
 }
+
+// ─── Wünsche & Anregungen ───────────────────────────────────────────────────
+// feedback/{id}: { kind: 'bug'|'wish', title, text, author, authorName, createdAt, status: 'open'|'doing'|'done', statusAt? }
+// Jede:r sieht nur die eigenen Meldungen, die zuständige Person (FEEDBACK_OWNER) sieht alle.
+export function watchFeedback(uid, isOwner, cb) {
+  const col = fs.collection(db, 'feedback');
+  const q = isOwner ? fs.query(col, fs.orderBy('createdAt', 'desc'), fs.limit(300)) : fs.query(col, fs.where('author', '==', uid), fs.limit(100));
+  return fs.onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.error('Wünsche', e));
+}
+export async function addFeedback(me, { kind, title, text }) {
+  await ready;
+  const ref = fs.doc(fs.collection(db, 'feedback'));
+  await fs.setDoc(ref, { kind, title, text, author: me.uid, authorName: (me.displayName || '@' + me.username).slice(0, 60), createdAt: Date.now(), status: 'open' });
+  return ref.id;
+}
+export const updateFeedback = async (id, patch) => { await ready; return fs.updateDoc(fs.doc(db, 'feedback', id), patch); };
+export const deleteFeedback = async (id) => { await ready; return fs.deleteDoc(fs.doc(db, 'feedback', id)); };

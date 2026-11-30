@@ -1,9 +1,18 @@
 // „Neues“: Ankündigungen auf der Startseite (gleiches Prinzip wie im Vermietertagebuch).
 // Neuen Eintrag OBEN einfügen → die Kachel zeigt immer den neuesten, ältere erreicht man per Scrollen.
 // Jede Meldung braucht eine neue, eindeutige id. label: „✨ Neue Funktionen“, „🛠️ Bug-Fixes“ oder „❗ Wichtiges“.
-// Ein Punkt kann einen Knopf haben: go = Reiter, zu dem er springt ('home' | 'buddies' | 'goals' | 'profile'), btn = Beschriftung.
+// Ein Punkt kann einen Knopf haben: go = Reiter, zu dem er springt ('home' | 'buddies' | 'goals' | 'profile'), oder fb = 'bug' | 'wish' (öffnet „Wünsche & Anregungen“); btn = Beschriftung.
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
+  {
+    id: '2026-11-30-wuensche',
+    date: '2026-11-30',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '🐞', title: 'Bugs melden', text: 'Etwas funktioniert nicht? Melde es direkt auf der Startseite unter „Wünsche & Anregungen“.', fb: 'bug', btn: 'Bug melden' },
+      { icon: '💡', title: 'Wünsche äußern', text: 'Dir fehlt eine Funktion? Schreib sie auf – sie landet direkt beim Entwickler zum Umsetzen. Du bekommst Bescheid, sobald sich etwas tut.', fb: 'wish', btn: 'Wunsch äußern' },
+    ],
+  },
   {
     id: '2026-11-30-wichtig-push',
     date: '2026-11-30',

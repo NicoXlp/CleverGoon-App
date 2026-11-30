@@ -9,5 +9,7 @@ FIREBASE_PROJECT_ID = "clevergoon"
 VAPID_PUBLIC_KEY = "BIT2oqeOBSqMMImelr9o6Y-LI6KcN-PUZt5RSkd9B_DXLv1XQ6Ac7F3qZrSkAVuyFwVTJUiHdm0aRkbFriuXgDE"
 VAPID_SUBJECT = "https://nicoxlp.github.io/CleverGoon-App/"
 ALLOWED_ORIGINS = "https://nicoxlp.github.io"
+# Wünsche & Anregungen gehen an dieses Konto (Benutzername)
+FEEDBACK_OWNER = "notsonico"
 
 # VAPID_PRIVATE_KEY kommt als Secret aus GitHub (siehe .github/workflows/push-worker.yml)

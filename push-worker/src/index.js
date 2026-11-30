@@ -2,6 +2,8 @@
 //
 // POST /notify  { event: { title, body, tag } }
 //   Authorization: Bearer <Firebase-ID-Token des Absenders>
+// POST /feedback  { id }  – Wünsche & Anregungen: neue Meldung → zuständige Person,
+//   neuer Status → meldende Person. Der Text wird aus der Meldung selbst gebaut, nicht vom Absender.
 //
 // Der Worker liest mit dem Token des Absenders dessen bestätigte Buddys und deren Push-Abos aus
 // Firestore. Die Firestore-Regeln prüfen dabei die Berechtigung: Abos lesen dürfen nur bestätigte
@@ -54,18 +56,59 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/') return json({ ok: true, service: 'clevergoon-push' }, 200, cors);
-    if (request.method !== 'POST' || url.pathname !== '/notify') return json({ error: 'not found' }, 404, cors);
+    if (request.method !== 'POST' || (url.pathname !== '/notify' && url.pathname !== '/feedback')) return json({ error: 'not found' }, 404, cors);
 
     const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     const uid = uidFromToken(token);
     let input;
     try { input = await request.json(); } catch { return json({ error: 'bad json' }, 400, cors); }
-    const event = input?.event;
-    if (!token || !uid || !event?.title) return json({ error: 'bad request' }, 400, cors);
-    const msg = { title: String(event.title).slice(0, 120), body: String(event.body || '').slice(0, 240), tag: String(event.tag || '').slice(0, 80), tab: 'buddies' };
-
+    if (!token || !uid) return json({ error: 'bad request' }, 400, cors);
     const root = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`;
     const auth = { Authorization: `Bearer ${token}` };
+    const vapid = { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT || 'https://nicoxlp.github.io/CleverGoon-App/' };
+    const stats = { sent: 0, failed: 0, gone: 0 };
+    /** Alle Geräte einer Person benachrichtigen (die Regeln entscheiden, ob der Absender deren Abos lesen darf) */
+    const sendTo = async (to, msg, wants = () => true) => {
+      const r = await fetchImpl(`${root}/pushSubs/${encodeURIComponent(to)}/subs?pageSize=20`, { headers: auth });
+      if (!r.ok) return;
+      const docs = (await r.json()).documents || [];
+      await Promise.all(docs.map(async (d) => {
+        const sub = fromFields(d.fields || {});
+        if (!sub.endpoint || !sub.keys?.p256dh || !sub.keys?.auth || !wants(sub)) return;
+        try {
+          const res = await sendPush({ endpoint: sub.endpoint, keys: sub.keys }, msg, vapid, { fetchImpl });
+          if (res.ok) stats.sent++;
+          else if (res.status === 404 || res.status === 410) stats.gone++; // Abo abgelaufen – räumt die App des Empfängers selbst auf
+          else { stats.failed++; console.log('Push fehlgeschlagen', res.status, res.text); }
+        } catch (e) { stats.failed++; console.log('Push-Fehler', e?.message); }
+      }));
+    };
+
+    if (url.pathname === '/feedback') {
+      const id = String(input?.id || '');
+      if (!/^[A-Za-z0-9]{1,40}$/.test(id)) return json({ error: 'bad request' }, 400, cors);
+      const fr = await fetchImpl(`${root}/feedback/${id}`, { headers: auth });
+      if (fr.status === 401 || fr.status === 403) return json({ error: 'unauthorized' }, 401, cors);
+      if (!fr.ok) return json({ error: 'not found' }, 404, cors);
+      const f = fromFields((await fr.json()).fields || {});
+      const or = await fetchImpl(`${root}/usernames/${encodeURIComponent(String(env.FEEDBACK_OWNER || '').toLowerCase())}`, { headers: auth });
+      const owner = or.ok ? fromFields((await or.json()).fields || {}).uid : null;
+      if (!owner) return json({ error: 'no owner' }, 404, cors);
+      const fresh = (t) => typeof t === 'number' && Math.abs(Date.now() - t) < 15 * 60e3; // nur gerade eben Geschehenes – kein Wiederholen alter Meldungen
+      const bug = f.kind === 'bug';
+      const snippet = (s, n) => (String(s || '').length > n ? String(s).slice(0, n - 1) + '…' : String(s || ''));
+      if (f.author === uid && uid !== owner && fresh(f.createdAt) && !f.statusAt) {
+        await sendTo(owner, { title: `${bug ? '🐞 Bug gemeldet' : '💡 Neuer Wunsch'} von ${snippet(f.authorName || 'jemandem', 40)}`, body: snippet(f.title + (f.text ? ` – ${f.text}` : ''), 200), tag: `fb-${id}`, tab: 'home' });
+      } else if (uid === owner && f.author && f.author !== owner && fresh(f.statusAt)) {
+        const st = { open: '↩️ wieder offen', doing: '🛠️ in Arbeit', done: '✅ erledigt' }[f.status] || 'aktualisiert';
+        await sendTo(f.author, { title: `${bug ? 'Dein Bug' : 'Dein Wunsch'} ist ${st}`, body: snippet(f.title, 140), tag: `fb-${id}`, tab: 'home' });
+      } else return json({ ok: true, skipped: true }, 200, cors);
+      return json({ ok: true, ...stats }, 200, cors);
+    }
+
+    const event = input?.event;
+    if (!event?.title) return json({ error: 'bad request' }, 400, cors);
+    const msg = { title: String(event.title).slice(0, 120), body: String(event.body || '').slice(0, 240), tag: String(event.tag || '').slice(0, 80), tab: 'buddies' };
 
     // 1) Bestätigte Buddys des Absenders (Regeln: nur eigene Freundschaften lesbar)
     const q = await fetchImpl(`${root}:runQuery`, {
@@ -84,25 +127,8 @@ export default {
       .map((f) => f.users.find((u) => u !== uid))
       .filter(Boolean);
 
-    // 2) Push-Abos der Buddys lesen und verschicken
-    const vapid = { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT || 'https://nicoxlp.github.io/CleverGoon-App/' };
-    let sent = 0, failed = 0, gone = 0;
-    await Promise.all(buddies.map(async (fid) => {
-      const r = await fetchImpl(`${root}/pushSubs/${encodeURIComponent(fid)}/subs?pageSize=20`, { headers: auth });
-      if (!r.ok) return;
-      const docs = (await r.json()).documents || [];
-      await Promise.all(docs.map(async (d) => {
-        const sub = fromFields(d.fields || {});
-        if (!sub.endpoint || !sub.keys?.p256dh || !sub.keys?.auth) return;
-        if (sub.prefs?.buddies === false) return; // hat Mitteilungen zu Buddy-Sessions abgeschaltet
-        try {
-          const res = await sendPush({ endpoint: sub.endpoint, keys: sub.keys }, msg, vapid, { fetchImpl });
-          if (res.ok) sent++;
-          else if (res.status === 404 || res.status === 410) gone++; // Abo abgelaufen – räumt die App des Empfängers selbst auf
-          else { failed++; console.log('Push fehlgeschlagen', res.status, res.text); }
-        } catch (e) { failed++; console.log('Push-Fehler', e?.message); }
-      }));
-    }));
-    return json({ ok: true, buddies: buddies.length, sent, failed, gone }, 200, cors);
+    // 2) Push-Abos der Buddys lesen und verschicken (wer Buddy-Mitteilungen abgeschaltet hat, bekommt keine)
+    await Promise.all(buddies.map((fid) => sendTo(fid, msg, (sub) => sub.prefs?.buddies !== false)));
+    return json({ ok: true, buddies: buddies.length, ...stats }, 200, cors);
   },
 };

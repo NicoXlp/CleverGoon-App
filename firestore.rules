@@ -10,6 +10,10 @@ service cloud.firestore {
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     // Bestätigte Buddys: Freundschafts-Eintrag (beide UIDs sortiert) mit Status „accepted“
     function friendPath(a, b) { return /databases/$(database)/documents/friendships/$(a < b ? a + '_' + b : b + '_' + a); }
+    // Wünsche & Anregungen gehen an dieses Konto (Benutzername, auch in js/config.js und push-worker/wrangler.toml)
+    function ownerName() { return /databases/$(database)/documents/usernames/notsonico; }
+    function isFeedbackOwner() { return signedIn() && exists(ownerName()) && get(ownerName()).data.uid == request.auth.uid; }
+    function isFeedbackOwnerUid(uid) { return exists(ownerName()) && get(ownerName()).data.uid == uid; }
     function isFriend(uid) {
       return signedIn() && uid != request.auth.uid
         && exists(friendPath(request.auth.uid, uid))
@@ -91,12 +95,36 @@ service cloud.firestore {
     // Push-Abos: schreiben nur man selbst; lesen man selbst und bestätigte Buddys
     // (der Push-Dienst liest mit der Anmeldung des Absenders die Abos seiner Buddys)
     match /pushSubs/{uid}/subs/{subId} {
-      allow read: if isMe(uid) || isFriend(uid);
+      // Lesen: man selbst und bestätigte Buddys; außerdem für Wünsche & Anregungen die Mitteilungen
+      // an die zuständige Person (deren Abos) bzw. von ihr an die meldende Person
+      allow read: if isMe(uid) || isFriend(uid) || (signedIn() && isFeedbackOwnerUid(uid)) || isFeedbackOwner();
       allow create, update: if isMe(uid) && request.resource.data.keys().hasOnly(['endpoint', 'keys', 'at', 'ua', 'tz', 'prefs'])
         && (!('prefs' in request.resource.data) || request.resource.data.prefs is map)
         && (!('tz' in request.resource.data) || (request.resource.data.tz is string && request.resource.data.tz.size() <= 64))
         && request.resource.data.endpoint is string && request.resource.data.endpoint.matches('^https://.*');
       allow delete: if isMe(uid);
+    }
+
+    // Wünsche & Anregungen: eigene Meldungen sehen und bearbeiten; die zuständige Person sieht alle und setzt den Status
+    function fbTextOk(d) {
+      return d.kind in ['bug', 'wish']
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+        && d.text is string && d.text.size() <= 2000;
+    }
+    match /feedback/{id} {
+      allow read: if signedIn() && (resource.data.author == request.auth.uid || isFeedbackOwner());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['kind', 'title', 'text', 'author', 'authorName', 'createdAt', 'status'])
+        && request.resource.data.author == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 60
+        && request.resource.data.createdAt is int
+        && fbTextOk(request.resource.data);
+      allow update: if signedIn() && fbTextOk(request.resource.data) && (
+        (resource.data.author == request.auth.uid && changed().hasOnly(['kind', 'title', 'text']))
+        || (isFeedbackOwner() && changed().hasOnly(['kind', 'title', 'text', 'status', 'statusAt'])
+            && request.resource.data.status in ['open', 'doing', 'done']));
+      allow delete: if signedIn() && (resource.data.author == request.auth.uid || isFeedbackOwner());
     }
 
     // Online-Status: lesbar für Angemeldete, schreiben nur für einen selbst

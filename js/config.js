@@ -23,3 +23,6 @@ export const FIREBASE_CONFIG = {
 export const VAPID_PUBLIC_KEY = "BIT2oqeOBSqMMImelr9o6Y-LI6KcN-PUZt5RSkd9B_DXLv1XQ6Ac7F3qZrSkAVuyFwVTJUiHdm0aRkbFriuXgDE";
 // Push-Dienst (Cloudflare Worker aus push-worker/). Anleitung: README → „Push-Mitteilungen einrichten“
 export const PUSH_WORKER_URL = "https://clevergoon-push.niccoseiddel-2001.workers.dev";
+
+// Wünsche & Anregungen werden an dieses Konto zugestellt (Benutzername). Steht auch in firestore.rules und push-worker/wrangler.toml.
+export const FEEDBACK_OWNER = "notsonico";

@@ -3,6 +3,7 @@ import * as CONFIG_FILE from './config.js';
 // Als Namensraum: fehlt ein Eintrag (z. B. ältere config.js im Zwischenspeicher), gilt er als „nicht gesetzt“
 const FIREBASE_CONFIG = CONFIG_FILE.FIREBASE_CONFIG ?? null;
 const VAPID_PUBLIC_KEY = CONFIG_FILE.VAPID_PUBLIC_KEY ?? null;
+const FEEDBACK_OWNER = String(CONFIG_FILE.FEEDBACK_OWNER || '').toLowerCase();
 const PUSH_WORKER_URL = CONFIG_FILE.PUSH_WORKER_URL ?? null;
 import * as db from './db.js';
 import { NEWS } from './news.js';
@@ -32,6 +33,7 @@ const S = {
   goals: [],
   priv: {},          // eigene private Profilangaben (nur für mich lesbar)
   presence: {},      // uid → Online-Status der Buddys
+  feedback: [],      // Wünsche & Anregungen (eigene; die zuständige Person sieht alle)
   tab: 'home',
   busy: false,
   search: { q: '', results: [], loading: false },
@@ -418,7 +420,7 @@ async function start() {
   db.onAuth((user) => {
     closeDialog();
     unsubs.forEach((u) => u()); unsubs = [];
-    unwatchProfiles(); unwatchPresence(); watchedUids = ''; dataStarted = false;
+    unwatchProfiles(); unwatchPresence(); watchedUids = ''; dataStarted = false; S.feedback = [];
     // Derselbe Nutzer wie im gespeicherten Stand: Anzeige stehen lassen, nur die Live-Daten anschließen
     const same = user && S.fromSnapshot && S.user?.uid === user.uid;
     S.fromSnapshot = false;
@@ -448,6 +450,7 @@ function startData() {
     db.watchMyGoons(uid, (g) => { S.goons = g; render(); }),
     db.watchFriendships(uid, (f) => { S.friendships = f; syncProfiles(); render(); }),
     db.watchGoals(uid, (g) => { S.goals = g; syncProfiles(); checkCelebrations(); render(); }),
+    db.watchFeedback(uid, fbIsOwner(), (f) => { S.feedback = f; render(); }),
   );
 }
 
@@ -813,7 +816,6 @@ function viewHome() {
   const activeGoals = S.goals.filter((g) => goalStatus(g, today).state === 'active');
   return `
     ${header(fmtLong(today), `${greeting()}, ${esc(S.me.displayName || S.me.username)} 👋`, `<button class="me-btn" type="button" data-go="profile" aria-label="Profil">${avatar(S.me)}</button>`)}
-    ${newsCard()}
     <div class="home-grid"><div class="home-col">
     <section class="goon-wrap">
       <div class="goon-stage" id="goonStage">
@@ -829,9 +831,11 @@ function viewHome() {
     </section>
     <section class="card"><div class="week">${week}</div></section>
     </div><div class="home-col">
+    ${newsCard()}
     ${homeBuddies(buddies, today)}
     ${homeGoals(activeGoals, today)}
     ${homeSessions()}
+    ${fbTile()}
     </div></div>
   `;
 }
@@ -846,7 +850,7 @@ function newsCard() {
       <div class="news-meta"><span class="news-badge ${i ? 'old' : ''} ${/wichtig/i.test(n.label || '') ? 'important' : ''}">${esc(n.label || '✨ Neue Funktionen')}</span><span class="small muted">${esc(fmtLongDate(n.date))}</span></div>
       <div class="news-list">${n.items.map((it) => `<div class="news-item"><span class="news-ico">${it.icon}</span>
         <div class="main"><div class="title">${esc(it.title)}</div><div class="small muted">${esc(it.text)}</div>
-        ${it.go ? `<button class="link news-btn" type="button" data-go="${esc(it.go)}">${esc(it.btn || 'Ansehen')} ›</button>` : ''}</div></div>`).join('')}</div>
+        ${it.go ? `<button class="link news-btn" type="button" data-go="${esc(it.go)}">${esc(it.btn || 'Ansehen')} ›</button>` : ''}${it.fb ? `<button class="link news-btn" type="button" data-fbnew="${esc(it.fb)}">${esc(it.btn || 'Los')} ›</button>` : ''}</div></div>`).join('')}</div>
     </div>`;
   return `<section class="card news-card">
     <div class="news-head"><h2>Neues</h2>${NEWS.length > 1 ? `<span class="small muted">${NEWS.length} Updates · scrollen für ältere</span>` : ''}</div>
@@ -927,6 +931,7 @@ bind.home = () => {
   $$('[data-buddy]', $app).forEach((el) => el.onclick = () => openBuddyProfile(el.dataset.buddy));
   $$('[data-sess]', $app).forEach((el) => el.onclick = () => { const g = S.goons.find((x) => x.id === el.dataset.sess); if (g) openSessionDetails(g); });
   $('[data-newgoal]', $app)?.addEventListener('click', () => { switchTab('goals'); setTimeout(openGoalDialog, 120); });
+  bindFeedback($app);
   // Neuigkeiten: Scroll-Position nach dem Neuzeichnen wiederherstellen
   const ns = $('.news-scroll', $app);
   if (ns && newsScrollTop) { ns.scrollTop = newsScrollTop; ns.classList.toggle('more', ns.scrollTop + ns.clientHeight < ns.scrollHeight - 4); }
@@ -1183,6 +1188,142 @@ async function refreshPush() {
   try { const sub = await currentSubscription(true); await db.savePushSub(S.user.uid, sub.toJSON(), pushPrefs()); } catch (e) { console.warn('Push auffrischen', e); }
 }
 /** Buddys benachrichtigen lassen (der Push-Dienst prüft die Anmeldung und schickt an alle bestätigten Buddys) */
+/* ═══ Wünsche & Anregungen (wie im Vermietertagebuch: Bugs melden, Funktionen wünschen) ═══
+   Neue Meldungen kommen bei der zuständigen Person (FEEDBACK_OWNER) als Mitteilung an;
+   wer etwas gemeldet hat, erfährt, wenn sich der Status ändert. Jede:r sieht nur die eigenen Meldungen. */
+const FB_KIND = { bug: ['🐞', 'Bug'], wish: ['💡', 'Wunsch'] };
+const FB_STATUS = { open: ['Offen', ''], doing: ['In Arbeit', 'blue'], done: ['Erledigt', 'green'] };
+const fbIsOwner = () => !!FEEDBACK_OWNER && String(S.me?.username || '').toLowerCase() === FEEDBACK_OWNER;
+const fbSorted = () => [...S.feedback].sort((a, b) => (a.status === 'done') - (b.status === 'done') || (b.createdAt || 0) - (a.createdAt || 0));
+function fbRow(f, compact = false) {
+  const [ico, label] = FB_KIND[f.kind] || FB_KIND.wish;
+  const [stTxt, stCls] = FB_STATUS[f.status] || FB_STATUS.open;
+  return `<div class="item tap fb-item ${f.status === 'done' ? 'done' : ''}" data-fb="${esc(f.id)}">
+    <span class="fb-ico" title="${label}">${ico}</span>
+    <div class="grow"><div class="name">${esc(f.title)}</div>
+      <div class="sub fb-sub"><span class="pill ${stCls}">${stTxt}</span><span>${fbIsOwner() && f.author !== S.user.uid ? `${esc(f.authorName || '')} · ` : ''}${ago(f.createdAt)}</span></div>
+      ${!compact && f.text ? `<div class="fb-text">${esc(f.text)}</div>` : ''}</div><span class="chev">›</span></div>`;
+}
+function fbTile() {
+  const open = S.feedback.filter((f) => f.status !== 'done');
+  const top = fbSorted().filter((f) => f.status !== 'done').slice(0, 3);
+  const owner = fbIsOwner();
+  return `<h2 class="section-title">Wünsche & Anregungen${S.feedback.length ? `<button class="link" type="button" data-fblist>${owner ? 'Alle' : 'Meine'} (${S.feedback.length})</button>` : ''}</h2>
+    <section class="card fb-card">
+      <p class="small muted fb-intro">${owner
+        ? 'Hier landen alle Bugs & Wünsche – neue kommen bei dir auch als Mitteilung an.'
+        : 'Etwas funktioniert nicht oder dir fehlt eine Funktion? Sag Bescheid. 🔒 Deine Meldungen siehst nur du – und der Entwickler zum Bearbeiten.'}</p>
+      <div class="fb-actions">
+        <button class="btn sm" type="button" data-fbnew="bug">🐞 Bug melden</button>
+        <button class="btn sm" type="button" data-fbnew="wish">💡 Wunsch äußern</button>
+      </div>
+      ${top.length ? `<div class="list fb-list">${top.map((f) => fbRow(f, true)).join('')}</div>` : ''}
+      ${open.length > 3 ? `<button class="link fb-more" type="button" data-fblist>+ ${open.length - 3} weitere offene</button>` : ''}
+    </section>`;
+}
+function bindFeedback(root) {
+  $$('[data-fbnew]', root).forEach((b) => b.onclick = () => openFeedbackDialog(b.dataset.fbnew));
+  $$('[data-fb]', root).forEach((b) => b.onclick = () => openFeedbackDialog(null, b.dataset.fb));
+  $$('[data-fblist]', root).forEach((b) => b.onclick = () => openFeedbackList());
+}
+/** Mitteilung über den Push-Dienst anstoßen – den Text baut der Dienst aus der Meldung selbst */
+async function sendFeedbackPush(id) {
+  if (!PUSH_WORKER_URL || !S.live || EMU) return;
+  try {
+    const token = await db.idToken();
+    if (!token) return;
+    await fetch(PUSH_WORKER_URL + '/feedback', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ id }) });
+  } catch (e) { console.warn('Push senden', e); }
+}
+function openFeedbackDialog(kind = 'wish', id = null) {
+  const f = id ? S.feedback.find((x) => x.id === id) : null;
+  if (id && !f) return;
+  const owner = fbIsOwner();
+  const mine = !f || f.author === S.user.uid;
+  const st = { kind: f?.kind || kind || 'wish', title: f?.title || '', text: f?.text || '', status: f?.status || 'open' };
+  const draw = () => {
+    const bug = st.kind === 'bug';
+    const editable = mine || owner;
+    $dialog.innerHTML = `<form class="dlg" id="fbForm" novalidate>
+      <h3>${f ? (editable ? 'Eintrag bearbeiten' : 'Deine Meldung') : 'Wünsche & Anregungen'}</h3>
+      ${f && owner && !mine ? `<p class="small muted" style="margin:-4px 2px 0">Von ${esc(f.authorName || '')} · ${ago(f.createdAt)}</p>` : ''}
+      ${seg([['bug', '🐞 Bug melden'], ['wish', '💡 Wunsch']], st.kind, 'fbkind')}
+      <label class="field"><span>${bug ? 'Was funktioniert nicht?' : 'Was wünschst du dir?'}</span>
+        <input class="input" name="title" maxlength="120" value="${esc(st.title)}" placeholder="${bug ? 'z. B. Knopf reagiert nicht' : 'z. B. Statistik pro Monat'}"></label>
+      <label class="field"><span>Details (optional)</span>
+        <textarea class="input fb-area" name="text" maxlength="2000" rows="4" placeholder="${bug ? 'Wo ist es passiert? Was hast du gemacht? Welches Gerät?' : 'Wie stellst du dir das vor?'}">${esc(st.text)}</textarea></label>
+      ${f && owner ? `<div class="stack" style="gap:8px"><span class="field-label">Status</span>${seg(Object.entries(FB_STATUS).map(([v, [l]]) => [v, l]), st.status, 'fbstatus')}</div>` : ''}
+      ${f && !owner ? `<p class="small" style="margin:0 4px">Status: <span class="pill ${(FB_STATUS[f.status] || FB_STATUS.open)[1]}">${(FB_STATUS[f.status] || FB_STATUS.open)[0]}</span></p>` : ''}
+      <div class="err" id="fbErr"></div>
+      <div class="actions">${f ? '<button type="button" class="btn ghost danger-text" id="fbDel">Löschen</button>' : '<button type="button" class="btn ghost" id="fbCancel">Abbrechen</button>'}
+        <button class="btn" type="submit">${f ? 'Speichern' : 'Absenden'}</button></div>
+    </form>`;
+    const form = $('#fbForm', $dialog);
+    const keep = () => { st.title = form.title.value; st.text = form.text.value; };
+    bindSeg(form, 'fbkind', (v) => { keep(); st.kind = v; draw(); });
+    bindSeg(form, 'fbstatus', (v) => { st.status = v; });
+    form.title.addEventListener('input', () => { $('#fbErr', form).textContent = ''; });
+    $('#fbCancel', form)?.addEventListener('click', () => $dialog.close());
+    $('#fbDel', form)?.addEventListener('click', async () => {
+      if (!(await confirmDialog('Meldung löschen?', `„${f.title}“ wird endgültig gelöscht.`, 'Löschen', true))) return;
+      try { await db.deleteFeedback(f.id); toast('Gelöscht'); } catch (e) { console.error(e); toast('Das hat nicht geklappt.'); }
+    });
+    form.onsubmit = async (e) => {
+      e.preventDefault(); keep();
+      const title = st.title.trim(), text = st.text.trim();
+      const err = $('#fbErr', form);
+      if (!title) { err.textContent = st.kind === 'bug' ? 'Bitte beschreib kurz, was nicht funktioniert.' : 'Bitte schreib kurz, was du dir wünschst.'; form.title.focus(); return; }
+      form.querySelector('[type=submit]').disabled = true;
+      try {
+        if (f) {
+          const patch = { kind: st.kind, title, text };
+          const statusChanged = owner && st.status !== (f.status || 'open');
+          if (statusChanged) Object.assign(patch, { status: st.status, statusAt: Date.now() });
+          await db.updateFeedback(f.id, patch);
+          if (statusChanged && f.author !== S.user.uid) sendFeedbackPush(f.id);
+          toast('Gespeichert');
+        } else {
+          const nid = await db.addFeedback(S.me, { kind: st.kind, title, text });
+          if (!owner) sendFeedbackPush(nid);
+          toast(st.kind === 'bug' ? '🐞 Danke fürs Melden!' : '💡 Danke für deinen Wunsch!');
+        }
+        haptic(10);
+        $dialog.close();
+      } catch (ex) { console.error(ex); err.textContent = 'Das konnte nicht gespeichert werden. Versuch es gleich noch mal.'; form.querySelector('[type=submit]').disabled = false; }
+    };
+  };
+  closeDialog();
+  draw();
+  $dialog.onclose = null;
+  openDialog();
+}
+function openFeedbackList() {
+  let filter = 'all';
+  const owner = fbIsOwner();
+  const draw = () => {
+    const list = fbSorted().filter((f) => filter === 'all' || f.kind === filter);
+    $dialog.innerHTML = `<div class="dlg">
+      <h3>${owner ? 'Alle Meldungen' : 'Meine Meldungen'}</h3>
+      ${seg([['all', 'Alle'], ['bug', '🐞 Bugs'], ['wish', '💡 Wünsche']], filter, 'fbfilter')}
+      <div class="fb-actions">
+        <button class="btn sm" type="button" data-fbnew="bug">🐞 Bug melden</button>
+        <button class="btn sm" type="button" data-fbnew="wish">💡 Wunsch äußern</button>
+      </div>
+      ${list.length ? `<div class="list fb-list">${list.map((f) => fbRow(f)).join('')}</div>`
+        : `<div class="empty"><span class="big">💬</span>${owner ? 'Noch keine Meldungen.' : 'Du hast noch nichts gemeldet.'}</div>`}
+      <p class="small muted" style="text-align:center;margin:0 6px">${owner ? 'Tippe auf einen Eintrag, um den Status zu ändern – die meldende Person bekommt Bescheid.' : '🔒 Nur du siehst deine Meldungen. Du bekommst Bescheid, sobald sich der Status ändert.'}</p>
+      <div class="actions"><button type="button" class="btn ghost" id="fbClose">Schließen</button></div>
+    </div>`;
+    bindSeg($dialog, 'fbfilter', (v) => { filter = v; draw(); });
+    bindFeedback($dialog);
+    $('#fbClose', $dialog).onclick = () => $dialog.close();
+  };
+  closeDialog();
+  draw();
+  $dialog.onclose = null;
+  openDialog();
+}
+
 async function sendBuddyPush(event) {
   if (!PUSH_WORKER_URL || !S.live || EMU) return;
   try {
