@@ -1,2 +1,54 @@
-# CleverGoon-App
-Dein täglicher, persönlicher Begleiter.
+# CleverGoon 🔥
+
+Ein Knopf, deine Streak, deine Goon Buddys.
+
+CleverGoon ist eine kleine Web-App für dich und deine Freunde:
+
+- **Ein Knopf:** Ein Tipp auf „GOON“ trägt ein. Wer sich vertippt hat, kann es ein paar Sekunden lang rückgängig machen.
+- **Tägliche Streak:** Jeder Tag mit mindestens einem Eintrag verlängert deine Streak. Wenn du gestern dabei warst und heute noch nicht, erinnert dich die App daran.
+- **Goon Buddys:** Freunde über den Benutzernamen suchen, Anfrage schicken, annehmen. Die Rangliste zeigt, wer die längste Streak hat und wer heute schon dabei war.
+- **Gemeinsame Ziele:**
+  - 🔢 **Anzahl:** Alle Einträge der Teilnehmer zählen zusammen, z. B. „50 Goons in 7 Tagen“.
+  - 🔥 **Streak:** Alle müssen an jedem Tag des Zeitraums dabei sein, z. B. „7 Tage am Stück“.
+- **Profil:** Statistiken und Verlauf der letzten 17 Wochen.
+- Installierbar auf dem Handy-Homebildschirm und startet auch offline.
+
+Die einzelnen Einträge (Uhrzeiten) sieht nur man selbst. Buddys sehen nur Streak, Gesamtzahl und wann man zuletzt dabei war.
+
+## Firebase einrichten (einmalig, ca. 10 Minuten)
+
+1. Öffne die [Firebase-Konsole](https://console.firebase.google.com/) und klick auf **Projekt hinzufügen**. Als Name passt z. B. `clevergoon`. Google Analytics brauchst du nicht.
+2. **Anmeldung:** Unter *Build → Authentication → Jetzt starten → Anmeldemethode*:
+   - **E-Mail-Adresse/Passwort** aktivieren.
+   - **Google** aktivieren und eine Support-E-Mail auswählen.
+3. **Domain freigeben:** Unter *Authentication → Einstellungen → Autorisierte Domains* die Domain `nicoxlp.github.io` hinzufügen.
+4. **Datenbank:** Unter *Build → Firestore Database → Datenbank erstellen*:
+   - Standort in Europa wählen, z. B. `eur3`.
+   - Im **Produktionsmodus** starten.
+   - Dann im Tab **Regeln** den gesamten Inhalt von [`firestore.rules`](firestore.rules) einfügen und **Veröffentlichen** klicken.
+5. **Web-App registrieren:** Unter *Projekteinstellungen (Zahnrad) → Allgemein → Meine Apps* auf das Symbol `</>` klicken, einen Namen vergeben und die angezeigte `firebaseConfig` kopieren.
+6. Die Werte in [`js/config.js`](js/config.js) bei `FIREBASE_CONFIG` eintragen. Diese Werte sind nicht geheim, geschützt werden die Daten durch die Regeln aus Schritt 4.
+
+## Veröffentlichen (GitHub Pages)
+
+1. Im Repository unter *Settings → Pages → Build and deployment* als **Source** die Option **GitHub Actions** wählen.
+2. Jeder Push auf `main` veröffentlicht die App automatisch unter
+   **https://nicoxlp.github.io/CleverGoon-App/**
+
+## Lokal ausprobieren und testen
+
+```bash
+npm start   # startet http://localhost:5173
+npm test    # testet die Streak- und Ziel-Logik
+```
+
+## Aufbau
+
+| Datei | Inhalt |
+| --- | --- |
+| `index.html`, `css/style.css` | Seite und Design (helles und dunkles Design folgen dem Gerät) |
+| `js/app.js` | Oberfläche: Knopf, Buddys, Ziele, Profil |
+| `js/db.js` | Anmeldung und Datenbank (Firebase) |
+| `js/logic.js` | Streak- und Ziel-Berechnung ohne Firebase |
+| `firestore.rules` | Sicherheitsregeln der Datenbank |
+| `sw.js`, `manifest.webmanifest` | Installierbare App und Offline-Start |
