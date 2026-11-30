@@ -542,7 +542,9 @@ function checkCelebrations() {
     if (st.state === 'done') {
       S.celebrated.add(g.id);
       if (g.createdAt < Date.now() - 1000 * 60 * 60 * 24 * 60) continue;
-      if (g.type === 'pause') {
+      if (g.type === 'pause' && g.private) {
+        if (st.value) toast(`🌿 „${g.title}“ ist vorbei – deine längste Pause: ${plural(st.value, 'Tag', 'Tage')}`);
+      } else if (g.type === 'pause') {
         if (st.winners.includes(S.user.uid)) { confetti(); toast(`🏆 Du hast „${g.title}“ gewonnen – ${plural(st.value, 'Tag', 'Tage')} Pause!`); }
         else if (st.winners.length) toast(`🌿 „${g.title}“ ist vorbei – längste Pause: ${st.winners.map((u) => nameOf(u)).join(' & ')} (${plural(st.value, 'Tag', 'Tage')})`);
       } else { confetti(); toast(`Ziel geschafft: ${g.title} 🎉`); }
@@ -883,7 +885,7 @@ function viewHome() {
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => `
     <div class="d ${d === today ? 'today' : ''}"><div class="c ${days.has(d) ? 'on' : ''}">${days.has(d) ? '🔥' : ''}</div>${d === today ? 'Heute' : weekday(d)}</div>`).join('');
 
-  const activeGoals = S.goals.filter((g) => goalStatus(g, today).state === 'active');
+  const activeGoals = S.goals.filter((g) => !g.private && goalStatus(g, today).state === 'active');
   return `
     ${header(fmtLong(today), `${greeting()}, ${esc(S.me.displayName || S.me.username)} 👋`, `<button class="me-btn" type="button" data-go="profile" aria-label="Profil">${avatar(S.me)}</button>`)}
     <div class="home-grid"><div class="home-col">
@@ -1668,14 +1670,20 @@ function bindBuddyActions(root) {
 }
 
 // ── Ziele ──
+const goalTab = () => (LS.get('goalTab', 'shared') === 'private' ? 'private' : 'shared');
 function viewGoals() {
   const today = dayKey();
-  const list = S.goals.map((g) => ({ g, st: goalStatus(g, today) })).sort((a, b) => b.g.createdAt - a.g.createdAt);
+  const tab = goalTab();
+  const list = S.goals.filter((g) => (tab === 'private') === !!g.private)
+    .map((g) => ({ g, st: goalStatus(g, today) })).sort((a, b) => b.g.createdAt - a.g.createdAt);
   const active = list.filter((x) => x.st.state === 'active');
   const past = list.filter((x) => x.st.state !== 'active');
   return `
-    ${header('Gemeinsam', 'Goon-Ziele', '<button class="btn sm" id="newGoal">＋ Neues Ziel</button>')}
-    ${!list.length ? `<section class="card empty"><span class="big">🎯</span>Noch keine Ziele. Leg ein Ziel an und erreicht es gemeinsam mit euren Buddys!</section>` : ''}
+    ${header(tab === 'private' ? 'Nur für dich' : 'Gemeinsam', 'Goon-Ziele', '<button class="btn sm" id="newGoal">＋ Neues Ziel</button>')}
+    ${seg([['shared', '👥 Gemeinsam'], ['private', '🔒 Privat']], tab, 'goaltab')}
+    ${!list.length ? (tab === 'private'
+      ? `<section class="card empty"><span class="big">🔒</span>Noch keine privaten Ziele. Nimm dir etwas nur für dich vor – niemand sonst sieht es.</section>`
+      : `<section class="card empty"><span class="big">🎯</span>Noch keine gemeinsamen Ziele. Leg ein Ziel an und erreicht es gemeinsam mit euren Buddys!</section>`) : ''}
     ${active.map(goalCard).join('')}
     ${past.length ? `<h2 class="section-title">Abgeschlossen</h2>${past.map(goalCard).join('')}` : ''}
   `;
@@ -1683,6 +1691,7 @@ function viewGoals() {
 
 const GOAL_ICON = { count: '🔢', streak: '🔥', pause: '🌿' };
 const GOAL_KIND = { count: 'Gemeinsame Anzahl', streak: 'Gemeinsame Streak', pause: 'Längste Pausen-Streak' };
+const GOAL_KIND_PRIVATE = { count: 'Anzahl', streak: 'Streak', pause: 'Pausen-Streak' };
 function goalCard({ g, st }) {
   const today = dayKey();
   const me = S.user.uid;
@@ -1695,7 +1704,7 @@ function goalCard({ g, st }) {
     const per = g.members.map((u) => ({ u, n: g.counts?.[u] || 0 })).sort((a, b) => b.n - a.n);
     body = `<div class="row between small"><b>${st.value} / ${st.target} Goon-Sessions</b><span class="muted">${fmtDate(g.startDay)} – ${fmtDate(g.endDay)}</span></div>
       <div class="bar"><i style="width:${st.pct * 100}%"></i></div>
-      <div class="muted small">${per.map((x) => `${esc(nameOf(x.u))}: ${x.n}`).join(' · ')}</div>`;
+      ${g.private ? '' : `<div class="muted small">${per.map((x) => `${esc(nameOf(x.u))}: ${x.n}`).join(' · ')}</div>`}`;
   } else if (g.type === 'pause') {
     // Rangliste: längste Pause im Zeitraum, darunter je Tag grün = Pause, rot = Goon-Session
     const allDays = Array.from({ length: st.target }, (_, i) => addDays(g.startDay, i));
@@ -1711,12 +1720,13 @@ function goalCard({ g, st }) {
       const cls = d > today ? '' : had ? 'miss' : 'on';
       return `<i class="cell ${cls} ${d === today ? 'today' : ''}" title="${fmtDate(d)}: ${had ? 'Goon-Session' : 'Pause'}"></i>`;
     }).join('')}</span></div>`).join('');
-    const win = st.state === 'done' ? (st.winners.length
+    const win = st.state === 'done' && g.private ? `<div class="hint ok small">🌿 Deine längste Pause: ${plural(st.value, 'Tag', 'Tage')}</div>`
+      : st.state === 'done' ? (st.winners.length
       ? `<div class="hint ok small">🏆 Längste Pause: ${st.winners.map((u) => esc(nameOf(u))).join(' & ')} mit ${plural(st.value, 'Tag', 'Tage')}</div>`
       : '<div class="hint small">Niemand hat eine Pause geschafft.</div>') : '';
     body = `<div class="row between small"><b>Längste Pause: ${plural(st.value, 'Tag', 'Tage')}</b><span class="muted">${fmtDate(g.startDay)} – ${fmtDate(g.endDay)}</span></div>
       <div class="bar pausebar"><i style="width:${st.pct * 100}%"></i></div>
-      <div class="pranks">${rank}</div><div class="streak-grid pausegrid">${rows}</div>${win}`;
+      ${g.private ? (st.state === 'active' && st.ranking[0]?.current ? `<div class="hint ok small">🌿 Deine Pause läuft seit ${plural(st.ranking[0].current, 'Tag', 'Tagen')}</div>` : '') : `<div class="pranks">${rank}</div>`}<div class="streak-grid pausegrid">${rows}</div>${win}`;
   } else {
     const allDays = Array.from({ length: st.target }, (_, i) => addDays(g.startDay, i));
     const rows = g.members.map((u) => `<div class="r"><span class="who">${esc(nameOf(u))}</span><span class="cells">${allDays.map((d) => {
@@ -1724,20 +1734,22 @@ function goalCard({ g, st }) {
       const cls = on ? 'on' : d < today ? 'miss' : '';
       return `<i class="cell ${cls} ${d === today ? 'today' : ''}" title="${fmtDate(d)}"></i>`;
     }).join('')}</span></div>`).join('');
-    const open = st.state === 'active' && st.openToday.length ? `<div class="hint warn small">Heute fehlen noch: ${st.openToday.map((u) => esc(nameOf(u))).join(', ')}</div>` : '';
+    const open = st.state === 'active' && st.openToday.length ? (g.private ? '<div class="hint warn small">Heute fehlt noch deine Goon-Session.</div>'
+      : `<div class="hint warn small">Heute fehlen noch: ${st.openToday.map((u) => esc(nameOf(u))).join(', ')}</div>`) : '';
     body = `<div class="row between small"><b>${st.value} / ${plural(st.target, 'Tag', 'Tage')} alle dabei</b><span class="muted">${fmtDate(g.startDay)} – ${fmtDate(g.endDay)}</span></div>
       <div class="bar"><i style="width:${st.pct * 100}%"></i></div><div class="streak-grid">${rows}</div>${open}`;
   }
   return `<section class="card goal ${st.state}">
-    <div class="row between"><div class="grow"><h3>${esc(g.title)}</h3><div class="muted small">${GOAL_ICON[g.type] || '🎯'} ${GOAL_KIND[g.type] || 'Ziel'}</div></div>${state}</div>
+    <div class="row between"><div class="grow"><h3>${esc(g.title)}</h3><div class="muted small">${GOAL_ICON[g.type] || '🎯'} ${(g.private ? GOAL_KIND_PRIVATE : GOAL_KIND)[g.type] || 'Ziel'}${g.private ? ' · 🔒 Privat' : ''}</div></div>${state}</div>
     ${body}
-    <div class="row between"><div class="avatars">${g.members.map((u) => avatar(profile(u), 'sm')).join('')}</div>
+    <div class="row between">${g.private ? '<span class="small muted">🔒 Nur du siehst dieses Ziel</span>' : `<div class="avatars">${g.members.map((u) => avatar(profile(u), 'sm')).join('')}</div>`}
       ${g.createdBy === me ? `<button class="btn sm link" data-del="${g.id}">Löschen</button>` : `<button class="btn sm link" data-leave="${g.id}">Verlassen</button>`}</div>
   </section>`;
 }
 
 bind.goals = () => {
-  $('#newGoal').onclick = openGoalDialog;
+  $('#newGoal').onclick = () => openGoalDialog(goalTab() === 'private');
+  bindSeg($app, 'goaltab', (v) => { LS.set('goalTab', v); lastHtml = ''; render(); });
   $$('[data-del]', $app).forEach((b) => b.onclick = async () => {
     const g = S.goals.find((x) => x.id === b.dataset.del);
     if (await confirmDialog('Ziel löschen?', `„${g.title}“ wird für alle Teilnehmer gelöscht.`, 'Löschen', true)) {
@@ -1752,25 +1764,28 @@ bind.goals = () => {
   });
 };
 
-function openGoalDialog() {
-  const buddies = acceptedBuddies();
+function openGoalDialog(priv = false) {
+  const buddies = priv ? [] : acceptedBuddies();
   const f = { type: 'count', title: '', target: 20, days: 7, members: new Set(buddies) };
   const draw = () => {
     const count = f.type === 'count';
     const pauseT = f.type === 'pause';
     $dialog.innerHTML = `<form class="dlg" id="goalForm" novalidate>
-      <h3>Neues Goon-Ziel</h3>
+      <h3>${priv ? 'Neues privates Ziel 🔒' : 'Neues Goon-Ziel'}</h3>
       ${seg([['count', '🔢 Anzahl'], ['streak', '🔥 Streak'], ['pause', '🌿 Pause']], f.type, 'type')}
-      <p class="muted small">${count ? 'Alle Goon-Sessions der Teilnehmer zählen zusammen. Schafft ihr die Zahl im Zeitraum?'
+      <p class="muted small">${priv ? (count ? 'Deine Goon-Sessions im Zeitraum zählen. Schaffst du die Zahl?'
+          : pauseT ? 'Wie lange schaffst du eine Pause? Gezählt werden die Tage am Stück ohne Goon-Session im Zeitraum.'
+            : 'Du legst jeden Tag mindestens eine Goon-Session an. Fällt ein Tag aus, ist das Ziel verpasst.') + ' 🔒 Nur du siehst dieses Ziel.'
+        : count ? 'Alle Goon-Sessions der Teilnehmer zählen zusammen. Schafft ihr die Zahl im Zeitraum?'
         : pauseT ? 'Wer schafft die längste Pause? Gezählt werden die Tage am Stück ohne Goon-Session im Zeitraum. Wer am Ende die längste Pausen-Streak hat, gewinnt. 🏆'
           : 'Jeder Teilnehmer muss jeden Tag mindestens eine Goon-Session anlegen. Fällt einer aus, ist das Ziel verpasst.'}</p>
-      <label class="field"><span>Name</span><input class="input" name="title" maxlength="60" placeholder="${count ? 'z. B. 50 Goon-Sessions diese Woche' : pauseT ? 'z. B. Wer hält am längsten durch?' : 'z. B. Eine Woche durchziehen'}" value="${esc(f.title)}"></label>
-      ${count ? `<label class="field"><span>Gemeinsame Anzahl</span><input class="input" name="target" type="number" min="1" max="10000" inputmode="numeric" value="${f.target}"></label>` : ''}
+      <label class="field"><span>Name</span><input class="input" name="title" maxlength="60" placeholder="${count ? 'z. B. 50 Goon-Sessions diese Woche' : pauseT ? (priv ? 'z. B. Eine Woche Pause' : 'z. B. Wer hält am längsten durch?') : 'z. B. Eine Woche durchziehen'}" value="${esc(f.title)}"></label>
+      ${count ? `<label class="field"><span>${priv ? 'Anzahl' : 'Gemeinsame Anzahl'}</span><input class="input" name="target" type="number" min="1" max="10000" inputmode="numeric" value="${f.target}"></label>` : ''}
       <div class="stack" style="gap:8px"><span class="field-label">${count || pauseT ? 'Zeitraum' : 'Wie viele Tage am Stück?'}</span>
         <div class="chips">${[3, 7, 14, 30].map((d) => `<button type="button" class="chip ${f.days === d ? 'on' : ''}" data-days="${d}">${d} Tage</button>`).join('')}</div></div>
-      <div class="stack" style="gap:8px"><span class="field-label">Mit wem?</span>
+      ${priv ? '' : `<div class="stack" style="gap:8px"><span class="field-label">Mit wem?</span>
         ${buddies.length ? `<div class="chips">${buddies.map((u) => `<button type="button" class="chip ${f.members.has(u) ? 'on' : ''}" data-member="${u}">@${esc(profile(u).username)}</button>`).join('')}</div>`
-          : '<span class="small muted">Du hast noch keine Buddys. Du kannst das Ziel auch erstmal allein starten.</span>'}</div>
+          : '<span class="small muted">Du hast noch keine Buddys. Such sie im Reiter „Buddys“ – oder leg unter „🔒 Privat“ ein Ziel nur für dich an.</span>'}</div>`}
       <div class="err" id="goalErr"></div>
       <div class="actions"><button type="button" class="btn ghost" id="cancel">Abbrechen</button><button class="btn" type="submit">Ziel starten</button></div>
     </form>`;
@@ -1788,12 +1803,13 @@ function openGoalDialog() {
       const title = f.title.trim() || (count ? `${target} Goon-Sessions in ${f.days} Tagen` : pauseT ? `Längste Pause in ${f.days} Tagen` : `${f.days} Tage Streak`);
       const startDay = dayKey();
       const members = [S.user.uid, ...[...f.members].filter((u) => buddies.includes(u))];
+      if (!priv && members.length < 2) { err.textContent = 'Wähle mindestens einen Buddy – oder leg das Ziel unter „🔒 Privat“ nur für dich an.'; return; }
       const doneToday = members.filter((u) => profile(u).stats?.lastDay === startDay);
       form.querySelector('[type=submit]').disabled = true;
       try {
-        await db.createGoal({ title, type: f.type, target, startDay, endDay: addDays(startDay, f.days - 1), members, createdBy: S.user.uid, doneToday });
+        await db.createGoal({ title, type: f.type, target, startDay, endDay: addDays(startDay, f.days - 1), members, createdBy: S.user.uid, doneToday, private: priv });
         $dialog.close();
-        toast('Ziel gestartet 🎯');
+        toast(priv ? 'Privates Ziel gestartet 🔒' : 'Ziel gestartet 🎯');
       } catch (ex) { console.error(ex); err.textContent = 'Das Ziel konnte nicht gespeichert werden.'; form.querySelector('[type=submit]').disabled = false; }
     };
   };

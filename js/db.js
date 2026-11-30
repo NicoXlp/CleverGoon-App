@@ -453,12 +453,12 @@ export function watchGoals(uid, cb) {
  * Neues Ziel. Anzahl-Ziele zählen ab jetzt. Bei Streak-Zielen gilt der heutige Tag schon
  * für alle, die heute bereits eingetragen haben (`doneToday`).
  */
-export async function createGoal({ title, type, target, startDay, endDay, members, createdBy, doneToday = [] }) {
+export async function createGoal({ title, type, target, startDay, endDay, members, createdBy, doneToday = [], private: priv = false }) {
   await ready;
   const counts = {}; const days = {};
   for (const u of members) { counts[u] = 0; days[u] = (type === 'streak' || type === 'pause') && doneToday.includes(u) ? [startDay] : []; }
   const ref = fs.doc(fs.collection(db, 'goals'));
-  await fs.setDoc(ref, { title, type, target, startDay, endDay, members, createdBy, createdAt: Date.now(), counts, days });
+  await fs.setDoc(ref, { title, type, target, startDay, endDay, members: priv ? [createdBy] : members, createdBy, createdAt: Date.now(), counts, days, ...(priv ? { private: true } : {}) });
   return ref.id;
 }
 

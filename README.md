@@ -12,6 +12,7 @@ CleverGoon ist eine kleine Web-App für dich und deine Freunde:
   - 🔢 **Anzahl:** Alle Goon-Sessions der Teilnehmer zählen zusammen, z. B. „50 Goon-Sessions in 7 Tagen“.
   - 🔥 **Streak:** Alle müssen an jedem Tag des Zeitraums dabei sein, z. B. „7 Tage am Stück“.
   - 🌿 **Längste Pausen-Streak:** Wer schafft im Zeitraum die meisten Tage am Stück ohne Goon-Session? Eine Rangliste zeigt den Stand, am Ende gewinnt die längste Pause.
+- **Private Ziele:** Im Reiter Ziele gibt es „👥 Gemeinsam“ und „🔒 Privat“. Unter „Privat“ lassen sich alle Zieltypen (Anzahl, Streak, Pausen-Streak) nur für sich allein anlegen – niemand sonst sieht sie.
 - **Profil:** Statistiken, Verlauf der letzten 17 Wochen mit Monatsansicht und die Rubrik „Hilfe & Infos“ (warum CleverGoon gegen die Sucht nach Selbstbefriedigung helfen kann und wo es Hilfe gibt).
 - Installierbar auf dem Handy-Homebildschirm und startet auch offline.
 

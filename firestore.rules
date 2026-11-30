@@ -231,7 +231,11 @@ service cloud.firestore {
         && request.resource.data.target is int
         && request.resource.data.target > 0
         && request.resource.data.counts is map
-        && request.resource.data.days is map;
+        && request.resource.data.days is map
+        // Private Ziele: nur für einen selbst (genau ein Teilnehmer)
+        && (!('private' in request.resource.data)
+            || (request.resource.data.private is bool
+                && (request.resource.data.private == false || request.resource.data.members == [request.auth.uid])));
       // Teilnehmer dürfen nur den eigenen Fortschritt ändern oder selbst austreten
       allow update: if signedIn()
         && request.auth.uid in resource.data.members
