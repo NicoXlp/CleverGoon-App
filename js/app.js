@@ -415,7 +415,7 @@ function renderUsername(error = '') {
 // ─── Hauptansicht ─────────────────────────────────────────────────────────────
 
 const TABS = [
-  { id: 'home', label: 'Goon', icon: I.goon },
+  { id: 'home', label: 'Goon-Sessions', icon: I.goon },
   { id: 'buddies', label: 'Buddys', icon: I.buddies },
   { id: 'goals', label: 'Ziele', icon: I.goals },
   { id: 'profile', label: 'Profil', icon: I.profile },
@@ -669,8 +669,8 @@ function viewHome() {
 
   let hint;
   if (doneToday) hint = `<div class="hint ok">Heute bist du dabei ✓</div>`;
-  else if (streakAtRisk(st, today)) hint = `<div class="hint warn">Heute eintragen, sonst ist deine Streak weg!</div>`;
-  else hint = `<div class="hint muted">Drück den Knopf und starte eine neue Streak.</div>`;
+  else if (streakAtRisk(st, today)) hint = `<div class="hint warn">Leg heute eine Goon-Session an, sonst ist deine Streak weg!</div>`;
+  else hint = `<div class="hint muted">Leg eine Goon-Session an und starte eine neue Streak.</div>`;
 
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => `
     <div class="d ${d === today ? 'today' : ''}"><div class="c ${days.has(d) ? 'on' : ''}">${days.has(d) ? '🔥' : ''}</div>${d === today ? 'Heute' : weekday(d)}</div>`).join('');
@@ -683,8 +683,8 @@ function viewHome() {
         <div class="goon-glow"></div>
         <div class="goon-orbit"></div>
         <span class="goon-wave"></span><span class="goon-wave w2"></span>
-        <button class="goon" id="goonBtn" type="button" ${S.busy ? 'disabled' : ''} aria-label="Goon eintragen">${GLAZE}</button>
-        ${todayCount ? `<span class="goon-check" aria-label="Heute ${todayCount}× eingetragen">✓${todayCount > 1 ? ` ${todayCount}×` : ''}</span>` : ''}
+        <button class="goon" id="goonBtn" type="button" ${S.busy ? 'disabled' : ''} >${GLAZE}<span class="g-label">Neue<br>Goon-Session</span></button>
+        ${todayCount ? `<span class="goon-check" aria-label="Heute ${plural(todayCount, 'Goon-Session', 'Goon-Sessions')}">✓${todayCount > 1 ? ` ${todayCount}×` : ''}</span>` : ''}
       </div>
       <div class="today-count">Heute: <b>${todayCount}×</b> · Insgesamt: <b>${st.total || 0}×</b></div>
     </section>
@@ -736,7 +736,7 @@ bind.home = () => {
     try {
       const before = liveStreak(S.me.stats);
       const { id, stats } = await db.logGoon(S.me, S.goals);
-      const msg = stats.current > before ? `Eingetragen! 🔥 ${plural(stats.current, 'Tag', 'Tage')} Streak` : 'Eingetragen! 💦';
+      const msg = stats.current > before ? `Goon-Session angelegt! 🔥 ${plural(stats.current, 'Tag', 'Tage')} Streak` : 'Goon-Session angelegt! 💦';
       toast(msg, { label: 'Rückgängig', ms: 7000, run: () => undo(id) });
       if (stats.current > 1 && stats.current % 7 === 0 && stats.current > before) confetti();
     } catch (e) {
@@ -750,7 +750,7 @@ bind.home = () => {
 };
 
 async function undo(id) {
-  try { await db.undoGoon(S.user.uid, id); toast('Eintrag zurückgenommen'); } catch (e) { console.error(e); toast('Rückgängig hat nicht geklappt.'); }
+  try { await db.undoGoon(S.user.uid, id); toast('Goon-Session zurückgenommen'); } catch (e) { console.error(e); toast('Rückgängig hat nicht geklappt.'); }
 }
 
 // ── Buddys ──
@@ -879,7 +879,7 @@ function goalCard({ g, st }) {
   let body;
   if (g.type === 'count') {
     const per = g.members.map((u) => ({ u, n: g.counts?.[u] || 0 })).sort((a, b) => b.n - a.n);
-    body = `<div class="row between small"><b>${st.value} / ${st.target} Goons</b><span class="muted">${fmtDate(g.startDay)} – ${fmtDate(g.endDay)}</span></div>
+    body = `<div class="row between small"><b>${st.value} / ${st.target} Goon-Sessions</b><span class="muted">${fmtDate(g.startDay)} – ${fmtDate(g.endDay)}</span></div>
       <div class="bar"><i style="width:${st.pct * 100}%"></i></div>
       <div class="muted small">${per.map((x) => `${esc(nameOf(x.u))}: ${x.n}`).join(' · ')}</div>`;
   } else {
@@ -925,8 +925,8 @@ function openGoalDialog() {
     $dialog.innerHTML = `<form class="dlg" id="goalForm" novalidate>
       <h3>Neues Goon-Ziel</h3>
       ${seg([['count', '🔢 Anzahl'], ['streak', '🔥 Streak']], f.type, 'type')}
-      <p class="muted small">${count ? 'Alle Goons der Teilnehmer zählen zusammen. Schafft ihr die Zahl im Zeitraum?' : 'Jeder Teilnehmer muss jeden Tag mindestens einmal eintragen. Fällt einer aus, ist das Ziel verpasst.'}</p>
-      <label class="field"><span>Name</span><input class="input" name="title" maxlength="60" placeholder="${count ? 'z. B. 50 Goons diese Woche' : 'z. B. Eine Woche durchziehen'}" value="${esc(f.title)}"></label>
+      <p class="muted small">${count ? 'Alle Goon-Sessions der Teilnehmer zählen zusammen. Schafft ihr die Zahl im Zeitraum?' : 'Jeder Teilnehmer muss jeden Tag mindestens eine Goon-Session anlegen. Fällt einer aus, ist das Ziel verpasst.'}</p>
+      <label class="field"><span>Name</span><input class="input" name="title" maxlength="60" placeholder="${count ? 'z. B. 50 Goon-Sessions diese Woche' : 'z. B. Eine Woche durchziehen'}" value="${esc(f.title)}"></label>
       ${count ? `<label class="field"><span>Gemeinsame Anzahl</span><input class="input" name="target" type="number" min="1" max="10000" inputmode="numeric" value="${f.target}"></label>` : ''}
       <div class="stack" style="gap:8px"><span class="field-label">${count ? 'Zeitraum' : 'Wie viele Tage am Stück?'}</span>
         <div class="chips">${[3, 7, 14, 30].map((d) => `<button type="button" class="chip ${f.days === d ? 'on' : ''}" data-days="${d}">${d} Tage</button>`).join('')}</div></div>
@@ -947,7 +947,7 @@ function openGoalDialog() {
       const err = $('#goalErr', form);
       const target = count ? Math.round(f.target) : f.days;
       if (count && !(target >= 1 && target <= 10000)) { err.textContent = 'Bitte gib eine Anzahl zwischen 1 und 10.000 ein.'; return; }
-      const title = f.title.trim() || (count ? `${target} Goons in ${f.days} Tagen` : `${f.days} Tage Streak`);
+      const title = f.title.trim() || (count ? `${target} Goon-Sessions in ${f.days} Tagen` : `${f.days} Tage Streak`);
       const startDay = dayKey();
       const members = [S.user.uid, ...[...f.members].filter((u) => buddies.includes(u))];
       const doneToday = members.filter((u) => profile(u).stats?.lastDay === startDay);
@@ -991,7 +991,7 @@ function viewProfile() {
     <section class="stats">
       <div class="card stat"><b>🔥 ${liveStreak(st, today)}</b><span>Aktuelle Streak</span></div>
       <div class="card stat"><b>🏆 ${st.best || 0}</b><span>Längste Streak</span></div>
-      <div class="card stat"><b>${st.total || 0}</b><span>Goons insgesamt</span></div>
+      <div class="card stat"><b>${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
       <div class="card stat"><b>${thisWeek}</b><span>Letzte 7 Tage</span></div>
     </section>
     <section class="card stack"><div class="row between"><b>Verlauf</b><span class="muted small">${plural(activeDays, 'aktiver Tag', 'aktive Tage')}</span></div><div class="heat">${cells}</div></section>

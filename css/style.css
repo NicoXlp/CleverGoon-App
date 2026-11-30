@@ -474,6 +474,12 @@ label.field > span { padding-left: 4px; }
 
 /* Zuckerguss: eine durchgehende Form – Decke oben, lange Nasen laufen über die Kugel herunter */
 .goon .glaze { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
+/* Beschriftung unter dem Zuckerguss */
+.goon .g-label {
+  position: absolute; left: 12%; right: 12%; top: 71%; z-index: 2;
+  font-size: calc(var(--s) * .072); font-weight: 800; line-height: 1.15; letter-spacing: .01em; text-align: center;
+  color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 2px 10px rgba(0, 0, 0, .3);
+}
 .goon:active { transform: scale(.93); transition-duration: .12s; }
 .goon:disabled { cursor: default; }
 .goon:focus-visible { outline: 3px solid var(--accent); outline-offset: 6px; }
