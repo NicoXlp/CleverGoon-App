@@ -1,14 +1,22 @@
+import './compat.js';
 import { FIREBASE_CONFIG } from './config.js';
 import * as db from './db.js';
 import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, validUsername } from './logic.js';
 
-const $app = document.getElementById('app');
-const $toast = document.getElementById('toast');
-const $dialog = document.getElementById('dialog');
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const $app = $('#app');
+const $toast = $('#toast');
+const $dialog = $('#dialog');
 
 // Lokaler Test mit dem Firebase-Emulator: index.html?emu=1 auf localhost
 const EMU = new URLSearchParams(location.search).has('emu') && ['localhost', '127.0.0.1'].includes(location.hostname);
 const CONFIG = EMU ? { apiKey: 'demo-key', authDomain: 'localhost', projectId: 'demo-clevergoon', appId: 'demo' } : FIREBASE_CONFIG;
+
+const LS = {
+  get(k, d = null) { try { const v = localStorage.getItem('cg.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('cg.' + k, JSON.stringify(v)); } catch { /* privat */ } },
+};
 
 const S = {
   user: null,        // Firebase-Nutzer
@@ -18,11 +26,11 @@ const S = {
   profiles: {},      // uid → Profil der Buddys / Anfragenden
   goals: [],
   tab: 'home',
-  undo: null,        // { id, timer }
   busy: false,
   search: { q: '', results: [], loading: false },
   authMode: 'login',
-  celebrated: new Set(JSON.parse(localStorage.getItem('cg.celebrated') || '[]')),
+  celebrated: new Set(LS.get('celebrated', [])),
+  checkShown: -1,    // zuletzt gezeigte Tageszahl am Knopf (für die Einblend-Animation)
 };
 let unsubs = [];
 let unwatchProfiles = () => {};
@@ -31,7 +39,8 @@ let watchedUids = '';
 // ─── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const COLORS = ['#8b6cff', '#ff4fa3', '#ff8a3d', '#3ddc97', '#35b6ff', '#f5c400', '#e05cff', '#ff5c7a'];
+const haptic = (ms = 8) => { try { navigator.vibrate?.(ms); } catch { /* egal */ } };
+const COLORS = ['#0d8f9a', '#7b3fbf', '#ff8a3d', '#2fb350', '#35a6ff', '#e0a800', '#d94fd0', '#ff5c7a'];
 function avatar(p, cls = '') {
   const name = p?.username || '?';
   let h = 0; for (const ch of p?.uid || name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -56,11 +65,17 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const weekday = (key) => { const [y, m, d] = key.split('-').map(Number); return WD[new Date(y, m - 1, d).getDay()]; };
 const fmtDate = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }); };
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Hallo' : h < 22 ? 'Guten Abend' : 'Gute Nacht';
+}
+const header = (eyebrow, title, right = '') => `<header class="top"><div class="top-text"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1></div>${right}</header>`;
 
 let toastTimer;
 function toast(msg, action) {
   clearTimeout(toastTimer);
   $toast.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
+  $toast.classList.toggle('plain', !action);
   if (action) $toast.querySelector('button').onclick = () => { hideToast(); action.run(); };
   $toast.classList.add('show');
   toastTimer = setTimeout(hideToast, action?.ms || 3200);
@@ -70,7 +85,7 @@ function hideToast() { $toast.classList.remove('show'); }
 function confirmDialog(title, text, okLabel = 'OK', danger = false) {
   return new Promise((resolve) => {
     $dialog.innerHTML = `<form method="dialog" class="dlg">
-      <h3>${esc(title)}</h3><p class="muted" style="margin:0">${esc(text)}</p>
+      <h3>${esc(title)}</h3><p class="muted">${esc(text)}</p>
       <div class="actions"><button class="btn ghost" value="no">Abbrechen</button><button class="btn ${danger ? 'danger' : ''}" value="yes">${esc(okLabel)}</button></div>
     </form>`;
     $dialog.onclose = () => resolve($dialog.returnValue === 'yes');
@@ -81,10 +96,12 @@ function confirmDialog(title, text, okLabel = 'OK', danger = false) {
 function confetti() {
   const box = document.createElement('div');
   box.className = 'confetti';
+  const cs = getComputedStyle(document.documentElement);
+  const cols = [cs.getPropertyValue('--accent'), cs.getPropertyValue('--accent-2'), '#ff8a3d', '#ffd25f', '#fff6e6', '#2fb350'];
   for (let i = 0; i < 70; i++) {
     const p = document.createElement('i');
     p.style.left = Math.random() * 100 + 'vw';
-    p.style.background = COLORS[i % COLORS.length];
+    p.style.background = cols[i % cols.length];
     p.style.animationDuration = 1.6 + Math.random() * 1.6 + 's';
     p.style.animationDelay = Math.random() * .4 + 's';
     box.appendChild(p);
@@ -92,6 +109,125 @@ function confetti() {
   document.body.appendChild(box);
   setTimeout(() => box.remove(), 3800);
 }
+
+/** Glas-Umschalter mit gleitendem Daumen. items: [[wert, beschriftung], …] */
+function seg(items, cur, name) {
+  const i = Math.max(0, items.findIndex(([v]) => v === cur));
+  return `<div class="seg" data-seg="${name}" style="--n:${items.length};--i:${i}"><div class="thumb"><div class="thumb-glass"></div></div>${items.map(([v, l]) =>
+    `<button type="button" data-v="${esc(v)}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+}
+/** Daumen erst gleiten lassen, dann umschalten (sonst verschluckt das Neuzeichnen die Bewegung) */
+function bindSeg(root, name, cb) {
+  const el = $(`[data-seg="${name}"]`, root);
+  if (!el) return;
+  $$('button', el).forEach((b, i) => b.onclick = () => {
+    if (b.classList.contains('on')) return;
+    haptic(6);
+    el.style.setProperty('--i', i);
+    $$('button', el).forEach((x) => x.classList.toggle('on', x === b));
+    setTimeout(() => cb(b.dataset.v), 170);
+  });
+}
+
+// ─── Symbole ──────────────────────────────────────────────────────────────────
+
+const svg = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  goon: svg('<path d="M15.8 8.2c2 2 2.1 5.7-.7 9.2-2.7 3.4-6.7 4.6-8.9 3-2.3-1.7-1.9-5.6.9-8.6 2.2-2.4 3.7-2.6 5-3.4 1.4-.8 2.2-1.6 3.7-.2Z"/><path d="M12.3 9.3c.2-1.9 1.4-3.3 3.3-3.6"/><path d="M15.6 5.7c.2 1.6 1.2 2.9 3.4 3.2"/><path d="M16.6 6.3 19 3.8"/>'),
+  buddies: svg('<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-3.4 3.1-5.6 6.2-5.6s5.6 2.2 6.2 5.6"/><path d="M15.2 4.9a3.3 3.3 0 0 1 0 6.3"/><path d="M17.6 14.6c2 .7 3.3 2.6 3.6 5.4"/>'),
+  goals: svg('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'),
+  profile: svg('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3"/>'),
+};
+
+// ─── Farbschemata ─────────────────────────────────────────────────────────────
+// accent/accent2: Akzentfarben (hell, dunkel), light/dark: die vier Hintergrund-Farbflecken
+
+const PALETTES = {
+  lagune: { name: 'Lagune', accent: ['#0d8f9a', '#2cc6cf'], accent2: ['#6b3fa0', '#a67be0'],
+    light: ['#7ad9dc', '#c9b2f0', '#a8ecd9', '#ffe2bd'], dark: ['#0b6c74', '#46286f', '#0d5a50', '#6b4f1d'] },
+  aubergine: { name: 'Aubergine', accent: ['#7b3fbf', '#b48af0'], accent2: ['#2e9e7d', '#55d6ae'],
+    light: ['#cdb4f5', '#f2b8e6', '#a9e8d6', '#ffe0c2'], dark: ['#4a2484', '#7a1f68', '#145e50', '#5e3d1a'] },
+  indigo: { name: 'Indigo', accent: ['#0a7cff', '#3d9bff'], accent2: ['#5e5ce6', '#7d7aff'],
+    light: ['#7cc4ff', '#ffb1d6', '#b9a7ff', '#ffd89a'], dark: ['#1f5fd1', '#a8326e', '#5a3fd1', '#b8701a'] },
+  sunset: { name: 'Sonnenuntergang', accent: ['#ea580c', '#fb8c3c'], accent2: ['#db2777', '#f472b6'],
+    light: ['#fdba74', '#f9a8d4', '#fca5a5', '#fde68a'], dark: ['#9a3412', '#9d174d', '#7f1d1d', '#92400e'] },
+  forest: { name: 'Wald', accent: ['#16a34a', '#34d36e'], accent2: ['#65a30d', '#a3e635'],
+    light: ['#86efac', '#d9f99d', '#a7f3d0', '#fde68a'], dark: ['#14532d', '#3f6212', '#065f46', '#713f12'] },
+  rose: { name: 'Rosé', accent: ['#e11d74', '#f472b6'], accent2: ['#a855f7', '#c084fc'],
+    light: ['#fbcfe8', '#f5d0fe', '#fecdd3', '#ddd6fe'], dark: ['#831843', '#701a75', '#881337', '#4c1d95'] },
+  graphite: { name: 'Graphit', accent: ['#3f3f46', '#d4d4d8'], accent2: ['#52525b', '#a1a1aa'],
+    light: ['#d4d4d8', '#e4e4e7', '#cbd5e1', '#e7e5e4'], dark: ['#27272a', '#3f3f46', '#1e293b', '#292524'] },
+  // Sonder-Farbschema Weihnachten – nur bis einschließlich 26.12.2026
+  xmas: { name: 'Weihnachten', until: '2026-12-27', badge: 'bis 26.12.', badgeBg: 'linear-gradient(90deg, #e23b45, #2fa35f)', accent: ['#c8202f', '#ff5a64'], accent2: ['#1d7f45', '#3fcf7c'],
+    light: ['#ffb0b5', '#b7e4c4', '#ffe2a0', '#f6cfd4'], dark: ['#8c1b28', '#1b5a37', '#7f6116', '#5e1a28'] },
+};
+const DEFAULT_PALETTE = 'lagune';
+const paletteAvailable = (p) => !!p && (!p.until || dayKey() < p.until);
+
+function luminance(hex) {
+  const m = String(hex).replace('#', '').match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  if (!m) return 0.2;
+  const [r, g, b] = m.slice(1).map((x) => { const c = parseInt(x, 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const darken = (hex, t) => '#' + String(hex).replace('#', '').match(/../g).map((x) => Math.round(parseInt(x, 16) * (1 - t)).toString(16).padStart(2, '0')).join('');
+/** Knopf-Farben: möglichst weiße Schrift (Knopf dafür etwas dunkler), sonst dunkle Schrift – Kontrast ≥ 4,5:1 */
+function buttonColors(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return { bg: hex, fg: '#ffffff' };
+  for (let t = 0; t <= 0.3; t += 0.02) {
+    const bg = t ? darken(hex, t) : hex;
+    if (contrast(bg, '#ffffff') >= 4.5) return { bg, fg: '#ffffff' };
+  }
+  return { bg: hex, fg: '#111216' };
+}
+const DARK_MQ = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => { const t = LS.get('theme', 'auto'); return t === 'dark' || (t === 'auto' && DARK_MQ.matches); };
+
+function applyPalette() {
+  let key = LS.get('palette', DEFAULT_PALETTE);
+  if ((PALETTES[key] && !paletteAvailable(PALETTES[key])) || (!PALETTES[key] && key !== 'custom')) { key = DEFAULT_PALETTE; LS.set('palette', key); }
+  const custom = LS.get('accentCustom', null);
+  const p = PALETTES[key] || PALETTES[DEFAULT_PALETTE];
+  const d = isDark() ? 1 : 0;
+  const accent = key === 'custom' && custom ? custom : p.accent[d];
+  const btn = buttonColors(accent);
+  const blobs = key === 'custom' && custom
+    ? [custom, `color-mix(in srgb, ${custom} 55%, ${d ? '#000' : '#fff'})`, `color-mix(in srgb, ${custom} 60%, #ff7ab6)`, `color-mix(in srgb, ${custom} 50%, #ffd27a)`]
+    : p[d ? 'dark' : 'light'];
+  const vars = {
+    '--accent': accent,
+    '--accent-btn': btn.bg,
+    '--on-accent': btn.fg,
+    '--accent-2': key === 'custom' && custom ? `color-mix(in srgb, ${custom} 70%, #7d7aff)` : p.accent2[d],
+  };
+  blobs.forEach((c, i) => { vars[`--blob-${i + 1}`] = c; });
+  const st = document.documentElement.style;
+  for (const k in vars) st.setProperty(k, vars[k]);
+  LS.set('colors', vars); // für den nächsten Start: index.html setzt die Farben sofort, ohne Aufblitzen
+}
+function applyTheme() {
+  const t = LS.get('theme', 'auto');
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.dataset.theme = t;
+  applyPalette();
+}
+DARK_MQ.addEventListener?.('change', () => { applyPalette(); if (S.tab === 'profile') render(); });
+
+function paletteHtml() {
+  const cur = LS.get('palette', DEFAULT_PALETTE);
+  const d = isDark() ? 1 : 0;
+  return `<div class="palettes">${Object.entries(PALETTES).filter(([, p]) => paletteAvailable(p)).map(([k, p]) => `
+    <button type="button" class="palette ${cur === k ? 'on' : ''}" data-palette="${k}" aria-label="Farbschema ${p.name}">${p.badge ? `<b class="pal-badge" style="background:${p.badgeBg}">${p.badge}</b>` : ''}
+      <span class="pal-swatch" style="background:linear-gradient(135deg, ${p[d ? 'dark' : 'light'][0]}, ${p[d ? 'dark' : 'light'][1]} 55%, ${p[d ? 'dark' : 'light'][2]})"><i style="background:${p.accent[d]}"></i></span>
+      <span>${p.name}</span></button>`).join('')}
+    <label class="palette ${cur === 'custom' ? 'on' : ''}" aria-label="Eigene Farbe">
+      <span class="pal-swatch custom" style="${LS.get('accentCustom') ? `background:${esc(LS.get('accentCustom'))}` : ''}"><input type="color" id="palCustom" value="${esc(LS.get('accentCustom', '#0d8f9a'))}"></span>
+      <span>Eigene</span></label>
+  </div>`;
+}
+
+applyTheme();
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 
@@ -101,7 +237,8 @@ async function start() {
     await db.initFirebase(CONFIG, { emulator: EMU });
   } catch (e) {
     console.error(e);
-    $app.innerHTML = `<div class="auth"><div class="card stack"><h2>Keine Verbindung</h2><p class="muted">CleverGoon konnte nicht geladen werden. Prüf deine Internetverbindung und lade die Seite neu.</p><button class="btn" onclick="location.reload()">Neu laden</button></div></div>`;
+    showDock(false);
+    $app.innerHTML = `<div class="auth"><div class="card stack"><h3>Keine Verbindung</h3><p class="muted">CleverGoon konnte nicht geladen werden. Prüf deine Internetverbindung und lade die Seite neu.</p><button class="btn" onclick="location.reload()">Neu laden</button></div></div>`;
     return;
   }
   db.onAuth((user) => {
@@ -109,7 +246,8 @@ async function start() {
     unwatchProfiles(); watchedUids = '';
     Object.assign(S, { user, me: undefined, goons: [], friendships: [], profiles: {}, goals: [] });
     if (!user) return renderAuth();
-    renderLoading();
+    showDock(false);
+    $app.innerHTML = '';
     unsubs.push(db.watchMe(user.uid, (me) => { S.me = me; render(); }));
   });
 }
@@ -148,34 +286,34 @@ function checkCelebrations() {
       if (g.createdAt > Date.now() - 1000 * 60 * 60 * 24 * 60) { confetti(); toast(`Ziel geschafft: ${g.title} 🎉`); }
     }
   }
-  localStorage.setItem('cg.celebrated', JSON.stringify([...S.celebrated]));
+  LS.set('celebrated', [...S.celebrated]);
 }
 
 // ─── Bildschirme ohne Anmeldung ──────────────────────────────────────────────
 
+const LOGO = (title) => `<div class="logo"><img src="icons/logo.png?v=2" alt="" width="96" height="96"><h1>${title}</h1>`;
+
 function renderSetup() {
+  showDock(false);
   $app.innerHTML = `<div class="auth">
-    <div class="logo"><img src="icons/logo.png" alt=""><h1><span class="brand-text">CleverGoon</span></h1></div>
+    ${LOGO('<span class="brand-text">CleverGoon</span>')}</div>
     <div class="card stack">
       <h3>Fast fertig 🛠️</h3>
-      <p class="muted" style="margin:0">Es fehlt noch die Firebase-Konfiguration. Trag sie in <code>js/config.js</code> ein. Die Schritte stehen in der README unter „Firebase einrichten“.</p>
+      <p class="muted">Es fehlt noch die Firebase-Konfiguration. Trag sie in <code>js/config.js</code> ein. Die Schritte stehen in der README unter „Firebase einrichten“.</p>
     </div>
   </div>`;
 }
 
-function renderLoading() {
-  $app.innerHTML = `<div class="splash"><img src="icons/logo.png" alt="" width="72" height="72"><p>Einen Moment …</p></div>`;
-}
-
 function renderAuth(error = '') {
+  showDock(false);
   const reg = S.authMode === 'register';
   $app.innerHTML = `<div class="auth">
-    <div class="logo"><img src="icons/logo.png" alt=""><h1><span class="brand-text">CleverGoon</span></h1>
-      <p class="muted" style="margin:0">Ein Knopf. Deine Streak. Deine Goon Buddys.</p></div>
+    ${LOGO('<span class="brand-text">CleverGoon</span>')}
+      <p class="muted">Ein Knopf. Deine Streak. Deine Goon Buddys.</p></div>
     <form class="card stack" id="authForm" novalidate>
-      <div class="seg"><button type="button" data-mode="login" class="${reg ? '' : 'on'}">Anmelden</button><button type="button" data-mode="register" class="${reg ? 'on' : ''}">Registrieren</button></div>
-      <label class="field">E-Mail<input class="input" name="email" type="email" autocomplete="email" required></label>
-      <label class="field">Passwort<input class="input" name="pw" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="6" required></label>
+      ${seg([['login', 'Anmelden'], ['register', 'Registrieren']], S.authMode, 'mode')}
+      <label class="field"><span>E-Mail</span><input class="input" name="email" type="email" autocomplete="email" required></label>
+      <label class="field"><span>Passwort</span><input class="input" name="pw" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="6" required></label>
       <div class="err" id="authErr">${esc(error)}</div>
       <button class="btn block" type="submit">${reg ? 'Konto erstellen' : 'Anmelden'}</button>
       ${reg ? '' : '<button class="btn link" type="button" id="forgot">Passwort vergessen?</button>'}
@@ -185,9 +323,14 @@ function renderAuth(error = '') {
         Mit Google ${reg ? 'registrieren' : 'anmelden'}</button>
     </form>
   </div>`;
-  const form = $app.querySelector('#authForm');
-  const err = $app.querySelector('#authErr');
-  form.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { S.authMode = b.dataset.mode; renderAuth(); });
+  const form = $('#authForm', $app);
+  const err = $('#authErr', $app);
+  bindSeg(form, 'mode', (v) => {
+    S.authMode = v;
+    const email = form.email.value;
+    renderAuth();
+    $('#authForm').email.value = email;
+  });
   form.onsubmit = async (e) => {
     e.preventDefault();
     const btn = form.querySelector('[type=submit]');
@@ -197,35 +340,36 @@ function renderAuth(error = '') {
       else await db.signIn(form.email.value, form.pw.value);
     } catch (ex) { err.textContent = db.authError(ex); btn.disabled = false; }
   };
-  form.querySelector('#google').onclick = async () => {
+  $('#google', form).onclick = async () => {
     err.textContent = '';
     try { await db.signInGoogle(); } catch (ex) { err.textContent = db.authError(ex); }
   };
-  form.querySelector('#forgot')?.addEventListener('click', async () => {
+  $('#forgot', form)?.addEventListener('click', async () => {
     if (!form.email.value) { err.textContent = 'Gib oben deine E-Mail ein, dann schicken wir dir einen Link.'; return; }
     try { await db.resetPassword(form.email.value); toast('Link zum Zurücksetzen ist unterwegs 📬'); } catch (ex) { err.textContent = db.authError(ex); }
   });
 }
 
 function renderUsername(error = '') {
+  showDock(false);
   $app.innerHTML = `<div class="auth">
-    <div class="logo"><img src="icons/logo.png" alt=""><h1>Willkommen! 👋</h1>
-      <p class="muted" style="margin:0">Wie sollen dich deine Goon Buddys finden?</p></div>
+    ${LOGO('Willkommen! 👋')}
+      <p class="muted">Wie sollen dich deine Goon Buddys finden?</p></div>
     <form class="card stack" id="nameForm" novalidate>
-      <label class="field">Benutzername<input class="input" name="name" autocomplete="username" maxlength="20" placeholder="z. B. goonmaster3000" autocapitalize="none" spellcheck="false" required></label>
-      <p class="muted small" style="margin:0">3–20 Zeichen: Buchstaben, Zahlen, Unterstrich und Punkt.</p>
+      <label class="field"><span>Benutzername</span><input class="input" name="name" autocomplete="username" maxlength="20" placeholder="z. B. goonmaster3000" autocapitalize="none" spellcheck="false" required></label>
+      <p class="muted small">3–20 Zeichen: Buchstaben, Zahlen, Unterstrich und Punkt.</p>
       <div class="err" id="nameErr">${esc(error)}</div>
       <button class="btn block" type="submit">Los geht's</button>
       <button class="btn link" type="button" id="out">Mit anderem Konto anmelden</button>
     </form>
   </div>`;
-  const form = $app.querySelector('#nameForm');
+  const form = $('#nameForm', $app);
   form.name.focus();
-  form.querySelector('#out').onclick = () => db.signOut();
+  $('#out', form).onclick = () => db.signOut();
   form.onsubmit = async (e) => {
     e.preventDefault();
     const name = form.name.value.trim();
-    const err = form.querySelector('#nameErr');
+    const err = $('#nameErr', form);
     if (!validUsername(name)) { err.textContent = '3–20 Zeichen: Buchstaben, Zahlen, _ und Punkt.'; return; }
     form.querySelector('[type=submit]').disabled = true;
     try { await db.createProfile(S.user.uid, name); } catch (ex) { renderUsername(ex.message); }
@@ -235,36 +379,163 @@ function renderUsername(error = '') {
 // ─── Hauptansicht ─────────────────────────────────────────────────────────────
 
 const TABS = [
-  ['home', '🔥', 'Goon'],
-  ['buddies', '🤝', 'Buddys'],
-  ['goals', '🎯', 'Ziele'],
-  ['profile', '👤', 'Profil'],
+  { id: 'home', label: 'Goon', icon: I.goon },
+  { id: 'buddies', label: 'Buddys', icon: I.buddies },
+  { id: 'goals', label: 'Ziele', icon: I.goals },
+  { id: 'profile', label: 'Profil', icon: I.profile },
 ];
 
+let holdUntil = 0, holdTimer = 0; // während der Knopf-Animation nicht neu zeichnen
+let animNext = false;
+
 function render() {
-  if (!S.user) return;
-  if (S.me === undefined) return;
+  if (!S.user || S.me === undefined) return;
   if (S.me === null) return renderUsername();
   startData();
+  const wait = holdUntil - Date.now();
+  if (wait > 0) { clearTimeout(holdTimer); holdTimer = setTimeout(render, wait); return; }
 
   // Fokus und Eingabe im Suchfeld beim Neuzeichnen erhalten
   const active = document.activeElement;
   const keepSearch = active?.id === 'search' ? { start: active.selectionStart } : null;
   const scroll = window.scrollY;
 
-  const incoming = S.friendships.filter((f) => f.status === 'pending' && f.requestedBy !== S.user.uid).length;
   const views = { home: viewHome, buddies: viewBuddies, goals: viewGoals, profile: viewProfile };
-  $app.innerHTML = `<main class="screen">${views[S.tab]()}</main>
-    <nav class="nav"><div class="nav-inner">${TABS.map(([id, ic, label]) => `
-      <button type="button" data-tab="${id}" class="${S.tab === id ? 'on' : ''}"><span class="ic">${ic}</span>${label}
-      ${id === 'buddies' && incoming ? `<span class="dot">${incoming}</span>` : ''}</button>`).join('')}
-    </div></nav>`;
-  $app.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+  $app.innerHTML = `<div class="view ${S.tab} ${animNext ? 'anim' : ''}">${views[S.tab]()}</div>`;
+  animNext = false;
+  showDock(true);
+  syncTabbar();
   bind[S.tab]?.();
 
-  if (keepSearch) { const el = document.getElementById('search'); el?.focus(); el?.setSelectionRange(keepSearch.start, keepSearch.start); }
+  if (keepSearch) { const el = $('#search'); el?.focus(); el?.setSelectionRange(keepSearch.start, keepSearch.start); }
   window.scrollTo(0, scroll);
 }
+
+function switchTab(id) {
+  if (S.tab === id) return;
+  haptic(6);
+  S.tab = id;
+  animNext = true;
+  holdUntil = 0;
+  render();
+  window.scrollTo(0, 0);
+}
+
+function showDock(on) {
+  $('#dock').hidden = !on;
+  document.body.classList.toggle('no-dock', !on);
+}
+
+// ── Navigationsleiste mit verschiebbarer Glas-Linse (wie im Vermietertagebuch) ──
+const DOCK_VERTICAL_MQ = '(min-width: 700px) and (min-height: 500px)';
+let syncTabbar = () => {};
+
+function buildTabbar() {
+  const bar = $('#tabbar');
+  bar.insertAdjacentHTML('beforeend', TABS.map((t) =>
+    `<button class="tab" type="button" data-tab="${t.id}" aria-label="${t.label}" title="${t.label}">${t.icon}</button>`).join(''));
+
+  // Die Linse: äußeres Element verschiebt, inneres Glas skaliert – so stören sich Ziehen und Federn nicht
+  const lens = $('#lens');
+  const tabs = () => $$('.tab', bar);
+  const activeIdx = () => Math.max(0, TABS.findIndex((t) => t.id === S.tab));
+  // Senkrecht (iPad/Tablet/PC: Leiste rechts) oder waagerecht (Handy: Leiste unten)
+  const VERT = matchMedia(DOCK_VERTICAL_MQ);
+  const vert = () => VERT.matches && !document.documentElement.classList.contains('phone-ua');
+  const along = (e) => (vert() ? e.clientY : e.clientX);
+  const start = (r) => (vert() ? r.top : r.left);
+  let barLen = 0; // gemerkte Größe – neu gemessen nur, wenn sich die Leiste wirklich ändert
+  const len = () => barLen || (barLen = vert() ? bar.clientHeight : bar.clientWidth);
+  let lensX = 0;
+  const setX = (x) => { lensX = x; lens.style.transform = vert() ? `translate3d(0,${x}px,0)` : `translate3d(${x}px,0,0)`; };
+  const geom = () => { const n = tabs().length; const pad = 4; return { pad, n, w: (len() - pad * 2) / n }; };
+  let lensKey = '';
+  const placeLens = (idx, animate = true) => {
+    const { pad, w } = geom();
+    lensKey = `${idx}|${barLen}|${vert()}`;
+    if (vert()) { lens.style.height = `${w}px`; lens.style.width = ''; } else { lens.style.width = `${w}px`; lens.style.height = ''; }
+    if (!animate) lens.classList.add('no-anim');
+    setX(pad + idx * w);
+    if (!animate) { void lens.offsetWidth; lens.classList.remove('no-anim'); }
+  };
+
+  let down = null, dragging = false, hoverIdx = -1, raf = 0, pendingX = null;
+  const idxAt = (pos) => {
+    const r = bar.getBoundingClientRect();
+    const { pad, w, n } = geom();
+    return Math.max(0, Math.min(n - 1, Math.floor((pos - start(r) - pad) / w)));
+  };
+  const setHover = (hi) => {
+    if (hi === hoverIdx) return;
+    hoverIdx = hi;
+    tabs().forEach((t, i) => t.classList.toggle('hover', i === hi));
+    if (dragging && hi >= 0) haptic(4);
+  };
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    down = { x: along(e), idx: idxAt(along(e)), id: e.pointerId, offset: 0 };
+    dragging = false;
+    bar.classList.add('pressed');
+    try { bar.setPointerCapture(e.pointerId); } catch { /* egal */ }
+  });
+  bar.addEventListener('pointermove', (e) => {
+    if (!down || e.pointerId !== down.id) return;
+    const r = bar.getBoundingClientRect();
+    const { pad, w } = geom();
+    if (!dragging) {
+      if (Math.abs(along(e) - down.x) < 8) return;
+      dragging = true;
+      // Linse dort „anfassen“, wo der Finger sie gerade hält – kein Springen
+      down.offset = (down.x - start(r)) - lensX;
+      if (down.offset < 0 || down.offset > w) down.offset = w / 2;
+      bar.classList.add('dragging');
+      haptic(5);
+    }
+    pendingX = Math.max(pad, Math.min(len() - pad - w, along(e) - start(r) - down.offset));
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (pendingX != null && dragging) setX(pendingX); });
+    setHover(idxAt(start(r) + pendingX + w / 2));
+  });
+  const finish = (e, cancel) => {
+    if (!down || (e && e.pointerId !== down.id)) return;
+    const { w } = geom();
+    const r = bar.getBoundingClientRect();
+    const x = pendingX != null ? pendingX : lensX;
+    const idx = cancel ? activeIdx() : dragging ? idxAt(start(r) + x + w / 2) : down.idx;
+    cancelAnimationFrame(raf); raf = 0; pendingX = null;
+    if (dragging) setX(x);
+    down = null; dragging = false;
+    setHover(-1);
+    bar.classList.remove('dragging', 'pressed');
+    if (TABS[idx].id === S.tab) placeLens(idx); else switchTab(TABS[idx].id);
+  };
+  bar.addEventListener('pointerup', (e) => finish(e, false));
+  bar.addEventListener('pointercancel', (e) => finish(e, true));
+  bar.addEventListener('lostpointercapture', (e) => { if (down) finish(e, !dragging); });
+  bar.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { const t = e.target.closest('.tab'); if (t) { e.preventDefault(); switchTab(t.dataset.tab); } }
+  });
+
+  // Lichtbrechung nur dort, wo der Browser SVG-Filter als backdrop-filter kann (Chromium)
+  if (window.chrome && CSS.supports('backdrop-filter', 'url(#lg-refract)')) document.documentElement.classList.add('refract');
+
+  let placed = false;
+  // Leiste ändert ihre Größe (Drehen, Fenster, Wechsel unten/rechts) → neu messen und Linse setzen
+  const resized = () => { barLen = 0; lensKey = ''; if (!dragging && !$('#dock').hidden) placeLens(activeIdx(), false); };
+  try { new ResizeObserver(resized).observe(bar); } catch { addEventListener('resize', resized); }
+  VERT.addEventListener?.('change', resized);
+  syncTabbar = () => {
+    const ai = activeIdx();
+    tabs().forEach((t, i) => { t.classList.toggle('active', i === ai); t.setAttribute('aria-current', i === ai ? 'page' : 'false'); });
+    if (!dragging && (!placed || lensKey !== `${ai}|${len()}|${vert()}`)) placeLens(ai, placed);
+    placed = true;
+    // offene Buddy-Anfragen als roter Punkt
+    const incoming = S.friendships.filter((f) => f.status === 'pending' && f.requestedBy !== S.user.uid).length;
+    const tb = tabs()[1];
+    let b = $('.badge-dot', tb);
+    if (incoming) { if (!b) { b = document.createElement('i'); b.className = 'badge-dot'; tb.appendChild(b); } b.textContent = incoming; } else b?.remove();
+  };
+}
+buildTabbar();
 
 const bind = {};
 
@@ -288,36 +559,61 @@ function viewHome() {
     <div class="d ${d === today ? 'today' : ''}"><div class="c ${days.has(d) ? 'on' : ''}">${days.has(d) ? '🔥' : ''}</div>${d === today ? 'Heute' : weekday(d)}</div>`).join('');
 
   const activeGoals = S.goals.filter((g) => goalStatus(g, today).state === 'active');
+  const checkNew = todayCount !== S.checkShown && S.checkShown !== -1;
+  S.checkShown = todayCount;
+  // Lichtring dreht beim Neuzeichnen nahtlos weiter (Startpunkt aus der Uhrzeit)
+  const orbitDelay = -((performance.now() / 1000) % 9).toFixed(2);
 
   return `
-    <div class="topbar"><div class="mini-logo"><img src="icons/logo.png" alt=""><span class="brand-text">CleverGoon</span></div><span class="muted small">@${esc(S.me.username)}</span></div>
+    ${header(`${greeting()}, @${esc(S.me.username)}`, '<span class="brand-text">CleverGoon</span>', '<img class="top-logo" src="icons/logo.png?v=2" alt="">')}
+    <section class="goon-wrap">
+      <div class="goon-stage" id="goonStage">
+        <div class="goon-glow"></div>
+        <div class="goon-orbit" style="animation-delay:${orbitDelay}s"></div>
+        <span class="goon-wave"></span><span class="goon-wave w2"></span>
+        <button class="goon" id="goonBtn" type="button" ${S.busy ? 'disabled' : ''} aria-label="Goon eintragen"><span class="g-word">GOON</span><span class="g-sub">eintragen</span></button>
+        ${todayCount ? `<span class="goon-check ${checkNew ? 'new' : ''}" aria-label="Heute ${todayCount}× eingetragen">✓${todayCount > 1 ? ` ${todayCount}×` : ''}</span>` : ''}
+      </div>
+      <div class="today-count">Heute: <b>${todayCount}×</b> · Insgesamt: <b>${st.total || 0}×</b></div>
+    </section>
     <section class="card streak">
       <div class="flame ${streak ? '' : 'off'}">🔥</div>
       <div class="grow"><div class="row" style="gap:8px;align-items:baseline"><span class="num">${streak}</span><span class="lbl">${streak === 1 ? 'Tag' : 'Tage'} Streak</span></div>
         <div class="lbl">Rekord: ${plural(st.best || 0, 'Tag', 'Tage')}</div>${hint}</div>
     </section>
-    <section class="goon-wrap">
-      <button class="goon" id="goonBtn" type="button" ${S.busy ? 'disabled' : ''} aria-label="Goon eintragen">GOON<small>eintragen</small><span class="ring"></span></button>
-      <div class="today-count">Heute: <b>${todayCount}×</b> · Insgesamt: <b>${st.total || 0}×</b></div>
-    </section>
-    <section class="card stack"><div class="week">${week}</div></section>
-    ${buddies.length ? `<section class="card row between" data-go="buddies" style="cursor:pointer">
+    <section class="card"><div class="week">${week}</div></section>
+    ${buddies.length ? `<section class="card link row" data-go="buddies">
         <div class="avatars">${buddies.slice(0, 5).map((u) => avatar(profile(u), 'sm')).join('')}</div>
-        <div class="grow small"><b>${buddiesToday} von ${buddies.length}</b> ${buddies.length === 1 ? 'Buddy war' : 'Buddys waren'} heute schon dabei</div><span class="muted">›</span>
-      </section>` : `<section class="card row between" data-go="buddies" style="cursor:pointer"><div class="grow small">Noch allein unterwegs? <b>Füg deine Goon Buddys hinzu</b> 🤝</div><span class="muted">›</span></section>`}
-    ${activeGoals.length ? `<section class="card row between" data-go="goals" style="cursor:pointer"><div class="grow small">🎯 <b>${plural(activeGoals.length, 'aktives Ziel', 'aktive Ziele')}</b> · ${esc(activeGoals[0].title)}${activeGoals.length > 1 ? ' …' : ''}</div><span class="muted">›</span></section>` : ''}
+        <div class="grow small"><b>${buddiesToday} von ${buddies.length}</b> ${buddies.length === 1 ? 'Buddy war' : 'Buddys waren'} heute schon dabei</div><span class="chev">›</span>
+      </section>` : `<section class="card link row" data-go="buddies"><div class="grow small">Noch allein unterwegs? <b>Füg deine Goon Buddys hinzu</b> 🤝</div><span class="chev">›</span></section>`}
+    ${activeGoals.length ? `<section class="card link row" data-go="goals"><div class="grow small">🎯 <b>${plural(activeGoals.length, 'aktives Ziel', 'aktive Ziele')}</b> · ${esc(activeGoals[0].title)}${activeGoals.length > 1 ? ' …' : ''}</div><span class="chev">›</span></section>` : ''}
   `;
 }
 
+function splash(stage) {
+  stage.classList.remove('pop'); void stage.offsetWidth; stage.classList.add('pop');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < 12; i++) {
+    const d = document.createElement('i');
+    d.className = 'goon-drop';
+    d.style.setProperty('--r', `${i * 30 + Math.random() * 18 - 9}deg`);
+    d.style.setProperty('--d', `${11 + Math.random() * 8}px`);
+    d.style.animationDuration = `${.7 + Math.random() * .3}s`;
+    stage.appendChild(d);
+    setTimeout(() => d.remove(), 1000);
+  }
+}
+
 bind.home = () => {
-  $app.querySelectorAll('[data-go]').forEach((el) => el.onclick = () => { S.tab = el.dataset.go; render(); });
-  const btn = document.getElementById('goonBtn');
+  $$('[data-go]', $app).forEach((el) => el.onclick = () => switchTab(el.dataset.go));
+  const btn = $('#goonBtn');
   btn.onclick = async () => {
     if (S.busy) return;
     S.busy = true;
     btn.disabled = true;
-    btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
-    navigator.vibrate?.(30);
+    holdUntil = Date.now() + 1000; // Animation ausspielen lassen, erst danach neu zeichnen
+    splash($('#goonStage'));
+    haptic(30);
     try {
       const before = liveStreak(S.me.stats);
       const { id, stats } = await db.logGoon(S.me, S.goals);
@@ -359,8 +655,8 @@ function viewBuddies() {
     .sort((a, b) => b.s - a.s || (b.p.stats?.total || 0) - (a.p.stats?.total || 0));
 
   const sr = S.search;
-  const results = sr.q.trim().length < 2 ? '' : sr.loading && !sr.results.length ? '<p class="muted small" style="margin:0">Suche …</p>'
-    : !sr.results.length ? '<p class="muted small" style="margin:0">Niemanden gefunden.</p>'
+  const results = sr.q.trim().length < 2 ? '' : sr.loading && !sr.results.length ? '<p class="muted small">Suche …</p>'
+    : !sr.results.length ? '<p class="muted small">Niemanden gefunden.</p>'
     : `<div class="list">${sr.results.map((p) => {
       const rel = relationTo(p.uid);
       const action = { none: `<button class="btn sm" data-req="${p.uid}">Anfragen</button>`, sent: '<span class="badge">Angefragt</span>', received: `<button class="btn sm" data-accept="${p.uid}">Annehmen</button>`, buddy: '<span class="badge ok">Buddy ✓</span>' }[rel];
@@ -368,24 +664,24 @@ function viewBuddies() {
     }).join('')}</div>`;
 
   return `
-    <div class="topbar"><h2>Goon Buddys</h2></div>
+    ${header('Gemeinsam', 'Goon Buddys')}
     <section class="card stack">
       <input class="input" id="search" type="search" placeholder="Benutzername suchen …" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(sr.q)}">
       ${results}
     </section>
-    ${incoming.length ? `<div class="section-title">Anfragen an dich</div><section class="card list">${incoming.map((u) => `
+    ${incoming.length ? `<h2 class="section-title">Anfragen an dich</h2><section class="card list">${incoming.map((u) => `
       <div class="item">${avatar(profile(u))}<div class="grow"><div class="name">@${esc(profile(u).username)}</div><div class="sub">möchte dein Goon Buddy sein</div></div>
       <button class="btn sm" data-accept="${u}">Annehmen</button><button class="btn sm ghost" data-remove="${u}" data-kind="decline" aria-label="Ablehnen">✕</button></div>`).join('')}</section>` : ''}
-    <div class="section-title">Rangliste</div>
+    <h2 class="section-title">Rangliste</h2>
     <section class="card list">
-      ${board.map((b, i) => `<div class="item"><span class="rank">${i + 1}</span>${avatar(b.p)}
+      ${board.map((b, i) => `<div class="item ${b.u === me ? 'me' : ''}"><span class="rank">${i + 1}</span>${avatar(b.p)}
         <div class="grow"><div class="name">${b.u === me ? 'Du' : '@' + esc(b.p.username)}</div>
           <div class="sub">${b.p.stats?.lastDay === today ? '✓ heute dabei' : 'zuletzt ' + ago(b.p.stats?.lastGoonAt)} · ${b.p.stats?.total || 0}× gesamt</div></div>
         <span class="badge flame">🔥 ${b.s}</span>
         ${b.u === me ? '' : `<button class="btn sm link" data-remove="${b.u}" data-kind="remove" aria-label="Buddy entfernen">⋯</button>`}</div>`).join('')}
       ${board.length === 1 ? '<div class="empty"><span class="big">🫂</span>Such oben nach dem Benutzernamen deiner Freunde und schick ihnen eine Anfrage.</div>' : ''}
     </section>
-    ${outgoing.length ? `<div class="section-title">Gesendete Anfragen</div><section class="card list">${outgoing.map((u) => `
+    ${outgoing.length ? `<h2 class="section-title">Gesendete Anfragen</h2><section class="card list">${outgoing.map((u) => `
       <div class="item">${avatar(profile(u))}<div class="grow"><div class="name">@${esc(profile(u).username)}</div><div class="sub">wartet auf Antwort</div></div>
       <button class="btn sm ghost" data-remove="${u}" data-kind="cancel">Zurückziehen</button></div>`).join('')}</section>` : ''}
   `;
@@ -393,7 +689,7 @@ function viewBuddies() {
 
 let searchTimer;
 bind.buddies = () => {
-  const input = document.getElementById('search');
+  const input = $('#search');
   input.oninput = () => {
     S.search.q = input.value;
     clearTimeout(searchTimer);
@@ -407,15 +703,15 @@ bind.buddies = () => {
       } catch (e) { console.error(e); S.search.loading = false; render(); }
     }, 250);
   };
-  $app.querySelectorAll('[data-req]').forEach((b) => b.onclick = async () => {
+  $$('[data-req]', $app).forEach((b) => b.onclick = async () => {
     b.disabled = true;
     try { await db.requestBuddy(S.user.uid, b.dataset.req); toast('Anfrage gesendet 📨'); } catch (e) { console.error(e); toast('Anfrage konnte nicht gesendet werden.'); b.disabled = false; }
   });
-  $app.querySelectorAll('[data-accept]').forEach((b) => b.onclick = async () => {
+  $$('[data-accept]', $app).forEach((b) => b.onclick = async () => {
     b.disabled = true;
     try { await db.acceptBuddy(S.user.uid, b.dataset.accept); toast('Ihr seid jetzt Goon Buddys 🤝'); } catch (e) { console.error(e); toast('Das hat nicht geklappt.'); b.disabled = false; }
   });
-  $app.querySelectorAll('[data-remove]').forEach((b) => b.onclick = async () => {
+  $$('[data-remove]', $app).forEach((b) => b.onclick = async () => {
     const uid = b.dataset.remove; const kind = b.dataset.kind;
     if (kind === 'remove' && !(await confirmDialog('Buddy entfernen?', `Möchtest du @${profile(uid).username} wirklich als Buddy entfernen?`, 'Entfernen', true))) return;
     try { await db.removeBuddy(S.user.uid, uid); toast({ decline: 'Anfrage abgelehnt', cancel: 'Anfrage zurückgezogen', remove: 'Buddy entfernt' }[kind]); } catch (e) { console.error(e); toast('Das hat nicht geklappt.'); }
@@ -429,10 +725,10 @@ function viewGoals() {
   const active = list.filter((x) => x.st.state === 'active');
   const past = list.filter((x) => x.st.state !== 'active');
   return `
-    <div class="topbar"><h2>Goon-Ziele</h2><button class="btn sm" id="newGoal">＋ Neues Ziel</button></div>
+    ${header('Gemeinsam', 'Goon-Ziele', '<button class="btn sm" id="newGoal">＋ Neues Ziel</button>')}
     ${!list.length ? `<section class="card empty"><span class="big">🎯</span>Noch keine Ziele. Leg ein Ziel an und erreicht es gemeinsam mit euren Buddys!</section>` : ''}
     ${active.map(goalCard).join('')}
-    ${past.length ? `<div class="section-title">Abgeschlossen</div>${past.map(goalCard).join('')}` : ''}
+    ${past.length ? `<h2 class="section-title">Abgeschlossen</h2>${past.map(goalCard).join('')}` : ''}
   `;
 }
 
@@ -468,14 +764,14 @@ function goalCard({ g, st }) {
 }
 
 bind.goals = () => {
-  document.getElementById('newGoal').onclick = openGoalDialog;
-  $app.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
+  $('#newGoal').onclick = openGoalDialog;
+  $$('[data-del]', $app).forEach((b) => b.onclick = async () => {
     const g = S.goals.find((x) => x.id === b.dataset.del);
     if (await confirmDialog('Ziel löschen?', `„${g.title}“ wird für alle Teilnehmer gelöscht.`, 'Löschen', true)) {
       try { await db.deleteGoal(g.id); toast('Ziel gelöscht'); } catch (e) { console.error(e); toast('Das hat nicht geklappt.'); }
     }
   });
-  $app.querySelectorAll('[data-leave]').forEach((b) => b.onclick = async () => {
+  $$('[data-leave]', $app).forEach((b) => b.onclick = async () => {
     const g = S.goals.find((x) => x.id === b.dataset.leave);
     if (await confirmDialog('Ziel verlassen?', `Du verlässt „${g.title}“. Deine bisherigen Einträge bleiben im Ziel.`, 'Verlassen', true)) {
       try { await db.leaveGoal(g.id, S.user.uid); toast('Ziel verlassen'); } catch (e) { console.error(e); toast('Das hat nicht geklappt.'); }
@@ -490,27 +786,27 @@ function openGoalDialog() {
     const count = f.type === 'count';
     $dialog.innerHTML = `<form class="dlg" id="goalForm" novalidate>
       <h3>Neues Goon-Ziel</h3>
-      <div class="seg"><button type="button" data-type="count" class="${count ? 'on' : ''}">🔢 Anzahl</button><button type="button" data-type="streak" class="${count ? '' : 'on'}">🔥 Streak</button></div>
-      <p class="muted small" style="margin:0">${count ? 'Alle Goons der Teilnehmer zählen zusammen. Schafft ihr die Zahl im Zeitraum?' : 'Jeder Teilnehmer muss jeden Tag mindestens einmal eintragen. Fällt einer aus, ist das Ziel verpasst.'}</p>
-      <label class="field">Name<input class="input" name="title" maxlength="60" placeholder="${count ? 'z. B. 50 Goons diese Woche' : 'z. B. Eine Woche durchziehen'}" value="${esc(f.title)}"></label>
-      ${count ? `<label class="field">Gemeinsame Anzahl<input class="input" name="target" type="number" min="1" max="10000" inputmode="numeric" value="${f.target}"></label>` : ''}
-      <div class="field">${count ? 'Zeitraum' : 'Wie viele Tage am Stück?'}
+      ${seg([['count', '🔢 Anzahl'], ['streak', '🔥 Streak']], f.type, 'type')}
+      <p class="muted small">${count ? 'Alle Goons der Teilnehmer zählen zusammen. Schafft ihr die Zahl im Zeitraum?' : 'Jeder Teilnehmer muss jeden Tag mindestens einmal eintragen. Fällt einer aus, ist das Ziel verpasst.'}</p>
+      <label class="field"><span>Name</span><input class="input" name="title" maxlength="60" placeholder="${count ? 'z. B. 50 Goons diese Woche' : 'z. B. Eine Woche durchziehen'}" value="${esc(f.title)}"></label>
+      ${count ? `<label class="field"><span>Gemeinsame Anzahl</span><input class="input" name="target" type="number" min="1" max="10000" inputmode="numeric" value="${f.target}"></label>` : ''}
+      <div class="stack" style="gap:8px"><span class="field-label">${count ? 'Zeitraum' : 'Wie viele Tage am Stück?'}</span>
         <div class="chips">${[3, 7, 14, 30].map((d) => `<button type="button" class="chip ${f.days === d ? 'on' : ''}" data-days="${d}">${d} Tage</button>`).join('')}</div></div>
-      <div class="field">Mit wem?
+      <div class="stack" style="gap:8px"><span class="field-label">Mit wem?</span>
         ${buddies.length ? `<div class="chips">${buddies.map((u) => `<button type="button" class="chip ${f.members.has(u) ? 'on' : ''}" data-member="${u}">@${esc(profile(u).username)}</button>`).join('')}</div>`
-          : '<span class="small">Du hast noch keine Buddys. Du kannst das Ziel auch erstmal allein starten.</span>'}</div>
+          : '<span class="small muted">Du hast noch keine Buddys. Du kannst das Ziel auch erstmal allein starten.</span>'}</div>
       <div class="err" id="goalErr"></div>
       <div class="actions"><button type="button" class="btn ghost" id="cancel">Abbrechen</button><button class="btn" type="submit">Ziel starten</button></div>
     </form>`;
-    const form = $dialog.querySelector('form');
+    const form = $('form', $dialog);
     const keep = () => { f.title = form.title.value; if (form.target) f.target = Number(form.target.value); };
-    form.querySelectorAll('[data-type]').forEach((b) => b.onclick = () => { keep(); f.type = b.dataset.type; draw(); });
-    form.querySelectorAll('[data-days]').forEach((b) => b.onclick = () => { keep(); f.days = Number(b.dataset.days); draw(); });
-    form.querySelectorAll('[data-member]').forEach((b) => b.onclick = () => { keep(); const u = b.dataset.member; f.members.has(u) ? f.members.delete(u) : f.members.add(u); draw(); });
-    form.querySelector('#cancel').onclick = () => $dialog.close();
+    bindSeg(form, 'type', (v) => { keep(); f.type = v; draw(); });
+    $$('[data-days]', form).forEach((b) => b.onclick = () => { keep(); f.days = Number(b.dataset.days); draw(); });
+    $$('[data-member]', form).forEach((b) => b.onclick = () => { keep(); const u = b.dataset.member; f.members.has(u) ? f.members.delete(u) : f.members.add(u); draw(); });
+    $('#cancel', form).onclick = () => $dialog.close();
     form.onsubmit = async (e) => {
       e.preventDefault(); keep();
-      const err = form.querySelector('#goalErr');
+      const err = $('#goalErr', form);
       const target = count ? Math.round(f.target) : f.days;
       if (count && !(target >= 1 && target <= 10000)) { err.textContent = 'Bitte gib eine Anzahl zwischen 1 und 10.000 ein.'; return; }
       const title = f.title.trim() || (count ? `${target} Goons in ${f.days} Tagen` : `${f.days} Tage Streak`);
@@ -551,28 +847,40 @@ function viewProfile() {
   }).join('');
 
   return `
-    <div class="topbar"><h2>Profil</h2></div>
-    <section class="card row">${avatar(S.me)}<div class="grow"><div class="name" style="font-weight:700">@${esc(S.me.username)}</div><div class="muted small">${esc(S.user.email || '')}</div></div></section>
+    ${header('Du', 'Profil')}
+    <section class="card row">${avatar(S.me, 'lg')}<div class="grow"><div class="name" style="font-weight:750;font-size:18px">@${esc(S.me.username)}</div><div class="muted small">${esc(S.user.email || '')}</div></div></section>
     <section class="stats">
-      <div class="stat"><b>🔥 ${liveStreak(st, today)}</b><span>Aktuelle Streak</span></div>
-      <div class="stat"><b>🏆 ${st.best || 0}</b><span>Längste Streak</span></div>
-      <div class="stat"><b>${st.total || 0}</b><span>Goons insgesamt</span></div>
-      <div class="stat"><b>${thisWeek}</b><span>Letzte 7 Tage</span></div>
+      <div class="card stat"><b>🔥 ${liveStreak(st, today)}</b><span>Aktuelle Streak</span></div>
+      <div class="card stat"><b>🏆 ${st.best || 0}</b><span>Längste Streak</span></div>
+      <div class="card stat"><b>${st.total || 0}</b><span>Goons insgesamt</span></div>
+      <div class="card stat"><b>${thisWeek}</b><span>Letzte 7 Tage</span></div>
     </section>
     <section class="card stack"><div class="row between"><b>Verlauf</b><span class="muted small">${plural(activeDays, 'aktiver Tag', 'aktive Tage')}</span></div><div class="heat">${cells}</div></section>
+
+    <h2 class="section-title">Darstellung</h2>
+    ${seg([['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']], LS.get('theme', 'auto'), 'theme')}
+    <span class="field-label">Farbschema</span>
+    ${paletteHtml()}
+
+    <h2 class="section-title">App</h2>
     <section class="card stack">
       <button class="btn ghost block" id="install" ${installPrompt ? '' : 'hidden'}>📲 App installieren</button>
-      <p class="muted small" style="margin:0">Tipp: Auf dem iPhone in Safari auf „Teilen“ → „Zum Home-Bildschirm“ tippen, dann startet CleverGoon wie eine richtige App.</p>
+      <p class="muted small">Tipp: Auf dem iPhone in Safari auf „Teilen“ → „Zum Home-Bildschirm“ tippen, dann startet CleverGoon wie eine richtige App.</p>
       <button class="btn danger block" id="logout">Abmelden</button>
     </section>
   `;
 }
 
 bind.profile = () => {
-  document.getElementById('logout').onclick = async () => {
+  $('#logout').onclick = async () => {
     if (await confirmDialog('Abmelden?', 'Du kannst dich jederzeit wieder anmelden.', 'Abmelden')) db.signOut();
   };
-  document.getElementById('install').onclick = async () => { installPrompt?.prompt(); installPrompt = null; render(); };
+  $('#install').onclick = async () => { installPrompt?.prompt(); installPrompt = null; render(); };
+  bindSeg($app, 'theme', (v) => { LS.set('theme', v); applyTheme(); render(); });
+  $$('[data-palette]', $app).forEach((b) => b.onclick = () => { haptic(8); LS.set('palette', b.dataset.palette); applyPalette(); render(); });
+  const custom = $('#palCustom');
+  custom.oninput = () => { LS.set('accentCustom', custom.value); LS.set('palette', 'custom'); applyPalette(); };
+  custom.onchange = () => render();
 };
 
 let installPrompt = null;
@@ -580,8 +888,9 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installProm
 
 // Um Mitternacht (bzw. beim Zurückkehren in die App) neu zeichnen, damit „heute“ stimmt
 let lastDay = dayKey();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && dayKey() !== lastDay) { lastDay = dayKey(); render(); } });
-setInterval(() => { if (dayKey() !== lastDay) { lastDay = dayKey(); render(); } }, 60000);
+const newDay = () => { if (dayKey() !== lastDay) { lastDay = dayKey(); applyPalette(); render(); } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
+setInterval(newDay, 60000);
 
 if ('serviceWorker' in navigator && !EMU) navigator.serviceWorker.register('sw.js').catch(() => {});
 

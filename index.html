@@ -5,22 +5,56 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>CleverGoon</title>
   <meta name="description" content="Ein Knopf, deine Streak, deine Goon Buddys.">
-  <meta name="theme-color" content="#14101f">
+  <meta name="theme-color" content="#eef5f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#060b0e" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CleverGoon">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/favicon.png" type="image/png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Handys (iPhone, Android-Handys) erkennen: Navigationsleiste bleibt unten.
+    // Android-Tablets schicken kein „Mobile“ mit und bekommen die Leiste rechts.
+    if (/iPhone|iPod|Android.+Mobile|Mobile.+Android/i.test(navigator.userAgent)) document.documentElement.classList.add('phone-ua');
+    // Sofort (vor dem ersten Bild): Hell/Dunkel und Farbschema übernehmen – kein Aufblitzen falscher Farben
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('cg.theme') || '"auto"');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+        var c = JSON.parse(localStorage.getItem('cg.colors') || 'null');
+        if (c) for (var k in c) document.documentElement.style.setProperty(k, c[k]);
+      } catch (e) { /* Standardfarben */ }
+    })();
+  </script>
+  <link rel="icon" href="icons/favicon.png?v=2" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
+  <link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
-  <div id="app">
-    <div class="splash"><img src="icons/logo.png" alt="" width="72" height="72"><p>CleverGoon lädt …</p></div>
+  <!-- Farbiger Hintergrund – damit das Glas etwas zum Brechen hat -->
+  <div class="backdrop" aria-hidden="true">
+    <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="blob b4"></span>
   </div>
+
+  <!-- SVG-Filter für die Lichtbrechung der Glas-Linse (nur Chromium kann das als backdrop-filter) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="lg-refract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="7" result="noise"/>
+      <feGaussianBlur in="noise" stdDeviation="2" result="soft"/>
+      <feDisplacementMap in="SourceGraphic" in2="soft" scale="38" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+
+  <main id="app"></main>
+
+  <div class="dock" id="dock" hidden>
+    <nav class="tabbar glass" id="tabbar" aria-label="Navigation">
+      <div class="lens" id="lens" aria-hidden="true"><div class="lens-glass"></div></div>
+    </nav>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="dialog"></dialog>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=3"></script>
 </body>
 </html>
