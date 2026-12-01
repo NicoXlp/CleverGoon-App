@@ -2212,7 +2212,7 @@ function monthCal(perDay, today, o = {}) {
     const n = perDay[key] || 0;
     const hz = perH[key] || 0;
     total += n; if (n) active++; hMonth += hz;
-    const hzTag = hz ? `<i class="cal-hz" title="${plural(hz, 'Horny-Moment', 'Horny-Momente')}">🥵${hz > 1 ? hz : ''}</i>` : '';
+    const hzTag = hz ? `<i class="cal-hz ${hz > 1 ? 'n' : ''}" title="${plural(hz, 'Horny-Moment', 'Horny-Momente')}">${hz > 1 ? hz : ''}</i>` : '';
     // Pausentag: kein Eintrag, nach der ersten Goon-Session und nicht in der Zukunft
     const pause = !n && firstDay && key > firstDay && key <= today;
     if (pause) { run++; bestRun = Math.max(bestRun, run); } else if (key <= today) run = 0;
@@ -2230,8 +2230,8 @@ function monthCal(perDay, today, o = {}) {
       <button type="button" class="cal-nav" data-${navAttr}="1" data-m="${m}" aria-label="Nächster Monat" ${m >= cur ? 'disabled' : ''}>›</button>
     </div>
     <div class="cal-grid">${WD_SHORT.map((d) => `<span class="cal-wd">${d}</span>`).join('')}${'<span></span>'.repeat(lead)}${days.join('')}</div>
-    <div class="cal-foot"><span class="cal-leg"><i class="s"></i>Goon-Session</span><span class="cal-leg"><i class="p"></i>Pause</span><span class="cal-leg">🥵 Horny</span>
-      <span class="cal-hsum">🥵 ${plural(hMonth, 'Horny-Moment', 'Horny-Momente')} im Monat</span>
+    <div class="cal-foot"><span class="cal-leg"><i class="s"></i>Goon-Session</span><span class="cal-leg"><i class="p"></i>Pause</span><span class="cal-leg"><i class="h"></i>Horny</span>
+      <span class="cal-hsum"><i class="h"></i>${plural(hMonth, 'Horny-Moment', 'Horny-Momente')} im Monat</span>
       <span class="cal-best">🌿 Längste Pause: <b>${plural(bestRun, 'Tag', 'Tage')}</b></span></div>
   </div>`;
 }

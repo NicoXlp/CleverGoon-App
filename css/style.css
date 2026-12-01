@@ -1132,8 +1132,15 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 .horny-btn b { margin-left: 2px; padding: 2px 8px; border-radius: 999px; font-size: 12.5px; background: color-mix(in srgb, #ff6b4a 22%, transparent); color: color-mix(in srgb, #ff6b4a 80%, var(--text)); }
 .horny-btn.pop > span { animation: hornyPop .5s var(--spring); }
 @keyframes hornyPop { 30% { transform: scale(1.45) rotate(-10deg); } 60% { transform: scale(.9) rotate(6deg); } }
-.cal-hz { position: absolute; bottom: 1px; right: 2px; font-style: normal; font-size: 9px; line-height: 1; }
-.cal-hsum { width: 100%; }
+.cal { --horny: #ff9f1c; }
+/* Horny-Momente: oranger Punkt unten rechts im Tag, bei mehreren mit Zahl */
+.cal-hz { position: absolute; bottom: 4px; right: 4px; width: 8px; height: 8px; border-radius: 999px; background: var(--horny);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--bg) 70%, transparent); font-style: normal; }
+.cal-hz.n { width: auto; min-width: 13px; height: 13px; padding: 0 3px; bottom: 3px; right: 3px; display: grid; place-items: center;
+  font-size: 9px; font-weight: 800; line-height: 1; color: #2b1600; }
+.cal-leg i.h, .cal-hsum i.h { background: var(--horny); }
+.cal-hsum { width: 100%; display: inline-flex; align-items: center; gap: 5px; }
+.cal-hsum i.h { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex: none; }
 .bp-horny { margin-bottom: 4px; }
 
 /* Profil eines Buddys: privat gestellte Statistik, Verlauf */
