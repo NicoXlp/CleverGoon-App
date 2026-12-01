@@ -1,7 +1,7 @@
 // Service Worker: Offline-Cache, damit CleverGoon auch ohne Netz startet
-const CACHE = 'clevergoon-v62';
+const CACHE = 'clevergoon-v64';
 const ASSETS = [
-  './', './index.html', './css/style.css', './js/app.js', './js/db.js', './js/logic.js', './js/config.js', './js/compat.js', './js/news.js', './js/video.js',
+  './', './index.html', './css/style.css', './js/app.js', './js/db.js', './js/logic.js', './js/config.js', './js/compat.js', './js/news.js', './js/chat.js', './js/media.js', './css/chat.css', './js/video.js',
   './manifest.webmanifest', './icons/logo.png', './icons/favicon.png', './icons/favicon-32.png', './icons/favicon-16.png', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 
@@ -47,8 +47,9 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil((async () => {
+    const tab = e.notification.data?.tab || '';
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (all[0]) { await all[0].focus().catch(() => {}); return; }
-    await self.clients.openWindow(new URL('./', self.registration.scope).href);
+    if (all[0]) { await all[0].focus().catch(() => {}); all[0].postMessage({ type: 'open', tab }); return; }
+    await self.clients.openWindow(new URL(tab ? `./?open=${encodeURIComponent(tab)}` : './', self.registration.scope).href);
   })());
 });

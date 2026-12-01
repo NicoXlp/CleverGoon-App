@@ -2,6 +2,7 @@
 //
 // POST /notify  { event: { title, body, tag } }
 //   Authorization: Bearer <Firebase-ID-Token des Absenders>
+// POST /dm  { to, title, body, tag }  – Privatchat: Mitteilung an genau einen bestätigten Buddy
 // POST /feedback  { id }  – Wünsche & Anregungen: neue Meldung → zuständige Person,
 //   neuer Status → meldende Person. Der Text wird aus der Meldung selbst gebaut, nicht vom Absender.
 //
@@ -56,7 +57,7 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/') return json({ ok: true, service: 'clevergoon-push' }, 200, cors);
-    if (request.method !== 'POST' || (url.pathname !== '/notify' && url.pathname !== '/feedback')) return json({ error: 'not found' }, 404, cors);
+    if (request.method !== 'POST' || !['/notify', '/feedback', '/dm'].includes(url.pathname)) return json({ error: 'not found' }, 404, cors);
 
     const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     const uid = uidFromToken(token);
@@ -83,6 +84,20 @@ export default {
         } catch (e) { stats.failed++; console.log('Push-Fehler', e?.message); }
       }));
     };
+
+    if (url.pathname === '/dm') {
+      const to = String(input?.to || '');
+      if (!/^[A-Za-z0-9]{1,128}$/.test(to) || to === uid || !input?.title) return json({ error: 'bad request' }, 400, cors);
+      // Nur an bestätigte Buddys (Freundschaft mit der Anmeldung des Absenders lesen)
+      const fid = uid < to ? `${uid}_${to}` : `${to}_${uid}`;
+      const fr = await fetchImpl(`${root}/friendships/${fid}`, { headers: auth });
+      if (fr.status === 401 || fr.status === 403) return json({ error: 'unauthorized' }, 401, cors);
+      const f = fr.ok ? fromFields((await fr.json()).fields || {}) : null;
+      if (!f || f.status !== 'accepted') return json({ error: 'not a buddy' }, 403, cors);
+      const dm = { title: String(input.title).slice(0, 120), body: String(input.body || '').slice(0, 240), tag: String(input.tag || '').slice(0, 80), tab: `chat:${uid}` };
+      await sendTo(to, dm, (sub) => sub.prefs?.dm !== false);
+      return json({ ok: true, ...stats }, 200, cors);
+    }
 
     if (url.pathname === '/feedback') {
       const id = String(input?.id || '');

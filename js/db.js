@@ -568,7 +568,7 @@ export async function savePushSub(uid, sub, prefs = {}) {
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch { /* Standard */ }
   await fs.setDoc(subRef(uid, id), {
     endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, at: Date.now(), ua: navigator.userAgent.slice(0, 120),
-    tz: tz.slice(0, 64), prefs: { buddies: prefs.buddies !== false, news: prefs.news !== false, streak: prefs.streak !== false },
+    tz: tz.slice(0, 64), prefs: { buddies: prefs.buddies !== false, news: prefs.news !== false, streak: prefs.streak !== false, dm: prefs.dm !== false },
   });
   return id;
 }
@@ -598,3 +598,47 @@ export async function addFeedback(me, { kind, title, text }) {
 }
 export const updateFeedback = async (id, patch) => { await ready; return fs.updateDoc(fs.doc(db, 'feedback', id), patch); };
 export const deleteFeedback = async (id) => { await ready; return fs.deleteDoc(fs.doc(db, 'feedback', id)); };
+
+// ─── Privatchats ────────────────────────────────────────────────────────────
+// messages/{id}: { members: [a, b] (sortiert), author, to, createdAt, read, text, sticker?, voice?, media?, help?, … }
+// chatChunks/{medienId_i}: Fotos/Videos in Stücken (Base64), chatAudio/{id}: Sprachnachrichten,
+// users/{uid}/stickers/{id}: eigene Sticker. Lesen dürfen nur die beiden Chatpartner (Regeln).
+const CHAT_COL = { messages: 'messages', chunks: 'chatChunks', audio: 'chatAudio' };
+export function chatStore(uid) {
+  const st = { peer: null, once: false };
+  const col = (c) => (c === 'stickers' ? fs.collection(db, 'users', uid, 'stickers') : fs.collection(db, CHAT_COL[c]));
+  const ref = (c, id) => (c === 'stickers' ? fs.doc(db, 'users', uid, 'stickers', id) : fs.doc(db, CHAT_COL[c], id));
+  const clean = (o) => JSON.parse(JSON.stringify(o));
+  // Medien und Sprachnachrichten gehören zu genau einem Chat (beide Partner dürfen sie lesen)
+  const extra = (c) => (c === 'chunks' || c === 'audio'
+    ? { members: [uid, st.peer].sort(), ...(c === 'chunks' && st.once ? { once: true } : {}) } : {});
+  return Object.assign(st, {
+    subscribe(c, f) {
+      let stop = () => {};
+      ready.then(() => {
+        const src = c === 'messages' ? fs.query(col(c), fs.where('members', 'array-contains', uid)) : col(c);
+        stop = fs.onSnapshot(src, { includeMetadataChanges: true },
+          (snap) => f(snap.docs.map((d) => ({ ...d.data(), id: d.id })), { fromCache: snap.metadata.fromCache }),
+          (err) => console.error('Chat', c, err));
+      });
+      return () => stop();
+    },
+    async get(c, id) { await ready; const s = await fs.getDoc(ref(c, id)); return s.exists() ? { ...s.data(), id } : null; },
+    async add(c, obj) { await ready; const id = obj.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)); await fs.setDoc(ref(c, id), clean({ ...obj, ...extra(c), id })); return id; },
+    async set(c, id, obj) { await ready; await fs.setDoc(ref(c, id), clean({ ...obj, ...extra(c), id })); },
+    async update(c, id, fn) {
+      await ready;
+      const r = ref(c, id);
+      const snap = await fs.getDoc(r);
+      if (!snap.exists()) return;
+      const next = clean({ ...fn(snap.data()), id });
+      // nur geänderte Felder schreiben (die Regeln erlauben je nach Person nur bestimmte Felder)
+      const cur = snap.data(), patch = {};
+      for (const k of new Set([...Object.keys(cur), ...Object.keys(next)])) {
+        if (JSON.stringify(cur[k]) !== JSON.stringify(next[k])) patch[k] = k in next ? next[k] : fs.deleteField();
+      }
+      if (Object.keys(patch).length) await fs.updateDoc(r, patch);
+    },
+    async remove(c, id) { await ready; await fs.deleteDoc(ref(c, id)); },
+  });
+}

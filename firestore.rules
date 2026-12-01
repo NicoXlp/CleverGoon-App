@@ -40,6 +40,11 @@ service cloud.firestore {
       match /goons/{goonId} {
         allow read, write: if isMe(uid);
       }
+      // Eigene Sticker: nur für einen selbst
+      match /stickers/{sid} {
+        allow read, delete: if isMe(uid);
+        allow create, update: if isMe(uid) && request.resource.data.data is string && request.resource.data.data.size() < 400000;
+      }
       // Horny-Momente (horny, aber nicht gegoont): man selbst; bestätigte Buddys nur, wenn sichtbar (pub)
       match /horny/{hid} {
         allow read: if isMe(uid) || (isFriend(uid) && resource.data.pub == true && !statsHidden(uid));
@@ -161,6 +166,37 @@ service cloud.firestore {
           && request.resource.data.data is bytes && request.resource.data.data.size() <= 950000;
         allow delete: if signedIn() && videoExists() && videoMeta().uid == request.auth.uid;
       }
+    }
+
+    // ═══ Privatchats: nur zwischen bestätigten Buddys, lesen nur die beiden ═══
+    function chatOk(m) {
+      return m is list && m.size() == 2 && request.auth.uid in m && m[0] < m[1]
+        && isFriend(m[0] == request.auth.uid ? m[1] : m[0]);
+    }
+    match /messages/{mid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && request.resource.data.author == request.auth.uid
+        && chatOk(request.resource.data.members)
+        && request.resource.data.to in request.resource.data.members && request.resource.data.to != request.auth.uid
+        && (!('text' in request.resource.data) || (request.resource.data.text is string && request.resource.data.text.size() <= 2000));
+      // Gelesen, Reaktionen, „gehört“ bei Sprachnachrichten und „angesehen“ bei der Goon-Hilfe
+      allow update: if signedIn() && request.auth.uid in resource.data.members
+        && changed().hasOnly(['read', 'readAt', 'reactions', 'voice', 'viewedAt', 'helpDone']);
+      allow delete: if signedIn() && resource.data.author == request.auth.uid;
+    }
+    // Fotos/Videos in Stücken; Einmal-Medien (Goon-Hilfe) darf auch der Empfänger löschen
+    match /chatChunks/{cid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && request.resource.data.author == request.auth.uid && chatOk(request.resource.data.members)
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      allow delete: if signedIn() && (resource.data.author == request.auth.uid
+        || (resource.data.get('once', false) == true && request.auth.uid in resource.data.members));
+    }
+    match /chatAudio/{aid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && request.resource.data.author == request.auth.uid && chatOk(request.resource.data.members)
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      allow delete: if signedIn() && resource.data.author == request.auth.uid;
     }
 
     // Push-Abos: schreiben nur man selbst; lesen man selbst und bestätigte Buddys

@@ -7,6 +7,7 @@ const FEEDBACK_OWNER = String(CONFIG_FILE.FEEDBACK_OWNER || '').toLowerCase();
 const PUSH_WORKER_URL = CONFIG_FILE.PUSH_WORKER_URL ?? null;
 import * as db from './db.js';
 import { NEWS } from './news.js';
+import { initChat, stopChat, syncMembers, openChat, openChatList, unreadCount } from './chat.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText, VIDEO_MAX_SEC } from './video.js';
 import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, validUsername, livePause, longestPause } from './logic.js';
 
@@ -512,7 +513,7 @@ async function start() {
   }
   db.onAuth((user) => {
     closeDialog();
-    unsubs.forEach((u) => u()); unsubs = [];
+    unsubs.forEach((u) => u()); unsubs = []; stopChat();
     unwatchProfiles(); unwatchPresence(); watchedUids = ''; dataStarted = false; S.feedback = []; S.horny = [];
     // Derselbe Nutzer wie im gespeicherten Stand: Anzeige stehen lassen, nur die Live-Daten anschließen
     const same = user && S.fromSnapshot && S.user?.uid === user.uid;
@@ -537,6 +538,17 @@ function startData() {
   if (!S.live || dataStarted) return;
   dataStarted = true;
   const uid = S.user.uid;
+  initChat({
+    uid, store: db.chatStore(uid), toast: (m) => toast(m),
+    buddies: () => acceptedBuddies(),
+    nameFor: (id) => (id === uid ? dn(S.me) : dn(profile(id))),
+    myName: () => S.me?.displayName || '@' + (S.me?.username || ''),
+    avatarFor: (id, px) => `<span class="dm-av" style="--s:${px}px">${avatar(id === uid ? S.me : profile(id))}</span>`,
+    presenceText: (id) => (id === uid ? '' : presenceText(id)),
+    sendDmPush,
+    onChange: () => { syncTabbar(); if (S.tab === 'buddies') render(); },
+  });
+  setTimeout(() => openPending(), 500);
   setTimeout(() => openPendingBuddy(), 300);
   beat(true);
   refreshPush();
@@ -562,7 +574,7 @@ function syncProfiles() {
   if (key === watchedUids) return;
   watchedUids = key;
   unwatchProfiles(); unwatchPresence();
-  unwatchProfiles = db.watchUsers(uids, (p) => { S.profiles = p; render(); });
+  unwatchProfiles = db.watchUsers(uids, (p) => { S.profiles = p; syncMembers(); render(); });
   unwatchPresence = db.watchPresence(uids, (p) => { S.presence = p; render(); });
 }
 
@@ -886,7 +898,7 @@ function buildTabbar() {
     if (!dragging && (!placed || lensKey !== `${ai}|${len()}|${vert()}`)) placeLens(ai, placed);
     placed = true;
     // offene Buddy-Anfragen als roter Punkt
-    const incoming = S.friendships.filter((f) => f.status === 'pending' && f.requestedBy !== S.user.uid).length;
+    const incoming = S.friendships.filter((f) => f.status === 'pending' && f.requestedBy !== S.user.uid).length + unreadCount();
     const tb = tabs()[1];
     let b = $('.badge-dot', tb);
     if (incoming) { if (!b) { b = document.createElement('i'); b.className = 'badge-dot'; tb.appendChild(b); } b.textContent = incoming; } else b?.remove();
@@ -1449,7 +1461,7 @@ const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.p
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const pushOn = () => LS.get('pushOn', false) && pushSupported() && Notification.permission === 'granted';
 /** Welche Mitteilungen dieses Gerät bekommen möchte (wie im Vermietertagebuch einzeln abschaltbar) */
-const pushPrefs = () => ({ buddies: true, news: true, streak: true, ...LS.get('pushPrefs', {}) });
+const pushPrefs = () => ({ buddies: true, news: true, streak: true, dm: true, ...LS.get('pushPrefs', {}) });
 function b64uToBytes(s) {
   const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
   return Uint8Array.from(b, (c) => c.charCodeAt(0));
@@ -1634,6 +1646,27 @@ function openFeedbackList() {
   openDialog();
 }
 
+/** Chat-Mitteilung an genau einen Buddy (Privatchat) */
+async function sendDmPush({ to, title, body, tag }) {
+  if (!PUSH_WORKER_URL || !S.live || EMU) return;
+  try {
+    const token = await db.idToken();
+    if (!token) return;
+    await fetch(PUSH_WORKER_URL + '/dm', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ to, title, body, tag }) });
+  } catch (e) { console.warn('Push senden', e); }
+}
+/** Aus einer Mitteilung geöffnet: Chat bzw. Reiter zeigen */
+let pendingOpen = null;
+try { const u = new URL(location.href); const o = u.searchParams.get('open'); if (o) { pendingOpen = o; u.searchParams.delete('open'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } } catch { /* egal */ }
+function openPending(tab = pendingOpen) {
+  if (!tab) return;
+  if (!S.me || !dataStarted) { pendingOpen = tab; return; }
+  pendingOpen = null;
+  if (tab.startsWith('chat:')) { const id = tab.slice(5); if (acceptedBuddies().includes(id)) { closeDialog(); openChat(id); } }
+  else if (['home', 'buddies', 'goals', 'profile'].includes(tab)) switchTab(tab);
+}
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open') openPending(e.data.tab); });
+
 async function sendBuddyPush(event) {
   if (!PUSH_WORKER_URL || !S.live || EMU) return;
   try {
@@ -1677,7 +1710,7 @@ function viewBuddies() {
     : (a, b) => b.s - a.s || (b.p.stats?.total || 0) - (a.p.stats?.total || 0));
 
   return `
-    ${header('Gemeinsam', 'Goon Buddys')}
+    ${header('Gemeinsam', 'Goon Buddys', `<button class="btn sm chats-btn" type="button" id="chatsBtn">💬 Chats${unreadCount() ? `<i class="badge-dot">${unreadCount()}</i>` : ''}</button>`)}
     <section class="card stack">
       <input class="input" id="search" type="search" enterkeyhint="search" placeholder="Benutzername suchen …" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(S.search.q)}">
       <div id="results">${searchResultsHtml()}</div>
@@ -1727,6 +1760,7 @@ function updateSearchResults() {
 
 let searchTimer;
 bind.buddies = () => {
+  $('#chatsBtn')?.addEventListener('click', () => openChatList());
   bindSeg($app, 'rank', (v) => { LS.set('rankMode', v); lastHtml = ''; render(); });
   const input = $('#search');
   input.oninput = () => {
@@ -2118,9 +2152,10 @@ function openBuddyProfile(uid, obj) {
     <span class="field-label">Letzte Goon-Sessions</span>
     <div id="bpSessions" class="card list"><p class="small muted" style="padding:12px 0">Wird geladen …</p></div>`
     : `<div class="card bp-locked"><span class="big">🔒</span><b>${esc(dn(p))} hat die Statistiken privat gestellt.</b><span class="small muted">Gemeinsame Ziele siehst du trotzdem im Reiter Ziele.</span></div>`}
-    <div class="actions"><button type="button" class="btn ghost" id="bpClose">Schließen</button></div>
+    <div class="actions"><button type="button" class="btn ghost" id="bpClose">Schließen</button>${acceptedBuddies().includes(uid) ? '<button type="button" class="btn bp-chat" id="bpChat">💬 Nachricht</button>' : ''}</div>
   </div>`;
   $('#bpClose', $dialog).onclick = () => closeDialog();
+  $('#bpChat', $dialog)?.addEventListener('click', () => { closeDialog(); setTimeout(() => openChat(uid), 280); });
   $dialog.onclose = null;
   openDialog();
   if (!statsOpen(p)) return;
@@ -2313,6 +2348,8 @@ const HELP_WHY = [
   ['🌿', 'Pausen sichtbar belohnen', 'Die Pause-Streak zählt die Tage seit deiner letzten Goon-Session, der Pause-Rekord zeigt deine längste Pause. So wird jeder Tag ohne Goon-Session zu einem kleinen Erfolg.'],
   ['🧘', 'Regelmäßige Erinnerung an Pausen', 'Nach jeder 5. Goon-Session erinnert dich CleverGoon an eine Goon-Pause. Das unterbricht den Autopiloten und gibt dir einen Moment zum Nachdenken.'],
   ['🫂', 'Nicht allein damit sein', 'Mit deinen Goon Buddys könnt ihr euch gegenseitig begleiten und bei euren Pause-Streaks anfeuern. Offen über ein Tabuthema zu sprechen nimmt Scham und Druck.'],
+  ['🆘', 'Goon-Hilfe statt endlosem Scrollen', 'Statt allein stundenlang durch Pornos zu scrollen, fragst du im Privatchat einen echten Menschen, dem du vertraust. Die Goon-Hilfe ist bewusst begrenzt. Ein Bild oder Video, nur einmal ansehbar, danach ist es weg. Kein endloser Nachschub, der dich weiter hineinzieht. Und schon das Anfragen ist ein kurzer Moment zum Innehalten. Dein Buddy kann auch ablehnen und dir stattdessen schreiben, dass du stark bleiben sollst.'],
+  ['💪', 'Stark bleiben zählt', 'Mit dem Knopf „Horny“ hältst du fest, wenn du Lust hattest, aber widerstanden hast. So siehst du nicht nur deine Goon-Sessions, sondern auch jedes Mal, wenn du stark geblieben bist.'],
   ['🔒', 'Privatsphäre schützt die Ehrlichkeit', 'Alle Angaben sind standardmäßig privat und einzeln einstellbar. Nur wer sich sicher fühlt, trägt ehrlich ein – und nur ehrliche Einträge helfen.'],
 ];
 function openHelp(which) {
@@ -2406,6 +2443,7 @@ function viewProfile() {
     ${pushOn() ? `<div class="push-prefs">
       ${toggle('ppBuddies', '💦 Goon-Sessions deiner Buddys', pushPrefs().buddies)}
       ${toggle('ppStreak', '🔥 Streak-Erinnerung um 22 Uhr', pushPrefs().streak)}
+      ${toggle('ppDm', '💬 Privatnachrichten', pushPrefs().dm)}
       ${toggle('ppNews', '✨ Neues in CleverGoon', pushPrefs().news)}
     </div>` : ''}
     <p class="small muted" style="margin:-6px 6px 0">${isIos() && !isStandalone() ? 'Auf dem iPhone gehen Mitteilungen nur, wenn CleverGoon auf dem Home-Bildschirm liegt (Safari → Teilen → „Zum Home-Bildschirm“).' : 'Private Angaben und Fotos stehen nie in einer Mitteilung – deine Buddys erfahren nur, was du öffentlich stellst.'}</p>
@@ -2453,7 +2491,7 @@ bind.profile = () => {
     t.disabled = false; lastHtml = ''; render();
   };
   // Einzelne Mitteilungsarten: Einstellung merken und am Abo dieses Geräts speichern
-  for (const [id, key] of [['ppBuddies', 'buddies'], ['ppStreak', 'streak'], ['ppNews', 'news']]) {
+  for (const [id, key] of [['ppBuddies', 'buddies'], ['ppStreak', 'streak'], ['ppDm', 'dm'], ['ppNews', 'news']]) {
     const el = $('#' + id); if (!el) continue;
     el.onchange = async () => {
       LS.set('pushPrefs', { ...pushPrefs(), [key]: el.checked });
