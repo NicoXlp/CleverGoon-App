@@ -527,7 +527,8 @@ async function start() {
       showDock(false);
       $app.innerHTML = '';
     }
-    unsubs.push(db.watchMe(user.uid, (me) => { const first = !S.me && me; S.me = me; if (first) beat(true); render(); }));
+    unsubs.push(db.watchMe(user.uid, (me) => { const first = !S.me && me; S.meRaw = me; composeMe(); if (first) beat(true); render(); }));
+    unsubs.push(db.watchPrivateStats(user.uid, (st) => { S.privStats = st; if (S.meRaw) { composeMe(); render(); } }));
   });
 }
 
@@ -977,13 +978,13 @@ function homeBuddies(buddies, today) {
       <section class="card empty"><span class="big">🤝</span>Noch allein unterwegs? Such deine Freunde über ihren Benutzernamen.
         <br><button class="btn sm" type="button" data-go="buddies" style="margin-top:12px">Buddys finden</button></section>`;
   }
-  const list = buddies.map((u) => ({ u, p: profile(u), s: liveStreak(profile(u).stats, today) }))
+  const list = buddies.map((u) => ({ u, p: profile(u), hidden: !statsOpen(profile(u)), s: statsOpen(profile(u)) ? liveStreak(profile(u).stats, today) : -1 }))
     .sort((a, b) => (b.p.stats?.lastDay === today) - (a.p.stats?.lastDay === today) || b.s - a.s);
-  const done = list.filter((x) => x.p.stats?.lastDay === today).length;
+  const done = list.filter((x) => !x.hidden && x.p.stats?.lastDay === today).length;
   return `${sectionTitle(`Buddys <span class="st-when">${done} von ${list.length} heute dabei</span>`, 'buddies')}
-    <section class="card list">${list.slice(0, 5).map(({ u, p, s }) => `<div class="item tap" data-buddy="${u}">${avatar(p)}
-      <div class="grow"><div class="name">${esc(dn(p))}</div><div class="sub">${p.stats?.lastDay === today ? '✓ heute dabei' : presenceOf(u)?.online ? '<span class="presence on">Online</span>' : 'zuletzt ' + ago(p.stats?.lastGoonAt)}</div></div>
-      <span class="badge flame">🔥 ${s}</span></div>`).join('')}
+    <section class="card list">${list.slice(0, 5).map(({ u, p, s, hidden }) => `<div class="item tap" data-buddy="${u}">${avatar(p)}
+      <div class="grow"><div class="name">${esc(dn(p))}</div><div class="sub">${hidden ? (presenceOf(u)?.online ? '<span class="presence on">Online</span> · ' : '') + 'Statistiken privat' : p.stats?.lastDay === today ? '✓ heute dabei' : presenceOf(u)?.online ? '<span class="presence on">Online</span>' : 'zuletzt ' + ago(p.stats?.lastGoonAt)}</div></div>
+      ${hidden ? '<span class="badge">🔒</span>' : `<span class="badge flame">🔥 ${s}</span>`}</div>`).join('')}
       ${list.length > 5 ? `<button class="btn link block" type="button" data-go="buddies">Alle ${list.length} Buddys ›</button>` : ''}</section>`;
 }
 
@@ -1152,7 +1153,7 @@ async function deleteSession(goon) {
 }
 
 async function undo(id) {
-  try { await db.undoGoon(S.user.uid, id); toast('Goon-Session zurückgenommen'); } catch (e) { console.error(e); toast('Rückgängig hat nicht geklappt.'); }
+  try { await db.undoGoon(S.me, id); toast('Goon-Session zurückgenommen'); } catch (e) { console.error(e); toast('Rückgängig hat nicht geklappt.'); }
 }
 
 // ── Details zu einer Goon-Session ──
@@ -1667,7 +1668,8 @@ function viewBuddies() {
   const pauseBest = (u, st) => (u === me ? myBestPause(st || {}, today) : Math.max(st?.bestPause || 0, livePause(st, today)));
   const board = [me, ...acceptedBuddies()].map((u) => {
     const st = profile(u).stats;
-    return { u, p: profile(u), s: liveStreak(st, today), pz: livePause(st, today), pb: pauseBest(u, st) };
+    const hidden = u !== me && !statsOpen(profile(u));
+    return { u, p: profile(u), hidden, s: hidden ? -1 : liveStreak(st, today), pz: hidden ? -1 : livePause(st, today), pb: hidden ? -1 : pauseBest(u, st) };
   }).sort(mode === 'pause'
     ? (a, b) => b.pz - a.pz || b.pb - a.pb || (a.p.stats?.total || 0) - (b.p.stats?.total || 0)
     : (a, b) => b.s - a.s || (b.p.stats?.total || 0) - (a.p.stats?.total || 0));
@@ -1686,10 +1688,10 @@ function viewBuddies() {
     <section class="card list">
       ${board.map((b, i) => `<div class="item tap ${b.u === me ? 'me' : ''}" data-profile="${b.u}"><span class="rank">${i + 1}</span>${avatar(b.p)}
         <div class="grow"><div class="name">${b.u === me ? 'Du' : esc(dn(b.p))}</div>
-          <div class="sub">${mode === 'pause'
+          <div class="sub">${b.hidden ? 'Statistiken privat' : mode === 'pause'
             ? `${b.p.stats?.lastDay ? (b.pz ? `Pause seit ${plural(b.pz, 'Tag', 'Tagen')}` : 'heute eine Goon-Session') : 'noch keine Goon-Session'} · Rekord ${plural(b.pb, 'Tag', 'Tage')}`
             : `${b.p.stats?.lastDay === today ? '✓ heute dabei' : 'zuletzt ' + ago(b.p.stats?.lastGoonAt)} · ${b.p.stats?.total || 0}× gesamt`}</div></div>
-        ${mode === 'pause' ? `<span class="badge pausebadge">🌿 ${b.pz}</span>` : `<span class="badge flame">🔥 ${b.s}</span>`}
+        ${b.hidden ? '<span class="badge">🔒</span>' : mode === 'pause' ? `<span class="badge pausebadge">🌿 ${b.pz}</span>` : `<span class="badge flame">🔥 ${b.s}</span>`}
         ${b.u === me ? '' : `<button class="btn sm link" data-remove="${b.u}" data-kind="remove" aria-label="Buddy entfernen">⋯</button>`}</div>`).join('')}
       ${board.length === 1 ? '<div class="empty"><span class="big">🫂</span>Such oben nach dem Benutzernamen deiner Freunde und schick ihnen eine Anfrage.</div>' : ''}
     </section>
@@ -2101,28 +2103,49 @@ function openBuddyProfile(uid, obj) {
       <div class="ph-status">${presenceText(uid)}</div>
       ${factsHtml(p, false)}
     </div>
-    <div class="stats">
+    ${statsOpen(p) ? `<div class="stats">
       <div class="card stat"><b>🔥 ${liveStreak(st, dayKey())}</b><span>Aktuelle Streak</span></div>
+      <div class="card stat"><b>🏆 ${st.best || 0}</b><span>Längste Streak</span></div>
       <div class="card stat"><b>${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
-      <div class="card stat"><b>🌿 ${livePause(st, dayKey())}</b><span>Tage Pause</span></div>
-      <div class="card stat"><b>🌱 ${Math.max(st.bestPause || 0, livePause(st, dayKey()))}</b><span>Längste Pause</span></div>
+      <div class="card stat"><b id="bpWeek">…</b><span>Letzte 7 Tage</span></div>
+      <div class="card stat"><b>🌿 ${livePause(st, dayKey())}</b><span>Aktuelle Pause (Tage)</span></div>
+      <div class="card stat"><b>🌱 ${Math.max(st.bestPause || 0, livePause(st, dayKey()))}</b><span>Längste Pause (Tage)</span></div>
     </div>
     <div id="bpHorny"></div>
+    <div id="bpCal"></div>
     <span class="field-label">Letzte Goon-Sessions</span>
-    <div id="bpSessions" class="card list"><p class="small muted" style="padding:12px 0">Wird geladen …</p></div>
+    <div id="bpSessions" class="card list"><p class="small muted" style="padding:12px 0">Wird geladen …</p></div>`
+    : `<div class="card bp-locked"><span class="big">🔒</span><b>${esc(dn(p))} hat die Statistiken privat gestellt.</b><span class="small muted">Gemeinsame Ziele siehst du trotzdem im Reiter Ziele.</span></div>`}
     <div class="actions"><button type="button" class="btn ghost" id="bpClose">Schließen</button></div>
   </div>`;
   $('#bpClose', $dialog).onclick = () => closeDialog();
   $dialog.onclose = null;
   openDialog();
+  if (!statsOpen(p)) return;
+  let bpHorny = [], bpSess = [], bpMonth = null;
+  const drawBpCal = () => {
+    const box = $('#bpCal', $dialog);
+    if (!box) return;
+    const perDay = {}, perH = {};
+    bpSess.forEach((x) => { perDay[x.day] = (perDay[x.day] || 0) + 1; });
+    bpHorny.forEach((x) => { perH[x.day] = (perH[x.day] || 0) + 1; });
+    const first = bpSess.length ? bpSess[bpSess.length - 1].day : null;
+    box.innerHTML = `<span class="field-label">Verlauf</span><div class="card stack bp-cal">${monthCal(perDay, dayKey(), { perH, firstDay: first, month: bpMonth, interactive: false, nav: 'bpnav' })}</div>`;
+    $$('[data-bpnav]', box).forEach((b) => b.onclick = () => { haptic(6); bpMonth = shiftMonth(b.dataset.m, Number(b.dataset.bpnav)); drawBpCal(); });
+  };
   db.loadBuddyHorny(uid).then((h) => {
+    bpHorny = h; drawBpCal();
     const box = $('#bpHorny', $dialog);
     if (!box || !h.length) return;
     const week = addDays(dayKey(), -6);
     box.innerHTML = `<div class="stats bp-horny"><div class="card stat"><b>🥵 ${h.length}</b><span>Horny, aber nicht gegoont</span></div>
       <div class="card stat"><b>🥵 ${h.filter((x) => x.day >= week).length}</b><span>Letzte 7 Tage · zuletzt ${ago(h[0].at)}</span></div></div>`;
   }).catch(() => {});
-  db.loadBuddySessions(uid).then((list) => {
+  db.loadBuddySessions(uid, 400).then((all) => {
+    bpSess = all; drawBpCal();
+    const wk = $('#bpWeek', $dialog);
+    if (wk) { const from = addDays(dayKey(), -6); wk.textContent = all.filter((x) => x.day >= from).length; }
+    const list = all.slice(0, 12);
     const box = $('#bpSessions', $dialog);
     if (!box) return;
     box.innerHTML = list.length ? list.map((x) => `<div class="item"><div class="grow"><div class="name">${whenLabel(x.at)}</div>
@@ -2155,22 +2178,33 @@ function openBuddyProfile(uid, obj) {
   });
 }
 
+/** Eigenes Profil: bei privat gestellter Statistik kommt sie aus dem privaten Teil */
+function composeMe() {
+  const m = S.meRaw;
+  S.me = m ? { ...m, stats: m.statsHidden ? (S.privStats || m.stats || {}) : m.stats } : m;
+}
+const statsOpen = (p) => !p?.statsHidden; // Statistik für Buddys sichtbar?
+
 /* ── Monatsansicht im Verlauf: Kalender mit Blättern, Tage nach Anzahl eingefärbt, Tippen zeigt die Sessions ── */
 let calMonth = null; // 'JJJJ-MM' oder null = aktueller Monat
 const WD_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-function monthCal(perDay, today) {
-  const perH = {};
-  S.horny.forEach((h) => { perH[h.day] = (perH[h.day] || 0) + 1; });
+function monthCal(perDay, today, o = {}) {
+  const perH = o.perH || {};
+  if (!o.perH) S.horny.forEach((h) => { perH[h.day] = (perH[h.day] || 0) + 1; });
+  const interactive = o.interactive !== false;
+  const navAttr = o.nav || 'calnav';
   let hMonth = 0;
   const cur = today.slice(0, 7);
-  const oldest = S.goons.length ? S.goons[S.goons.length - 1].day.slice(0, 7) : cur;
-  const m = calMonth && calMonth <= cur && calMonth >= oldest ? calMonth : cur;
+  const firstAll = o.firstDay !== undefined ? o.firstDay : (S.goons.length ? S.goons[S.goons.length - 1].day : null);
+  const oldest = firstAll ? firstAll.slice(0, 7) : cur;
+  const want = o.month !== undefined ? o.month : calMonth;
+  const m = want && want <= cur && want >= oldest ? want : cur;
   const [y, mo] = m.split('-').map(Number);
   const daysIn = new Date(y, mo, 0).getDate();
   const lead = (new Date(y, mo - 1, 1).getDay() + 6) % 7;
   const label = new Date(y, mo - 1, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
   let total = 0, active = 0, run = 0, bestRun = 0;
-  const firstDay = S.goons.length ? S.goons[S.goons.length - 1].day : null;
+  const firstDay = firstAll;
   const days = Array.from({ length: daysIn }, (_, i) => {
     const key = `${m}-${String(i + 1).padStart(2, '0')}`;
     const n = perDay[key] || 0;
@@ -2182,15 +2216,16 @@ function monthCal(perDay, today) {
     if (pause) { run++; bestRun = Math.max(bestRun, run); } else if (key <= today) run = 0;
     const l = n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : 3;
     const cls = [key === today ? 'today' : '', key > today ? 'future' : '', pause ? 'pause' : ''].join(' ').trim();
-    return n || hz
+    return (n || hz) && interactive
       ? `<button type="button" class="cal-day ${cls}" data-l="${l}" data-calday="${key}" aria-label="${fmtDate(key)}: ${[n ? plural(n, 'Goon-Session', 'Goon-Sessions') : '', hz ? plural(hz, 'Horny-Moment', 'Horny-Momente') : ''].filter(Boolean).join(', ')}"><span>${i + 1}</span>${n > 1 ? `<b>${n}×</b>` : ''}${hzTag}</button>`
-      : `<span class="cal-day ${cls}" data-l="0" ${pause ? `title="${fmtDate(key)}: Pause"` : ''}><span>${i + 1}</span></span>`;
+      : n || hz ? `<span class="cal-day ${cls}" data-l="${l}"><span>${i + 1}</span>${n > 1 ? `<b>${n}×</b>` : ''}${hzTag}</span>`
+        : `<span class="cal-day ${cls}" data-l="0" ${pause ? `title="${fmtDate(key)}: Pause"` : ''}><span>${i + 1}</span></span>`;
   });
-  return `<div class="cal" id="cal">
+  return `<div class="cal" ${interactive ? 'id="cal"' : ''}>
     <div class="cal-head">
-      <button type="button" class="cal-nav" data-calnav="-1" aria-label="Vorheriger Monat" ${m <= oldest ? 'disabled' : ''}>‹</button>
+      <button type="button" class="cal-nav" data-${navAttr}="-1" data-m="${m}" aria-label="Vorheriger Monat" ${m <= oldest ? 'disabled' : ''}>‹</button>
       <div class="cal-title"><b>${label}</b><span class="small muted">${total ? `${plural(total, 'Goon-Session', 'Goon-Sessions')} an ${plural(active, 'Tag', 'Tagen')}` : 'Keine Goon-Sessions'}</span></div>
-      <button type="button" class="cal-nav" data-calnav="1" aria-label="Nächster Monat" ${m >= cur ? 'disabled' : ''}>›</button>
+      <button type="button" class="cal-nav" data-${navAttr}="1" data-m="${m}" aria-label="Nächster Monat" ${m >= cur ? 'disabled' : ''}>›</button>
     </div>
     <div class="cal-grid">${WD_SHORT.map((d) => `<span class="cal-wd">${d}</span>`).join('')}${'<span></span>'.repeat(lead)}${days.join('')}</div>
     <div class="cal-foot"><span class="cal-leg"><i class="s"></i>Goon-Session</span><span class="cal-leg"><i class="p"></i>Pause</span><span class="cal-leg">🥵 Horny</span>
@@ -2374,6 +2409,8 @@ function viewProfile() {
     <p class="small muted" style="margin:-6px 6px 0">${isIos() && !isStandalone() ? 'Auf dem iPhone gehen Mitteilungen nur, wenn CleverGoon auf dem Home-Bildschirm liegt (Safari → Teilen → „Zum Home-Bildschirm“).' : 'Private Angaben und Fotos stehen nie in einer Mitteilung – deine Buddys erfahren nur, was du öffentlich stellst.'}</p>
 
     <h2 class="section-title">Privatsphäre</h2>
+    ${toggle('statsPub', '📊 Statistiken für Buddys sichtbar', statsOpen(S.me))}
+    <p class="small muted" style="margin:-6px 6px 0">Wenn aus, sehen deine Buddys weder Streak, Pause und Zahlen noch deinen Kalender, deine Goon-Sessions und Horny-Momente. Gemeinsame Ziele zählen weiter.</p>
     ${toggle('presenceOn', '🟢 Online-Status anzeigen', !presenceHidden())}
     <p class="small muted" style="margin:-6px 6px 0">Wenn aus, sehen deine Buddys nicht, ob du gerade online bist oder wann du zuletzt da warst.</p>
     ${toggle('hornyPub', '🥵 Horny-Momente für Buddys sichtbar', hornyPublic())}
@@ -2422,6 +2459,14 @@ bind.profile = () => {
       haptic(6);
     };
   }
+  $('#statsPub').onchange = async (e) => {
+    const t = e.target; t.disabled = true;
+    try {
+      await db.setStatsHidden(S.me, !t.checked, S.me.stats);
+      toast(t.checked ? '📊 Deine Buddys sehen jetzt deine Statistiken' : '🔒 Deine Statistiken sind jetzt privat');
+    } catch (ex) { console.error(ex); t.checked = !t.checked; toast('Das hat nicht geklappt. Versuch es gleich noch mal.'); }
+    t.disabled = false; haptic(6);
+  };
   $('#hornyPub').onchange = async (e) => {
     const t = e.target; t.disabled = true;
     try {

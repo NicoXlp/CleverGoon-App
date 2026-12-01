@@ -39,7 +39,7 @@ const reminded = Object.fromEntries(remSnap.docs.map((d) => [d.id, d.data().day]
 
 const result = await runReminders({
   subs,
-  getStats: async (uid) => (await db.doc(`users/${uid}`).get()).data()?.stats || null,
+  getStats: async (uid) => (await db.doc(`users/${uid}`).get()).data()?.stats || (await db.doc(`users/${uid}/private/stats`).get()).data()?.stats || null,
   announced: nSnap.exists ? nSnap.data().announced : null,
   setAnnounced: (ids) => newsRef.set({ announced: ids, at: Date.now() }),
   reminded,

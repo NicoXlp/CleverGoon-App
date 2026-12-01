@@ -14,6 +14,8 @@ service cloud.firestore {
     function ownerName() { return /databases/$(database)/documents/usernames/notsonico; }
     function isFeedbackOwner() { return signedIn() && exists(ownerName()) && get(ownerName()).data.uid == request.auth.uid; }
     function isFeedbackOwnerUid(uid) { return exists(ownerName()) && get(ownerName()).data.uid == uid; }
+    // Hat jemand seine Statistiken privat gestellt? (dann sehen Buddys weder Sessions noch Horny-Momente)
+    function statsHidden(u) { return exists(/databases/$(database)/documents/users/$(u)) && get(/databases/$(database)/documents/users/$(u)).data.get('statsHidden', false) == true; }
     function isFriend(uid) {
       return signedIn() && uid != request.auth.uid
         && exists(friendPath(request.auth.uid, uid))
@@ -29,7 +31,8 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower)).data.uid == uid;
       // Eigenes Profil ändern: Statistik und die öffentlichen Profilangaben – jeweils geprüft
       allow update: if isMe(uid)
-        && changed().hasOnly(['stats', 'displayName', 'photo', 'color', 'emoji', 'pronouns', 'sexuality', 'penis'])
+        && changed().hasOnly(['stats', 'statsHidden', 'displayName', 'photo', 'color', 'emoji', 'pronouns', 'sexuality', 'penis'])
+        && (!('statsHidden' in request.resource.data) || request.resource.data.statsHidden is bool)
         && validPublicProfile(request.resource.data);
       allow delete: if false;
 
@@ -39,7 +42,7 @@ service cloud.firestore {
       }
       // Horny-Momente (horny, aber nicht gegoont): man selbst; bestätigte Buddys nur, wenn sichtbar (pub)
       match /horny/{hid} {
-        allow read: if isMe(uid) || (isFriend(uid) && resource.data.pub == true);
+        allow read: if isMe(uid) || (isFriend(uid) && resource.data.pub == true && !statsHidden(uid));
         allow delete: if isMe(uid);
         allow create: if isMe(uid) && request.resource.data.keys().hasOnly(['at', 'day', 'pub'])
           && request.resource.data.at is int && request.resource.data.day is string
@@ -59,7 +62,10 @@ service cloud.firestore {
       // Private Profilangaben (Sexualität, Penisgröße, Pronomen samt Sichtbarkeit): NUR für einen selbst.
       // Öffentlich gestellte Angaben stehen zusätzlich im Profil oben.
       match /private/{docId} {
-        allow read: if isMe(uid) && docId == 'profile';
+        allow read: if isMe(uid) && docId in ['profile', 'stats'];
+        // Privat gestellte Statistik: nur für einen selbst
+        allow create, update: if isMe(uid) && docId == 'stats'
+          && request.resource.data.keys().hasOnly(['stats']) && request.resource.data.stats is map;
         allow create, update: if isMe(uid) && docId == 'profile'
           && request.resource.data.keys().hasOnly(['pronouns', 'sexuality', 'penis', 'vis'])
           && (!('pronouns' in request.resource.data) || request.resource.data.pronouns == null || (request.resource.data.pronouns is string && request.resource.data.pronouns.size() <= 30))
@@ -84,7 +90,7 @@ service cloud.firestore {
     // Goon-Sessions für die Buddys: nur Zeitpunkt und die öffentlich gestellten Angaben.
     // Lesen: man selbst und bestätigte Buddys. Schreiben/Löschen: nur man selbst.
     match /sessions/{sid} {
-      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isFriend(resource.data.uid));
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || (isFriend(resource.data.uid) && !statsHidden(resource.data.uid)));
       allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'at', 'day', 'pub'])
         && request.resource.data.at is int && request.resource.data.day is string

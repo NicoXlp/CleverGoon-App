@@ -146,6 +146,25 @@ export function watchUsers(uids, cb) {
 // Privat (users/{uid}/private/profile): Pronomen, Sexualität, Penisgröße samt Sichtbarkeit – nur für einen selbst.
 
 const privateRef = (uid) => fs.doc(db, 'users', uid, 'private', 'profile');
+// Statistik: normalerweise im Profil (Buddys sehen sie), privat gestellt nur in users/{uid}/private/stats
+const privateStatsRef = (uid) => fs.doc(db, 'users', uid, 'private', 'stats');
+const putStats = (batch, me, stats) => (me?.statsHidden ? batch.set(privateStatsRef(me.uid), { stats }) : batch.update(userRef(me.uid), { stats }));
+export function watchPrivateStats(uid, cb) {
+  return fs.onSnapshot(privateStatsRef(uid), (s) => cb(s.exists() ? s.data().stats : null), (e) => console.warn('Private Statistik', e.code || e));
+}
+/** Statistiken für Buddys sichtbar oder privat stellen */
+export async function setStatsHidden(me, hidden, current) {
+  await ready;
+  const batch = fs.writeBatch(db);
+  if (hidden) {
+    batch.set(privateStatsRef(me.uid), { stats: current || emptyStats() });
+    batch.update(userRef(me.uid), { statsHidden: true, stats: fs.deleteField() });
+  } else {
+    batch.update(userRef(me.uid), { statsHidden: false, stats: current || emptyStats() });
+    batch.delete(privateStatsRef(me.uid));
+  }
+  await batch.commit();
+}
 export const SENSITIVE = ['pronouns', 'sexuality', 'penis'];
 
 export function watchPrivate(uid, cb) {
@@ -224,7 +243,7 @@ export async function logGoon(me, goals) {
   const batch = fs.writeBatch(db);
   const ref = fs.doc(goonsCol(me.uid));
   batch.set(ref, { at: now, day: today, prev, goals: affected.map((g) => ({ id: g.id, type: g.type, newDay })) });
-  batch.update(userRef(me.uid), { stats: next });
+  putStats(batch, me, next);
   for (const g of affected) {
     const gRef = fs.doc(db, 'goals', g.id);
     if (g.type === 'count') batch.update(gRef, { [`counts.${me.uid}`]: fs.increment(1) });
@@ -241,15 +260,17 @@ export async function logGoon(me, goals) {
 }
 
 /** Letzten Eintrag rückgängig machen */
-export async function undoGoon(uid, goonId) {
+export async function undoGoon(meOrUid, goonId) {
   await ready;
+  const me = typeof meOrUid === 'string' ? { uid: meOrUid } : meOrUid;
+  const uid = me.uid;
   const ref = fs.doc(goonsCol(uid), goonId);
   const snap = await fs.getDoc(ref);
   if (!snap.exists()) return;
   const g = snap.data();
   const batch = fs.writeBatch(db);
   batch.delete(ref);
-  batch.update(userRef(uid), { stats: g.prev });
+  putStats(batch, me, g.prev);
   for (const goal of g.goals || []) {
     const gRef = fs.doc(db, 'goals', goal.id);
     if (goal.type === 'count') batch.update(gRef, { [`counts.${uid}`]: fs.increment(-1) });
@@ -260,7 +281,7 @@ export async function undoGoon(uid, goonId) {
     console.warn('Rückgängig mit Zielen fehlgeschlagen', e);
     const b2 = fs.writeBatch(db);
     b2.delete(ref);
-    b2.update(userRef(uid), { stats: g.prev });
+    putStats(b2, me, g.prev);
     await b2.commit();
   });
   // Buddy-Eintrag, Fotos und Video ebenfalls entfernen
@@ -433,7 +454,7 @@ export async function deleteGoon(me, goonId, rest, full, goals = []) {
   const g = snap.data();
   const batch = fs.writeBatch(db);
   batch.delete(ref);
-  batch.update(userRef(uid), { stats: statsAfterDelete(rest, me.stats, full) });
+  putStats(batch, me, statsAfterDelete(rest, me.stats, full));
   await batch.commit();
   // Ziele: einzeln, damit ein inzwischen gelöschtes oder verlassenes Ziel nichts blockiert
   const stillThatDay = rest.some((x) => x.day === g.day);
