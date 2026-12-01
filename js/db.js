@@ -454,7 +454,7 @@ export async function deleteGoon(me, goonId, rest, full, goals = []) {
   const g = snap.data();
   const batch = fs.writeBatch(db);
   batch.delete(ref);
-  putStats(batch, me, statsAfterDelete(rest, me.stats, full));
+  putStats(batch, me, statsAfterDelete(rest, me.stats, full, g.day));
   await batch.commit();
   // Ziele: einzeln, damit ein inzwischen gelöschtes oder verlassenes Ziel nichts blockiert
   const stillThatDay = rest.some((x) => x.day === g.day);

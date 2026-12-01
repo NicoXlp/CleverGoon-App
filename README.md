@@ -5,7 +5,7 @@ Ein Knopf, deine Streak, deine Goon Buddys.
 CleverGoon ist eine kleine Web-App für dich und deine Freunde:
 
 - **Ein Knopf:** Ein Tipp auf den Knopf legt eine neue Goon-Session an. Wer sich vertippt hat, kann es ein paar Sekunden lang rückgängig machen.
-- **Tägliche Streak:** Jeder Tag mit mindestens einem Eintrag verlängert deine Streak. Wenn du gestern dabei warst und heute noch nicht, erinnert dich die App daran.
+- **Tägliche Streak mit 🧊 Streak auf Eis:** Jeder Tag mit mindestens einem Eintrag verlängert deine Streak. Verpasst du einen Tag, geht sie nicht verloren, sondern ist auf Eis, bis du die nächste Goon-Session anlegst. Dann läuft sie dort weiter, wo sie aufgehört hat. Startseite, Profil und Monatsansicht zeigen, seit wann und an welchen Tagen sie auf Eis war. Um 22 Uhr erinnert dich die App, bevor sie auf Eis geht.
 - **Pause-Streak:** Zählt die Tage seit deiner letzten Goon-Session, mit Pause-Rekord (deine längste Pause). Zu sehen auf der Startseite unter der Streak, im Profil, in der Monatsansicht (Pausentage grün, längste Pause im Monat) und in einer eigenen Rangliste bei den Goon Buddys.
 - **Goon Buddys:** Freunde über den Benutzernamen suchen, Anfrage schicken, annehmen. Die Rangliste zeigt, wer die längste Streak hat und wer heute schon dabei war.
 - **Gemeinsame Ziele:**

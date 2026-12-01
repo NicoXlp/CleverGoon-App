@@ -8,6 +8,14 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-02-neu',
+    date: '2026-12-02',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '🧊', title: 'Streak auf Eis', text: 'Deine Streak geht nicht mehr verloren. Verpasst du einen Tag, wird sie eingefroren und ist auf Eis, bis du die nächste Goon-Session anlegst. Dann läuft sie genau da weiter, wo sie aufgehört hat. Auf der Startseite und im Profil siehst du, seit wann sie auf Eis ist, und in der Monatsansicht sind die Tage auf Eis blau umrandet.', go: 'profile', btn: 'Zur Statistik' },
+    ],
+  },
+  {
     id: '2026-12-01-neu-2',
     date: '2026-12-01',
     label: '✨ Neue Funktionen',

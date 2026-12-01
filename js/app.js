@@ -10,7 +10,7 @@ import { NEWS } from './news.js';
 import { initChat, stopChat, syncMembers, openChat, openChatList, unreadCount } from './chat.js';
 import { initHub, openHub, closeHub } from './hub.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText, VIDEO_MAX_SEC } from './video.js';
-import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, validUsername, livePause, longestPause } from './logic.js';
+import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, streakIce, validUsername, livePause, longestPause } from './logic.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -930,6 +930,7 @@ function viewHome() {
   const today = dayKey();
   const st = S.me.stats || {};
   const streak = liveStreak(st, today);
+  const ice = streakIce(st, today);
   const doneToday = st.lastDay === today;
   const todayCount = S.goons.filter((g) => g.day === today).length;
   const days = new Set(S.goons.map((g) => g.day));
@@ -937,8 +938,9 @@ function viewHome() {
 
   let hint;
   if (doneToday) hint = `<div class="hint ok">Heute bist du dabei ✓</div>`;
-  else if (streakAtRisk(st, today)) hint = `<div class="hint warn">Leg heute eine Goon-Session an, sonst ist deine Streak weg!</div>`;
-  else hint = `<div class="hint muted">Leg eine Goon-Session an und starte eine neue Streak.</div>`;
+  else if (streakAtRisk(st, today)) hint = `<div class="hint warn">Leg heute eine Goon-Session an, sonst geht deine Streak um Mitternacht auf Eis 🧊</div>`;
+  else if (ice) hint = `<div class="hint ice">🧊 Deine Streak ist seit ${plural(ice, 'Tag', 'Tagen')} auf Eis. Mit deiner nächsten Goon-Session läuft sie bei ${streak + 1} weiter.</div>`;
+  else hint = `<div class="hint muted">Leg eine Goon-Session an und starte deine Streak.</div>`;
 
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => `
     <div class="d ${d === today ? 'today' : ''}"><div class="c ${days.has(d) ? 'on' : ''}">${days.has(d) ? '🔥' : ''}</div>${d === today ? 'Heute' : weekday(d)}</div>`).join('');
@@ -956,8 +958,8 @@ function viewHome() {
       ${hornyButton(today)}
     </section>
     <section class="card streak">
-      <div class="flame ${streak ? '' : 'off'}">🔥</div>
-      <div class="grow"><div class="row" style="gap:8px;align-items:baseline"><span class="num">${streak}</span><span class="lbl">${streak === 1 ? 'Tag' : 'Tage'} Streak</span></div>
+      <div class="flame ${streak ? '' : 'off'} ${ice ? 'iced' : ''}">${ice ? '🧊' : '🔥'}</div>
+      <div class="grow"><div class="row" style="gap:8px;align-items:baseline"><span class="num">${streak}</span><span class="lbl">${streak === 1 ? 'Tag' : 'Tage'} Streak${ice ? ' · auf Eis' : ''}</span></div>
         <div class="lbl">Rekord: ${plural(st.best || 0, 'Tag', 'Tage')}</div>${hint}</div>
     </section>
     ${pauseCard(st, today)}
@@ -972,6 +974,10 @@ function viewHome() {
     </div></div>
   `;
 }
+
+/** 🔥 7 oder 🧊 7 (Streak auf Eis) */
+const streakBadge = (stats, s, today = dayKey()) => (streakIce(stats, today)
+  ? `<span class="badge icebadge" title="Streak auf Eis">🧊 ${s}</span>` : `<span class="badge flame">🔥 ${s}</span>`);
 
 // ── Startseite: Kacheln ──
 /** Kachel „GoonHub“ (ab 18) */
@@ -1014,7 +1020,7 @@ function homeBuddies(buddies, today) {
   return `${sectionTitle(`Buddys <span class="st-when">${done} von ${list.length} heute dabei</span>`, 'buddies')}
     <section class="card list">${list.slice(0, 5).map(({ u, p, s, hidden }) => `<div class="item tap" data-buddy="${u}">${avatar(p)}
       <div class="grow"><div class="name">${esc(dn(p))}${tagMini(u)}</div><div class="sub">${hidden ? (presenceOf(u)?.online ? '<span class="presence on">Online</span> · ' : '') + 'Statistiken privat' : p.stats?.lastDay === today ? '✓ heute dabei' : presenceOf(u)?.online ? '<span class="presence on">Online</span>' : 'zuletzt ' + ago(p.stats?.lastGoonAt)}</div></div>
-      ${hidden ? '<span class="badge">🔒</span>' : `<span class="badge flame">🔥 ${s}</span>`}</div>`).join('')}
+      ${hidden ? '<span class="badge">🔒</span>' : streakBadge(p.stats, s, today)}</div>`).join('')}
       ${list.length > 5 ? `<button class="btn link block" type="button" data-go="buddies">Alle ${list.length} Buddys ›</button>` : ''}</section>`;
 }
 
@@ -1153,9 +1159,11 @@ bind.home = () => {
     haptic(30);
     try {
       const before = liveStreak(S.me.stats);
+      const wasIce = streakIce(S.me.stats) > 0;
       const { id, stats, at, day } = await db.logGoon(S.me, S.goals);
       const streakUp = stats.current > before;
-      const msg = streakUp ? `Goon-Session angelegt! 🔥 ${plural(stats.current, 'Tag', 'Tage')} Streak` : 'Goon-Session angelegt! 💦';
+      const msg = wasIce && streakUp ? `🧊 Deine Streak ist aufgetaut! 🔥 ${plural(stats.current, 'Tag', 'Tage')} Streak`
+        : streakUp ? `Goon-Session angelegt! 🔥 ${plural(stats.current, 'Tag', 'Tage')} Streak` : 'Goon-Session angelegt! 💦';
       if (stats.current > 1 && stats.current % 7 === 0 && streakUp) confetti();
       // Nach der Knopf-Animation: Fenster für die Details öffnen
       // Jede 5. Goon-Session: nach dem Details-Fenster an eine Goon-Pause erinnern
@@ -1765,7 +1773,7 @@ function viewBuddies() {
           <div class="sub">${b.hidden ? 'Statistiken privat' : mode === 'pause'
             ? `${b.p.stats?.lastDay ? (b.pz ? `Pause seit ${plural(b.pz, 'Tag', 'Tagen')}` : 'heute eine Goon-Session') : 'noch keine Goon-Session'} · Rekord ${plural(b.pb, 'Tag', 'Tage')}`
             : `${b.p.stats?.lastDay === today ? '✓ heute dabei' : 'zuletzt ' + ago(b.p.stats?.lastGoonAt)} · ${b.p.stats?.total || 0}× gesamt`}</div></div>
-        ${b.hidden ? '<span class="badge">🔒</span>' : mode === 'pause' ? `<span class="badge pausebadge">🌿 ${b.pz}</span>` : `<span class="badge flame">🔥 ${b.s}</span>`}
+        ${b.hidden ? '<span class="badge">🔒</span>' : mode === 'pause' ? `<span class="badge pausebadge">🌿 ${b.pz}</span>` : streakBadge(b.p.stats, b.s, today)}
         ${b.u === me ? '' : `<button class="btn sm link" data-remove="${b.u}" data-kind="remove" aria-label="Buddy entfernen">⋯</button>`}</div>`).join('')}
       ${board.length === 1 ? '<div class="empty"><span class="big">🫂</span>Such oben nach dem Benutzernamen deiner Freunde und schick ihnen eine Anfrage.</div>' : ''}
     </section>
@@ -2179,7 +2187,7 @@ function openBuddyProfile(uid, obj) {
       ${factsHtml(p, false)}
     </div>
     ${statsOpen(p) ? `<div class="stats">
-      <div class="card stat"><b>🔥 ${liveStreak(st, dayKey())}</b><span>Aktuelle Streak</span></div>
+      <div class="card stat"><b>${streakIce(st, dayKey()) ? '🧊' : '🔥'} ${liveStreak(st, dayKey())}</b><span>${streakIce(st, dayKey()) ? 'Streak auf Eis' : 'Aktuelle Streak'}</span></div>
       <div class="card stat"><b>🏆 ${st.best || 0}</b><span>Längste Streak</span></div>
       <div class="card stat"><b>💦 ${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
       <div class="card stat"><b>📅 <span id="bpWeek">…</span></b><span>Letzte 7 Tage</span></div>
@@ -2292,7 +2300,7 @@ function monthCal(perDay, today, o = {}) {
   const daysIn = new Date(y, mo, 0).getDate();
   const lead = (new Date(y, mo - 1, 1).getDay() + 6) % 7;
   const label = new Date(y, mo - 1, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
-  let total = 0, active = 0, run = 0, bestRun = 0;
+  let total = 0, active = 0, run = 0, bestRun = 0, iceMonth = 0;
   const firstDay = firstAll;
   const days = Array.from({ length: daysIn }, (_, i) => {
     const key = `${m}-${String(i + 1).padStart(2, '0')}`;
@@ -2302,13 +2310,16 @@ function monthCal(perDay, today, o = {}) {
     const hzTag = hz ? `<i class="cal-hz ${hz > 1 ? 'n' : ''}" title="${plural(hz, 'Horny-Moment', 'Horny-Momente')}">${hz > 1 ? hz : ''}</i>` : '';
     // Pausentag: kein Eintrag, nach der ersten Goon-Session und nicht in der Zukunft
     const pause = !n && firstDay && key > firstDay && key <= today;
+    // Streak auf Eis: verpasster Tag (vor heute) – die Streak war an diesem Tag eingefroren
+    const iced = pause && key < today;
+    if (iced) iceMonth++;
     if (pause) { run++; bestRun = Math.max(bestRun, run); } else if (key <= today) run = 0;
     const l = n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : 3;
-    const cls = [key === today ? 'today' : '', key > today ? 'future' : '', pause ? 'pause' : ''].join(' ').trim();
+    const cls = [key === today ? 'today' : '', key > today ? 'future' : '', pause ? 'pause' : '', iced ? 'iced' : ''].join(' ').trim();
     return (n || hz) && interactive
       ? `<button type="button" class="cal-day ${cls}" data-l="${l}" data-calday="${key}" aria-label="${fmtDate(key)}: ${[n ? plural(n, 'Goon-Session', 'Goon-Sessions') : '', hz ? plural(hz, 'Horny-Moment', 'Horny-Momente') : ''].filter(Boolean).join(', ')}"><span>${i + 1}</span>${n > 1 ? `<b>${n}×</b>` : ''}${hzTag}</button>`
       : n || hz ? `<span class="cal-day ${cls}" data-l="${l}"><span>${i + 1}</span>${n > 1 ? `<b>${n}×</b>` : ''}${hzTag}</span>`
-        : `<span class="cal-day ${cls}" data-l="0" ${pause ? `title="${fmtDate(key)}: Pause"` : ''}><span>${i + 1}</span></span>`;
+        : `<span class="cal-day ${cls}" data-l="0" ${pause ? `title="${fmtDate(key)}: Pause${iced ? ', Streak auf Eis' : ''}"` : ''}><span>${i + 1}</span></span>`;
   });
   return `<div class="cal" ${interactive ? 'id="cal"' : ''}>
     <div class="cal-head">
@@ -2317,10 +2328,18 @@ function monthCal(perDay, today, o = {}) {
       <button type="button" class="cal-nav" data-${navAttr}="1" data-m="${m}" aria-label="Nächster Monat" ${m >= cur ? 'disabled' : ''}>›</button>
     </div>
     <div class="cal-grid">${WD_SHORT.map((d) => `<span class="cal-wd">${d}</span>`).join('')}${'<span></span>'.repeat(lead)}${days.join('')}</div>
-    <div class="cal-foot"><span class="cal-leg"><i class="s"></i>Goon-Session</span><span class="cal-leg"><i class="p"></i>Pause</span><span class="cal-leg"><i class="h"></i>Horny</span>
+    <div class="cal-foot"><span class="cal-leg"><i class="s"></i>Goon-Session</span><span class="cal-leg"><i class="p"></i>Pause</span><span class="cal-leg"><i class="ice"></i>Streak auf Eis</span><span class="cal-leg"><i class="h"></i>Horny</span>
       <span class="cal-hsum"><i class="h"></i>${plural(hMonth, 'Horny-Moment', 'Horny-Momente')} im Monat</span>
-      <span class="cal-best">🌿 Längste Pause: <b>${plural(bestRun, 'Tag', 'Tage')}</b></span></div>
+      <span class="cal-best">🌿 Längste Pause: <b>${plural(bestRun, 'Tag', 'Tage')}</b></span>
+      <span class="cal-best">🧊 Streak auf Eis: <b>${plural(iceMonth, 'Tag', 'Tage')}</b> im Monat</span></div>
   </div>`;
+}
+/** Tage auf Eis insgesamt: verpasste Tage seit der ersten Goon-Session (ohne heute) */
+function iceDaysTotal(days, today = dayKey()) {
+  const u = [...new Set(days)].sort();
+  if (!u.length) return 0;
+  const span = daysBetween(u[0], today); // Tage vom ersten Eintrag bis gestern
+  return Math.max(0, span - u.filter((d) => d < today).length);
 }
 const shiftMonth = (m, by) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + by, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 function openDaySessions(day) {
@@ -2460,7 +2479,8 @@ function viewProfile() {
       <button class="btn ghost sm" id="editProfile" type="button">✏️ Profil bearbeiten</button>
     </section>
     <section class="stats">
-      <div class="card stat"><b>🔥 ${liveStreak(st, today)}</b><span>Aktuelle Streak</span></div>
+      <div class="card stat"><b>${streakIce(st, today) ? '🧊' : '🔥'} ${liveStreak(st, today)}</b><span>${streakIce(st, today) ? `Streak auf Eis seit ${plural(streakIce(st, today), 'Tag', 'Tagen')}` : 'Aktuelle Streak'}</span></div>
+      <div class="card stat"><b>🧊 ${iceDaysTotal(S.goons.map((g) => g.day), today)}</b><span>Tage auf Eis insgesamt</span></div>
       <div class="card stat"><b>🏆 ${st.best || 0}</b><span>Längste Streak</span></div>
       <div class="card stat"><b>💦 ${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
       <div class="card stat"><b>📅 ${thisWeek}</b><span>Letzte 7 Tage</span></div>

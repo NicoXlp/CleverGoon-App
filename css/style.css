@@ -1159,3 +1159,11 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 .tag-chip:active { transform: scale(.95); }
 .tag-chip.on { background: var(--accent); color: var(--on-accent, #fff); }
 .tag-mini { margin-left: 6px; font-size: 14px; letter-spacing: 1px; white-space: nowrap; }
+
+/* Streak auf Eis */
+:root { --ice: #6cc6ff; }
+.flame.iced { filter: none; opacity: 1; }
+.hint.ice { color: color-mix(in srgb, var(--ice) 70%, var(--text)); }
+.badge.icebadge { background: color-mix(in srgb, var(--ice) 22%, transparent); color: color-mix(in srgb, var(--ice) 65%, var(--text)); }
+.cal-day.iced { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ice) 75%, transparent); }
+.cal-leg i.ice { background: transparent; box-shadow: inset 0 0 0 2px var(--ice); }

@@ -2029,8 +2029,8 @@ function stickerBox(st, max) {
 /* ═══ Treffen ausmachen ═══════════════════════════════════════════════════════════════════
    Einladung im Chat (Sex und/oder Blowjob, Zeitpunkt, Ort, Nachricht). Der Buddy sagt zu oder lehnt ab,
    die Antwort ist eine eigene Nachricht. Die eigene, noch offene Einladung lässt sich zurückziehen. */
-const MEET_KINDS = { sex: '🔥 Sex', bj: '👄 Blowjob' };
-const meetWhat = (k = []) => k.map((x) => MEET_KINDS[x]).filter(Boolean).join(' und ') || '📅 Treffen';
+const MEET_KINDS = { sex: '🔥 Sex', bj: '👄 Blowjob', goon: '🤝 Gemeinsam goonen' };
+const meetWhat = (k = []) => { const l = k.map((x) => MEET_KINDS[x]).filter(Boolean); return l.length > 1 ? `${l.slice(0, -1).join(', ')} und ${l.at(-1)}` : l[0] || '📅 Treffen'; };
 const meetAnswer = (reqId) => state.messages.find((x) => x.meet?.reply && x.meet.req === reqId) || null;
 const fmtMeet = (ts) => new Date(ts).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
 const localInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -2041,7 +2041,8 @@ function meetSheet(to) {
     html: `<form id="mtf">
       <div class="field"><label>Wofür?</label><div class="meet-kinds">
         <label class="meet-chip"><input type="checkbox" name="k" value="sex" checked><span>🔥 Sex</span></label>
-        <label class="meet-chip"><input type="checkbox" name="k" value="bj"><span>👄 Blowjob</span></label></div></div>
+        <label class="meet-chip"><input type="checkbox" name="k" value="bj"><span>👄 Blowjob</span></label>
+        <label class="meet-chip"><input type="checkbox" name="k" value="goon"><span>🤝 Gemeinsam goonen</span></label></div></div>
       <div class="field"><label for="mt-at">Wann?</label><input id="mt-at" type="datetime-local" required value="${localInput(d)}"></div>
       <div class="field"><label for="mt-place">Wo? (optional)</label><input id="mt-place" maxlength="80" placeholder="z. B. bei mir"></div>
       <div class="field"><label for="mt-note">Nachricht (optional)</label><input id="mt-note" maxlength="200" placeholder="z. B. Lust auf heute Abend? 😏"></div>

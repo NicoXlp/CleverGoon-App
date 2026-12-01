@@ -30,8 +30,8 @@ export function streakReminderDue(stats, local, remindedDay = null) {
 export function streakReminderText(stats) {
   const n = stats?.current || 0;
   return {
-    title: '🔥 Deine Streak endet in 2 Stunden',
-    body: `Leg heute noch eine Goon-Session an, sonst ist deine ${n === 1 ? '1-Tages' : `${n}-Tage`}-Streak um Mitternacht weg.`,
+    title: '🧊 Deine Streak geht in 2 Stunden auf Eis',
+    body: `Leg heute noch eine Goon-Session an, sonst friert deine ${n === 1 ? '1-Tages' : `${n}-Tage`}-Streak um Mitternacht ein.`,
     tag: 'streak-reminder',
     tab: 'home',
   };

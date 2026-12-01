@@ -26,9 +26,9 @@ export const emptyStats = () => ({ current: 0, best: 0, lastDay: null, total: 0,
 export function applyGoon(stats, today, now = Date.now()) {
   const s = { ...emptyStats(), ...stats };
   let current;
+  // Streak auf Eis: nach einer Lücke läuft sie dort weiter, wo sie aufgehört hat
   if (s.lastDay === today) current = Math.max(1, s.current);
-  else if (s.lastDay && addDays(s.lastDay, 1) === today) current = s.current + 1;
-  else current = 1;
+  else current = (s.current || 0) + 1;
   // Pause, die mit diesem Eintrag endet: volle Tage ohne Goon-Session dazwischen
   const pause = s.lastDay && s.lastDay < today ? daysBetween(s.lastDay, today) - 1 : 0;
   return { current, best: Math.max(s.best, current), lastDay: today, total: s.total + 1, lastGoonAt: now, bestPause: Math.max(s.bestPause || 0, pause) };
@@ -48,14 +48,19 @@ export function longestPause(days, today = dayKey()) {
   return best;
 }
 
-/** Aktuell gültige Streak: verfällt, wenn gestern und heute nichts eingetragen wurde */
+/** Aktuelle Streak. Sie verfällt nicht mehr, sondern geht nach einem verpassten Tag auf Eis (siehe streakIce). */
 export function liveStreak(stats, today = dayKey()) {
   if (!stats?.lastDay) return 0;
-  if (stats.lastDay === today || addDays(stats.lastDay, 1) === today) return stats.current || 0;
-  return 0;
+  return stats.current || 0;
 }
 
-/** Ist die Streak noch zu retten (gestern eingetragen, heute noch nicht)? */
+/** Streak auf Eis: wie viele volle Tage sie schon eingefroren ist (0 = sie läuft) */
+export function streakIce(stats, today = dayKey()) {
+  if (!stats?.lastDay || !(stats.current > 0)) return 0;
+  return Math.max(0, daysBetween(stats.lastDay, today) - 1);
+}
+
+/** Geht die Streak heute um Mitternacht auf Eis (gestern eingetragen, heute noch nicht)? */
 export function streakAtRisk(stats, today = dayKey()) {
   return !!stats?.lastDay && addDays(stats.lastDay, 1) === today && (stats.current || 0) > 0;
 }
@@ -138,21 +143,17 @@ export function friendshipId(a, b) {
  * rest = übrige Einträge [{ day, at }], old = bisherige Statistik,
  * full = rest ist der komplette Verlauf (dann werden auch die Rekorde neu berechnet, sonst bleiben sie).
  */
-export function statsAfterDelete(rest, old = {}, full = true) {
+export function statsAfterDelete(rest, old = {}, full = true, deletedDay = null) {
   const o = { ...emptyStats(), ...old };
   const total = Math.max(0, (o.total || 0) - 1);
   const days = [...new Set(rest.map((g) => g.day).filter(Boolean))].sort();
   if (!days.length) return { current: 0, best: full ? 0 : o.best, lastDay: null, total, lastGoonAt: null, bestPause: full ? 0 : (o.bestPause || 0) };
   const lastDay = days[days.length - 1];
   const lastGoonAt = Math.max(...rest.map((g) => g.at || 0)) || null;
-  // aktuelle Streak: Tage am Stück bis zum letzten Eintrag
-  let current = 1;
-  for (let i = days.length - 1; i > 0 && addDays(days[i - 1], 1) === days[i]; i--) current++;
-  let best = o.best || 0, bestPause = o.bestPause || 0;
-  if (full) {
-    best = 0; let run = 0;
-    days.forEach((d, i) => { run = i && addDays(days[i - 1], 1) === d ? run + 1 : 1; best = Math.max(best, run); });
-    bestPause = longestPause(days);
-  }
-  return { current, best: Math.max(best, current), lastDay, total, lastGoonAt, bestPause };
+  // aktuelle Streak (auf Eis statt Neustart): nur einen Tag weniger, wenn an dem Tag keine Session mehr übrig ist
+  const gone = !!deletedDay && !days.includes(deletedDay);
+  const current = Math.max(1, (o.current || 1) - (gone ? 1 : 0));
+  const best = gone && o.best === o.current ? current : Math.max(o.best || 0, current);
+  const bestPause = full ? longestPause(days) : (o.bestPause || 0);
+  return { current, best, lastDay, total, lastGoonAt, bestPause };
 }
