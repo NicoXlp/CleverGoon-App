@@ -31,8 +31,9 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower)).data.uid == uid;
       // Eigenes Profil ändern: Statistik und die öffentlichen Profilangaben – jeweils geprüft
       allow update: if isMe(uid)
-        && changed().hasOnly(['stats', 'statsHidden', 'displayName', 'photo', 'color', 'emoji', 'pronouns', 'sexuality', 'penis'])
+        && changed().hasOnly(['stats', 'statsHidden', 'displayName', 'photo', 'color', 'emoji', 'pronouns', 'sexuality', 'penis', 'adult'])
         && (!('statsHidden' in request.resource.data) || request.resource.data.statsHidden is bool)
+        && (!('adult' in request.resource.data) || request.resource.data.adult == true)
         && validPublicProfile(request.resource.data);
       allow delete: if false;
 
@@ -195,6 +196,33 @@ service cloud.firestore {
     match /chatAudio/{aid} {
       allow read: if signedIn() && request.auth.uid in resource.data.members;
       allow create: if signedIn() && request.resource.data.author == request.auth.uid && chatOk(request.resource.data.members)
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      allow delete: if signedIn() && resource.data.author == request.auth.uid;
+    }
+
+    // ═══ GoonHub: nur ab 18, sehen dürfen nur man selbst und bestätigte Buddys ═══
+    function adult(u) {
+      return exists(/databases/$(database)/documents/users/$(u))
+        && get(/databases/$(database)/documents/users/$(u)).data.get('adult', false) == true;
+    }
+    function hubPeer(owner) { return owner == request.auth.uid || isFriend(owner); }
+    match /hub/{pid} {
+      allow read: if signedIn() && adult(request.auth.uid) && hubPeer(resource.data.uid);
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && adult(request.auth.uid)
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt', 'caption', 'media', 'likes', 'consent'])
+        && request.resource.data.consent == true && request.resource.data.createdAt is int
+        && request.resource.data.caption is string && request.resource.data.caption.size() <= 300
+        && request.resource.data.media is map && request.resource.data.likes == {};
+      // Herz geben oder zurücknehmen: nur der eigene Eintrag in likes
+      allow update: if signedIn() && adult(request.auth.uid) && hubPeer(resource.data.uid)
+        && changed().hasOnly(['likes'])
+        && request.resource.data.likes.diff(resource.data.likes).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in request.resource.data.likes) || request.resource.data.likes[request.auth.uid] == true);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+    match /hubChunks/{cid} {
+      allow read: if signedIn() && adult(request.auth.uid) && hubPeer(resource.data.author);
+      allow create: if signedIn() && request.resource.data.author == request.auth.uid && adult(request.auth.uid)
         && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
       allow delete: if signedIn() && resource.data.author == request.auth.uid;
     }

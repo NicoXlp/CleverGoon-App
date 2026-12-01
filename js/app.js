@@ -8,6 +8,7 @@ const PUSH_WORKER_URL = CONFIG_FILE.PUSH_WORKER_URL ?? null;
 import * as db from './db.js';
 import { NEWS } from './news.js';
 import { initChat, stopChat, syncMembers, openChat, openChatList, unreadCount } from './chat.js';
+import { initHub, openHub, closeHub } from './hub.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText, VIDEO_MAX_SEC } from './video.js';
 import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, validUsername, livePause, longestPause } from './logic.js';
 
@@ -513,7 +514,7 @@ async function start() {
   }
   db.onAuth((user) => {
     closeDialog();
-    unsubs.forEach((u) => u()); unsubs = []; stopChat();
+    unsubs.forEach((u) => u()); unsubs = []; stopChat(); closeHub();
     unwatchProfiles(); unwatchPresence(); watchedUids = ''; dataStarted = false; S.feedback = []; S.horny = [];
     // Derselbe Nutzer wie im gespeicherten Stand: Anzeige stehen lassen, nur die Live-Daten anschließen
     const same = user && S.fromSnapshot && S.user?.uid === user.uid;
@@ -547,6 +548,13 @@ function startData() {
     presenceText: (id) => (id === uid ? '' : presenceText(id)),
     sendDmPush,
     onChange: () => { syncTabbar(); if (S.tab === 'buddies') render(); },
+  });
+  initHub({
+    me: () => S.me, buddies: () => acceptedBuddies(), toast: (m) => toast(m),
+    nameFor: (id) => dn(profile(id)), ago: (t) => ago(t),
+    avatarFor: (id, px) => `<span class="dm-av" style="--s:${px}px">${avatar(id === uid ? S.me : profile(id))}</span>`,
+    store: db.hubStore(uid), loadFeed: (uids) => db.loadHubFeed(uids), addPost: (p) => db.addHubPost(uid, p),
+    deletePost: (p) => db.deleteHubPost(p), like: (id, on) => db.likeHubPost(uid, id, on), setAdult: () => db.setAdult(uid),
   });
   setTimeout(() => openPending(), 500);
   setTimeout(() => openPendingBuddy(), 300);
@@ -950,6 +958,7 @@ function viewHome() {
     <section class="card"><div class="week">${week}</div></section>
     </div><div class="home-col">
     ${newsCard()}
+    ${hubTile()}
     ${homeBuddies(buddies, today)}
     ${homeGoals(activeGoals, today)}
     ${homeSessions()}
@@ -959,6 +968,9 @@ function viewHome() {
 }
 
 // ── Startseite: Kacheln ──
+/** Kachel „GoonHub“ (ab 18) */
+const hubTile = () => `<section class="card hub-tile" id="hubTile" role="button" tabindex="0" aria-label="GoonHub öffnen">
+    <span class="hub-tile-ico">🔞</span><div class="grow"><div class="name">GoonHub</div><div class="sub">Nacktfotos und Goon-Videos deiner Buddys</div></div><span class="chev">›</span></section>`;
 const sectionTitle = (title, go, label = 'Alle') => `<h2 class="section-title">${title}${go ? `<button class="link" type="button" data-go="${go}">${label}</button>` : ''}</h2>`;
 
 /** „Neues“ wie im Vermietertagebuch: neueste Meldung oben, ältere per Scrollen in der Kachel */
@@ -968,7 +980,7 @@ function newsCard() {
       <div class="news-meta"><span class="news-badge ${i ? 'old' : ''} ${/wichtig/i.test(n.label || '') ? 'important' : ''}">${esc(n.label || '✨ Neue Funktionen')}</span><span class="small muted">${esc(fmtLongDate(n.date))}</span></div>
       <div class="news-list">${n.items.map((it) => `<div class="news-item"><span class="news-ico">${it.icon}</span>
         <div class="main"><div class="title">${esc(it.title)}</div><div class="small muted">${esc(it.text)}</div>
-        ${it.go ? `<button class="link news-btn" type="button" data-go="${esc(it.go)}">${esc(it.btn || 'Ansehen')} ›</button>` : ''}${it.fb ? `<button class="link news-btn" type="button" data-fbnew="${esc(it.fb)}">${esc(it.btn || 'Los')} ›</button>` : ''}</div></div>`).join('')}</div>
+        ${it.go ? `<button class="link news-btn" type="button" data-go="${esc(it.go)}">${esc(it.btn || 'Ansehen')} ›</button>` : ''}${it.fb ? `<button class="link news-btn" type="button" data-fbnew="${esc(it.fb)}">${esc(it.btn || 'Los')} ›</button>` : ''}${it.hub ? `<button class="link news-btn" type="button" data-hub>${esc(it.btn || 'Öffnen')} ›</button>` : ''}</div></div>`).join('')}</div>
     </div>`;
   return `<section class="card news-card">
     <div class="news-head"><h2>Neues</h2>${NEWS.length > 1 ? `<span class="small muted">${NEWS.length} Updates · scrollen für ältere</span>` : ''}</div>
@@ -1118,6 +1130,8 @@ bind.home = () => {
   $('[data-newgoal]', $app)?.addEventListener('click', () => { switchTab('goals'); setTimeout(openGoalDialog, 120); });
   bindFeedback($app);
   $('#hornyBtn', $app)?.addEventListener('click', logHornyMoment);
+  $$('#hubTile, [data-hub]', $app).forEach((el) => { el.onclick = () => openHub(); });
+  $('#hubTile', $app)?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHub(); } });
   // Neuigkeiten: Scroll-Position nach dem Neuzeichnen wiederherstellen
   const ns = $('.news-scroll', $app);
   if (ns && newsScrollTop) { ns.scrollTop = newsScrollTop; ns.classList.toggle('more', ns.scrollTop + ns.clientHeight < ns.scrollHeight - 4); }

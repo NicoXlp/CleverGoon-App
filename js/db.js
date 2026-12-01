@@ -642,3 +642,45 @@ export function chatStore(uid) {
     async remove(c, id) { await ready; await fs.deleteDoc(ref(c, id)); },
   });
 }
+
+// ─── GoonHub (ab 18) ────────────────────────────────────────────────────────
+// hub/{id}: { uid, createdAt, caption, media: {id, kind, mime, chunks, w, h, dur?, thumb, poster}, likes: {uid: true}, consent }
+// hubChunks/{medienId_i}: Foto/Video in Stücken. Lesen dürfen nur man selbst und bestätigte Buddys,
+// beide müssen bestätigt haben, dass sie mindestens 18 sind (users/{uid}.adult). Siehe Regeln.
+const hubCol = () => fs.collection(db, 'hub');
+const hubChunkRef = (id) => fs.doc(db, 'hubChunks', id);
+/** Speicher für media.js (uploadMedia / loadMediaURL) */
+export function hubStore(uid) {
+  return {
+    async get(c, id) { await ready; const s = await fs.getDoc(hubChunkRef(id)); return s.exists() ? s.data() : null; },
+    async set(c, id, obj) { await ready; await fs.setDoc(hubChunkRef(id), { ...obj, author: uid }); },
+    async remove(c, id) { await ready; await fs.deleteDoc(hubChunkRef(id)); },
+  };
+}
+/** Beiträge von mir und meinen Buddys, neueste zuerst */
+export async function loadHubFeed(uids) {
+  await ready;
+  const lists = await Promise.all(uids.map((u) => fs.getDocs(fs.query(hubCol(), fs.where('uid', '==', u), fs.limit(60)))
+    .then((s) => s.docs.map((d) => ({ ...d.data(), id: d.id })))
+    .catch((e) => { console.warn('GoonHub', u, e.code || e); return []; })));
+  return lists.flat().sort((a, b) => b.createdAt - a.createdAt);
+}
+export async function addHubPost(uid, { caption, media }) {
+  await ready;
+  const ref = fs.doc(hubCol());
+  const post = JSON.parse(JSON.stringify({ uid, createdAt: Date.now(), caption: caption || '', media, likes: {}, consent: true }));
+  await fs.setDoc(ref, post);
+  return { ...post, id: ref.id };
+}
+/** Eigenen Beitrag löschen (erst die Stücke, dann den Beitrag) */
+export async function deleteHubPost(post) {
+  await ready;
+  await Promise.all(Array.from({ length: post.media?.chunks || 0 }, (_, i) => fs.deleteDoc(hubChunkRef(`${post.media.id}_${i}`)).catch(() => {})));
+  await fs.deleteDoc(fs.doc(db, 'hub', post.id));
+}
+export async function likeHubPost(uid, id, on) {
+  await ready;
+  await fs.updateDoc(fs.doc(db, 'hub', id), { [`likes.${uid}`]: on ? true : fs.deleteField() });
+}
+/** Bestätigt: mindestens 18 Jahre alt (das Geburtsdatum selbst wird nicht gespeichert) */
+export async function setAdult(uid) { await ready; await fs.updateDoc(userRef(uid), { adult: true }); }

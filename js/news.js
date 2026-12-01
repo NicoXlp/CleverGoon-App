@@ -4,7 +4,7 @@
 // Schreibweise der Texte: keine Gedankenstriche (– oder —) und keine Doppelpunkte, nur Punkt und Komma. Das Vermietertagebuch nicht erwähnen.
 // Bereits angekündigte ids nicht ändern, sonst kommt die Mitteilung zu „Neues“ noch einmal.
 // Jede Meldung braucht eine neue, eindeutige id. label: „✨ Neue Funktionen“, „🛠️ Bug-Fixes“ oder „❗ Wichtiges“.
-// Ein Punkt kann einen Knopf haben: go = Reiter, zu dem er springt ('home' | 'buddies' | 'goals' | 'profile'), oder fb = 'bug' | 'wish' (öffnet „Wünsche & Anregungen“); btn = Beschriftung.
+// Ein Punkt kann einen Knopf haben: go = Reiter, zu dem er springt ('home' | 'buddies' | 'goals' | 'profile'), fb = 'bug' | 'wish' (öffnet „Wünsche & Anregungen“) oder hub = true (öffnet den GoonHub); btn = Beschriftung.
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
@@ -12,6 +12,7 @@ export const NEWS = [
     date: '2026-12-01',
     label: '✨ Neue Funktionen',
     items: [
+      { icon: '🔞', title: 'GoonHub', text: 'Neu auf der Startseite. Im GoonHub wischst du im Vollbild durch Nacktfotos und Goon-Videos, Video für Video. Du siehst dabei nur, was deine bestätigten Buddys posten, und nur sie sehen deine Beiträge. Mit Doppeltippen gibst du ein Herz. Der GoonHub ist erst ab 18 Jahren zugänglich, und wie alle Fotos und Videos werden Beiträge nach 4 Wochen automatisch gelöscht.', hub: true, btn: 'GoonHub öffnen' },
       { icon: '💬', title: 'Privatchats', text: 'Schreib deinen Goon Buddys jetzt direkt. Im Reiter Buddys oben auf „💬 Chats“ tippen oder im Profil eines Buddys auf „Nachricht“. Du kannst Sprachnachrichten aufnehmen, Fotos und Videos senden, auf Nachrichten antworten und mit Emojis reagieren. Aus deinen eigenen Fotos machst du eigene Sticker. Den Chat seht nur ihr beide, und unter Profil › Mitteilungen kannst du die Chat-Mitteilungen einzeln an- und ausschalten.', go: 'buddies', btn: 'Zu den Chats' },
       { icon: '🆘', title: 'Goon-Hilfe', text: 'Im Privatchat kannst du über den SOS-Knopf bei einem Goon Buddy Goon-Hilfe anfragen. Dein Buddy kann dir dann ein Dickpic oder ein Goon-Video schicken oder die Anfrage ablehnen. Goon-Hilfe lässt sich nur ein einziges Mal ansehen und wird sofort nach dem Schließen gelöscht.', go: 'buddies', btn: 'Zu den Chats' },
       { icon: '🧹', title: 'Fotos und Videos nach 4 Wochen gelöscht', text: 'Damit der Speicher nicht vollläuft, werden Fotos und Videos aus der ganzen App nach 4 Wochen automatisch gelöscht, egal ob in Goon-Sessions oder in Chats. Deine Goon-Sessions mit allen anderen Angaben bleiben erhalten, ebenso Profilbilder, Sticker und Sprachnachrichten.' },

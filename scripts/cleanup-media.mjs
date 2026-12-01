@@ -1,6 +1,7 @@
 // Löscht Fotos und Videos, die älter als 4 Wochen sind, damit der Speicher nicht vollläuft.
 //   – Fotos und Videos von Goon-Sessions (privat, für Buddys und Einzelfreigaben)
 //   – Fotos und Videos aus den Privatchats, auch nicht angesehene Goon-Hilfe
+//   – Beiträge im GoonHub
 // Bleiben erhalten: Profilbilder, Sticker, Sprachnachrichten und alle Angaben der Sessions.
 // Läuft einmal täglich per GitHub Action (.github/workflows/cleanup.yml).
 //
@@ -18,7 +19,7 @@ export async function cleanupMedia(db, { now = Date.now(), dry = false } = {}) {
   const del = admin.firestore.FieldValue.delete();
   const w = db.bulkWriter();
   w.onWriteError((e) => { console.warn('Schreiben fehlgeschlagen', e.documentRef.path, e.message); return false; });
-  const out = { sessionPhotos: 0, sessionVideos: 0, chatMedia: 0, chatChunks: 0 };
+  const out = { sessionPhotos: 0, sessionVideos: 0, chatMedia: 0, chatChunks: 0, hubPosts: 0 };
   const remove = (ref) => { if (!dry) w.delete(ref); };
   const update = (ref, data) => { if (!dry) w.update(ref, data); };
 
@@ -71,6 +72,12 @@ export async function cleanupMedia(db, { now = Date.now(), dry = false } = {}) {
       out.chatMedia++;
     }
   }
+  // GoonHub: alte Beiträge samt Foto-/Video-Stücken
+  const hubOld = await db.collection('hub').where('createdAt', '<', cutoff).select().get();
+  hubOld.docs.forEach((d) => remove(d.ref));
+  out.hubPosts = hubOld.size;
+  const hubChunks = await db.collection('hubChunks').where('createdAt', '<', cutoff).select().get();
+  hubChunks.docs.forEach((d) => remove(d.ref));
   await w.close();
   return out;
 }
