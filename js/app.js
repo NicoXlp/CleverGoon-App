@@ -1430,6 +1430,8 @@ function openSessionDetails(goon, { isNew = false, msg = '', after = null } = {}
 /** Buddys benachrichtigen – nur mit den öffentlich gestellten Angaben (Foto/Video selbst werden nie verschickt, nur erwähnt) */
 function notifyBuddies(goon, pub) {
   const name = S.me.displayName || '@' + S.me.username;
+  // Statistiken privat gestellt: Buddys erfahren nur, dass es eine Goon-Session gab – ohne Details
+  if (S.me.statsHidden) pub = {};
   const parts = [];
   if (pub.feeling || pub.feelingText) parts.push([pub.feeling, pub.feelingText].filter(Boolean).join(' – '));
   if (pub.trigger || pub.triggerText) parts.push([pub.trigger, pub.triggerText].filter(Boolean).join(' – '));
