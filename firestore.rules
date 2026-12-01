@@ -68,7 +68,10 @@ service cloud.firestore {
       // Private Profilangaben (Sexualität, Penisgröße, Pronomen samt Sichtbarkeit): NUR für einen selbst.
       // Öffentlich gestellte Angaben stehen zusätzlich im Profil oben.
       match /private/{docId} {
-        allow read: if isMe(uid) && docId in ['profile', 'stats'];
+        allow read: if isMe(uid) && docId in ['profile', 'stats', 'tags'];
+        // Eigene Tags für Buddys: nur für einen selbst
+        allow create, update: if isMe(uid) && docId == 'tags'
+          && request.resource.data.keys().hasOnly(['tags']) && request.resource.data.tags is map;
         // Privat gestellte Statistik: nur für einen selbst
         allow create, update: if isMe(uid) && docId == 'stats'
           && request.resource.data.keys().hasOnly(['stats']) && request.resource.data.stats is map;

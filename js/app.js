@@ -515,7 +515,7 @@ async function start() {
   db.onAuth((user) => {
     closeDialog();
     unsubs.forEach((u) => u()); unsubs = []; stopChat(); closeHub();
-    unwatchProfiles(); unwatchPresence(); watchedUids = ''; dataStarted = false; S.feedback = []; S.horny = [];
+    unwatchProfiles(); unwatchPresence(); watchedUids = ''; dataStarted = false; S.feedback = []; S.horny = []; S.tags = {};
     // Derselbe Nutzer wie im gespeicherten Stand: Anzeige stehen lassen, nur die Live-Daten anschließen
     const same = user && S.fromSnapshot && S.user?.uid === user.uid;
     S.fromSnapshot = false;
@@ -567,6 +567,7 @@ function startData() {
     db.watchGoals(uid, (g) => { S.goals = g; syncProfiles(); checkCelebrations(); render(); }),
     db.watchFeedback(uid, fbIsOwner(), (f) => { S.feedback = f; render(); }),
     db.watchHorny(uid, (h) => { S.horny = h; render(); }),
+    db.watchBuddyTags(uid, (t) => { S.tags = t || {}; render(); }),
   );
 }
 
@@ -1007,7 +1008,7 @@ function homeBuddies(buddies, today) {
   const done = list.filter((x) => !x.hidden && x.p.stats?.lastDay === today).length;
   return `${sectionTitle(`Buddys <span class="st-when">${done} von ${list.length} heute dabei</span>`, 'buddies')}
     <section class="card list">${list.slice(0, 5).map(({ u, p, s, hidden }) => `<div class="item tap" data-buddy="${u}">${avatar(p)}
-      <div class="grow"><div class="name">${esc(dn(p))}</div><div class="sub">${hidden ? (presenceOf(u)?.online ? '<span class="presence on">Online</span> · ' : '') + 'Statistiken privat' : p.stats?.lastDay === today ? '✓ heute dabei' : presenceOf(u)?.online ? '<span class="presence on">Online</span>' : 'zuletzt ' + ago(p.stats?.lastGoonAt)}</div></div>
+      <div class="grow"><div class="name">${esc(dn(p))}${tagMini(u)}</div><div class="sub">${hidden ? (presenceOf(u)?.online ? '<span class="presence on">Online</span> · ' : '') + 'Statistiken privat' : p.stats?.lastDay === today ? '✓ heute dabei' : presenceOf(u)?.online ? '<span class="presence on">Online</span>' : 'zuletzt ' + ago(p.stats?.lastGoonAt)}</div></div>
       ${hidden ? '<span class="badge">🔒</span>' : `<span class="badge flame">🔥 ${s}</span>`}</div>`).join('')}
       ${list.length > 5 ? `<button class="btn link block" type="button" data-go="buddies">Alle ${list.length} Buddys ›</button>` : ''}</section>`;
 }
@@ -1695,6 +1696,25 @@ async function sendBuddyPush(event) {
 }
 
 // ── Buddys ──
+/** Eigene Tags für Buddys (sieht nur man selbst) */
+const BUDDY_TAGS = [
+  ['sex', '🔥', 'Würde Sex haben wollen'],
+  ['bjgive', '👄', 'Würde einen Blowjob geben'],
+  ['bjget', '🍆', 'Hätte gern einen Blowjob'],
+  ['goon', '🤝', 'Würde gemeinsam goonen'],
+  ['hot', '😍', 'Finde ich heiß'],
+  ['kiss', '💋', 'Würde knutschen'],
+  ['pics', '📸', 'Will mehr Fotos sehen'],
+  ['crush', '🫣', 'Heimlicher Crush'],
+  ['friend', '🤗', 'Nur Freundschaft'],
+];
+const tagsOf = (uid) => (S.tags?.[uid] || []).filter((k) => BUDDY_TAGS.some((t) => t[0] === k));
+const tagMini = (uid) => {
+  const list = tagsOf(uid);
+  if (!list.length) return '';
+  const labels = list.map((k) => BUDDY_TAGS.find((t) => t[0] === k)[2]).join(', ');
+  return `<span class="tag-mini" title="${esc(labels)}" aria-label="Deine Tags: ${esc(labels)}">${list.map((k) => BUDDY_TAGS.find((t) => t[0] === k)[1]).join('')}</span>`;
+};
 function acceptedBuddies() {
   const me = S.user.uid;
   return S.friendships.filter((f) => f.status === 'accepted').map((f) => f.users.find((u) => u !== me));
@@ -1736,7 +1756,7 @@ function viewBuddies() {
     ${seg([['streak', '🔥 Streak'], ['pause', '🌿 Pause-Streak']], mode, 'rank')}
     <section class="card list">
       ${board.map((b, i) => `<div class="item tap ${b.u === me ? 'me' : ''}" data-profile="${b.u}"><span class="rank">${i + 1}</span>${avatar(b.p)}
-        <div class="grow"><div class="name">${b.u === me ? 'Du' : esc(dn(b.p))}</div>
+        <div class="grow"><div class="name">${b.u === me ? 'Du' : esc(dn(b.p)) + tagMini(b.u)}</div>
           <div class="sub">${b.hidden ? 'Statistiken privat' : mode === 'pause'
             ? `${b.p.stats?.lastDay ? (b.pz ? `Pause seit ${plural(b.pz, 'Tag', 'Tagen')}` : 'heute eine Goon-Session') : 'noch keine Goon-Session'} · Rekord ${plural(b.pb, 'Tag', 'Tage')}`
             : `${b.p.stats?.lastDay === today ? '✓ heute dabei' : 'zuletzt ' + ago(b.p.stats?.lastGoonAt)} · ${b.p.stats?.total || 0}× gesamt`}</div></div>
@@ -2166,8 +2186,21 @@ function openBuddyProfile(uid, obj) {
     <span class="field-label">Letzte Goon-Sessions</span>
     <div id="bpSessions" class="card list"><p class="small muted" style="padding:12px 0">Wird geladen …</p></div>`
     : `<div class="card bp-locked"><span class="big">🔒</span><b>${esc(dn(p))} hat die Statistiken privat gestellt.</b><span class="small muted">Gemeinsame Ziele siehst du trotzdem im Reiter Ziele.</span></div>`}
+    ${acceptedBuddies().includes(uid) ? `<div class="bp-tags"><span class="field-label">🏷️ Deine Tags <span class="bp-tags-note">nur für dich sichtbar</span></span>
+      <div class="card tag-chips">${BUDDY_TAGS.map(([k, e, l]) => `<button type="button" class="tag-chip ${tagsOf(uid).includes(k) ? 'on' : ''}" data-tag="${k}" aria-pressed="${tagsOf(uid).includes(k)}">${e} ${esc(l)}</button>`).join('')}</div></div>` : ''}
     <div class="actions"><button type="button" class="btn ghost" id="bpClose">Schließen</button>${acceptedBuddies().includes(uid) ? '<button type="button" class="btn bp-chat" id="bpChat">💬 Nachricht</button>' : ''}</div>
   </div>`;
+  $$('[data-tag]', $dialog).forEach((b) => b.addEventListener('click', async () => {
+    const k = b.dataset.tag, before = tagsOf(uid);
+    const next = before.includes(k) ? before.filter((x) => x !== k) : [...before, k];
+    S.tags = { ...(S.tags || {}), [uid]: next };
+    b.classList.toggle('on', next.includes(k)); b.setAttribute('aria-pressed', String(next.includes(k)));
+    haptic(8);
+    try { await db.setBuddyTags(S.user.uid, uid, next); } catch (e) {
+      console.warn('Tags', e); S.tags = { ...S.tags, [uid]: before };
+      b.classList.toggle('on', before.includes(k)); toast('⚠️ Tag konnte nicht gespeichert werden');
+    }
+  }));
   $('#bpClose', $dialog).onclick = () => closeDialog();
   $('#bpChat', $dialog)?.addEventListener('click', () => { closeDialog(); setTimeout(() => openChat(uid), 280); });
   $dialog.onclose = null;
@@ -2363,6 +2396,7 @@ const HELP_WHY = [
   ['🧘', 'Regelmäßige Erinnerung an Pausen', 'Nach jeder 5. Goon-Session erinnert dich CleverGoon an eine Goon-Pause. Das unterbricht den Autopiloten und gibt dir einen Moment zum Nachdenken.'],
   ['🫂', 'Nicht allein damit sein', 'Mit deinen Goon Buddys könnt ihr euch gegenseitig begleiten und bei euren Pause-Streaks anfeuern. Offen über ein Tabuthema zu sprechen nimmt Scham und Druck.'],
   ['🆘', 'Goon-Hilfe statt endlosem Scrollen', 'Statt allein stundenlang durch Pornos zu scrollen, fragst du im Privatchat einen echten Menschen, dem du vertraust. Die Goon-Hilfe ist bewusst begrenzt. Ein Bild oder Video, nur einmal ansehbar, danach ist es weg. Kein endloser Nachschub, der dich weiter hineinzieht. Und schon das Anfragen ist ein kurzer Moment zum Innehalten. Dein Buddy kann auch ablehnen und dir stattdessen schreiben, dass du stark bleiben sollst.'],
+  ['❤️‍🔥', 'Echte Nähe statt Bildschirm', 'Sex mit einem echten Menschen ist etwas anderes als allein vor Pornos. Mit den Tags hältst du nur für dich fest, wen du heiß findest und mit wem du dir Sex oder einen Blowjob vorstellen kannst. Das hilft dir, ehrlich zu dir selbst zu sein. Im Chat kannst du dann ein Treffen vorschlagen. Jede Einladung lässt sich ohne Begründung ablehnen, denn es zählt nur ein klares Ja von beiden. Achtet auf Einvernehmen und Safer Sex.'],
   ['💪', 'Stark bleiben zählt', 'Mit dem Knopf „Horny“ hältst du fest, wenn du Lust hattest, aber widerstanden hast. So siehst du nicht nur deine Goon-Sessions, sondern auch jedes Mal, wenn du stark geblieben bist.'],
   ['🔒', 'Privatsphäre schützt die Ehrlichkeit', 'Alle Angaben sind standardmäßig privat und einzeln einstellbar. Nur wer sich sicher fühlt, trägt ehrlich ein – und nur ehrliche Einträge helfen.'],
 ];

@@ -924,6 +924,7 @@ function dmPreview(m) {
   if (m.voice) return `${who}🎤 Sprachnachricht (${fmtDur(m.voice.duration)})`;
   if (m.expired && !m.help) return `${who}${m.expired === 'video' ? '🎬 Video' : '📷 Foto'} (gelöscht)`;
   if (m.media?.length) return `${who}${m.media.every((x) => x.kind === 'video') ? '🎬 Video' : '📷 Foto'}${m.media.length > 1 ? ` (${m.media.length})` : ''}${m.text ? ` · ${snippet(m.text, 40)}` : ''}`;
+  if (m.meet) return `${who}${m.meet.reply ? (m.meet.reply === 'yes' ? '✅ Treffen zugesagt' : '❌ Treffen abgelehnt') : '📅 Einladung zum Treffen'}`;
   if (m.help) return `${who}${m.help.kind === 'req' ? '🆘 Goon-Hilfe angefragt' : m.help.kind === 'no' ? '❌ Goon-Hilfe abgelehnt' : '🔥 Goon-Hilfe'}`;
   return who + snippet(m.text, 60);
 }
@@ -950,11 +951,12 @@ function dmMessagesHtml(id, ui = {}) {
     const d = iso(new Date(m.createdAt));
     const sep = d !== day ? `<div class="dm-day">${esc(fmtDay(d))}</div>` : '';
     day = d;
-    const kind = m.sticker ? 'bare sticker' : m.voice ? 'bare' : m.help ? 'rich help' : m.media?.length ? 'media' : '';
+    const kind = m.sticker ? 'bare sticker' : m.voice ? 'bare' : (m.help || m.meet) ? 'rich help' : m.media?.length ? 'media' : '';
     const cap = m.text ? `<div class="txt">${richText(m.text)}</div>` : '';
     const body = m.sticker ? `<img class="dm-sticker" alt="Sticker" src="${esc(m.sticker.data)}" style="${stickerBox(m.sticker, 150)}">`
       : m.voice ? voiceBody(m)
       : m.help ? helpCard(m)
+      : m.meet ? meetCard(m)
         : m.media?.length ? mediaGrid({ ...m, text: '' }) + cap
           : m.expired ? `<div class="dm-expired">${m.expired === 'video' ? '🎬 Video' : '📷 Foto'} nach 4 Wochen automatisch gelöscht</div>${cap}`
             : richText(m.text);
@@ -1021,6 +1023,7 @@ function chatSheet(id) {
       <div class="dm-replybar" id="dm-rb" hidden></div>
       <form class="composer dm-bar" id="dmf">
         <button type="button" class="icon-btn dm-tool dm-help-btn" id="dm-help" aria-label="Goon-Hilfe anfragen" title="Goon-Hilfe anfragen">🆘</button>
+        <button type="button" class="icon-btn dm-tool dm-help-btn" id="dm-meet" aria-label="Zum Treffen einladen" title="Treffen ausmachen">📅</button>
         <label class="icon-btn dm-tool" aria-label="Foto oder Video senden" title="Foto oder Video senden">${I.photo}<input type="file" id="dm-file" accept="image/*,video/*" multiple hidden></label>
         <button type="button" class="icon-btn dm-tool" id="dm-stk" aria-label="Sticker senden" title="Sticker">${I.sticker}</button>
         <div id="dmt" class="dm-input" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" autocapitalize="sentences" data-ph="Nachricht …" aria-label="Nachricht an ${esc(dn(id))}"></div>
@@ -1113,6 +1116,7 @@ function chatSheet(id) {
         if (files.length) dmMediaSheet(id, files, replyData(), () => setReply(null));
       };
       $('#dm-help', f).onclick = () => requestHelp(id);
+      $('#dm-meet', f).onclick = () => meetSheet(id);
       // Goon-Hilfe: Datei für eine Anfrage gewählt / Einmal-Foto oder -Video öffnen
       list.addEventListener('change', (e) => {
         const inp = e.target.closest('[data-help-file]');
@@ -1167,6 +1171,16 @@ function chatSheet(id) {
           return;
         }
         if (ui.sel && !e.target.closest('.dm-actions')) { ui.sel = null; paint(); return; }
+        const my = e.target.closest('[data-meet-yes]');
+        if (my) return answerMeet(id, my.dataset.meetYes, true);
+        const mn = e.target.closest('[data-meet-no]');
+        if (mn) return answerMeet(id, mn.dataset.meetNo, false);
+        const mc = e.target.closest('[data-meet-cancel]');
+        if (mc) {
+          const m = state.messages.find((x) => x.id === mc.dataset.meetCancel);
+          if (m && await confirmSheet('Einladung zurückziehen? Sie verschwindet für euch beide.', 'Zurückziehen')) dmDelete(m);
+          return;
+        }
         const ho = e.target.closest('[data-help-open]');
         if (ho) return openOnce(ho.dataset.helpOpen);
         const hn = e.target.closest('[data-help-no]');
@@ -2011,6 +2025,68 @@ function stickerBox(st, max) {
   return `width:${Math.round(w * k)}px;height:${Math.round(h * k)}px`;
 }
 
+
+/* ═══ Treffen ausmachen ═══════════════════════════════════════════════════════════════════
+   Einladung im Chat (Sex und/oder Blowjob, Zeitpunkt, Ort, Nachricht). Der Buddy sagt zu oder lehnt ab,
+   die Antwort ist eine eigene Nachricht. Die eigene, noch offene Einladung lässt sich zurückziehen. */
+const MEET_KINDS = { sex: '🔥 Sex', bj: '👄 Blowjob' };
+const meetWhat = (k = []) => k.map((x) => MEET_KINDS[x]).filter(Boolean).join(' und ') || '📅 Treffen';
+const meetAnswer = (reqId) => state.messages.find((x) => x.meet?.reply && x.meet.req === reqId) || null;
+const fmtMeet = (ts) => new Date(ts).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+const localInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+function meetSheet(to) {
+  const d = new Date(Date.now() + 2 * 3600e3); d.setMinutes(0, 0, 0);
+  openSheet({
+    title: `📅 Treffen mit ${dn(to)}`,
+    html: `<form id="mtf">
+      <div class="field"><label>Wofür?</label><div class="meet-kinds">
+        <label class="meet-chip"><input type="checkbox" name="k" value="sex" checked><span>🔥 Sex</span></label>
+        <label class="meet-chip"><input type="checkbox" name="k" value="bj"><span>👄 Blowjob</span></label></div></div>
+      <div class="field"><label for="mt-at">Wann?</label><input id="mt-at" type="datetime-local" required value="${localInput(d)}"></div>
+      <div class="field"><label for="mt-place">Wo? (optional)</label><input id="mt-place" maxlength="80" placeholder="z. B. bei mir"></div>
+      <div class="field"><label for="mt-note">Nachricht (optional)</label><input id="mt-note" maxlength="200" placeholder="z. B. Lust auf heute Abend? 😏"></div>
+      <p class="small muted meet-hint">🔒 Nur ihr beide seht die Einladung. ${esc(dn(to))} kann zusagen oder ablehnen, ganz ohne Druck.</p>
+      <div class="sheet-actions"><button class="btn primary" type="submit">📅 Einladung senden</button></div></form>`,
+    onMount: (api) => {
+      const f = $('#mtf', api.el);
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        const kinds = [...f.querySelectorAll('[name=k]:checked')].map((x) => x.value);
+        if (!kinds.length) return toast('Wähle aus, wofür ihr euch treffen wollt');
+        const at = new Date($('#mt-at', f).value).getTime();
+        if (!at || Number.isNaN(at)) return toast('Bitte wähle einen Zeitpunkt');
+        if (at < Date.now() - 10 * 60e3) return toast('Der Zeitpunkt liegt in der Vergangenheit');
+        const place = $('#mt-place', f).value.trim().slice(0, 80), note = $('#mt-note', f).value.trim().slice(0, 200);
+        sendDm(to, { meet: { kinds, at, ...(place ? { place } : {}), ...(note ? { note } : {}) } }, { pushBody: `📅 lädt dich ein. ${meetWhat(kinds)}, ${fmtMeet(at)}` });
+        api.close();
+        toast('📅 Einladung gesendet');
+      };
+    },
+  });
+}
+function answerMeet(to, reqId, yes) {
+  if (meetAnswer(reqId)) return;
+  sendDm(to, { meet: { reply: yes ? 'yes' : 'no', req: reqId } }, { pushBody: yes ? '✅ hat deiner Einladung zugesagt' : '❌ hat deine Einladung abgelehnt' });
+  toast(yes ? '✅ Zugesagt' : 'Einladung abgelehnt');
+}
+function meetCard(m) {
+  const mine = m.author === state.me, x = m.meet || {};
+  if (x.reply) {
+    const req = state.messages.find((r) => r.id === x.req);
+    const what = req?.meet ? `${meetWhat(req.meet.kinds)}, ${fmtMeet(req.meet.at)}` : 'Treffen';
+    const who = mine ? 'Du hast' : `${esc(dn(m.author))} hat`;
+    return `<div class="dm-help-card meet done"><div class="eyebrow-s">📅 Treffen</div><div class="title">${who} ${x.reply === 'yes' ? 'zugesagt ✅' : 'abgelehnt'}</div><div class="sub">${esc(what)}</div></div>`;
+  }
+  const ans = meetAnswer(m.id), past = (x.at || 0) < Date.now();
+  const info = `<div class="title">${esc(meetWhat(x.kinds))}</div><div class="sub">🕒 ${esc(fmtMeet(x.at))}${x.place ? `<br>📍 ${esc(x.place)}` : ''}</div>${x.note ? `<div class="meet-note">„${esc(x.note)}“</div>` : ''}`;
+  const status = ans ? (ans.meet.reply === 'yes' ? '✅ Zugesagt' : '❌ Abgelehnt') : past ? '⌛ Termin ist vorbei' : '';
+  if (mine) {
+    return `<div class="dm-help-card meet"><div class="eyebrow-s">📅 Deine Einladung</div>${info}<div class="sub meet-st">${status || 'Wartet auf Antwort …'}</div>
+      ${!ans && !past ? `<div class="dm-help-acts"><button type="button" class="btn sm ghost" data-meet-cancel="${m.id}">Zurückziehen</button></div>` : ''}</div>`;
+  }
+  return `<div class="dm-help-card meet"><div class="eyebrow-s">📅 ${esc(dn(m.author))} lädt dich ein</div>${info}
+    ${status ? `<div class="sub meet-st">${status}</div>` : `<div class="dm-help-acts"><button type="button" class="btn sm" data-meet-yes="${m.id}">✅ Zusagen</button><button type="button" class="btn sm ghost" data-meet-no="${m.id}">Ablehnen</button></div>`}</div>`;
+}
 
 /* ═══ Goon-Hilfe ═══════════════════════════════════════════════════════════════════════════
    Anfrage im Chat → der Buddy schickt ein Dickpic oder Goon-Video. Es lässt sich genau einmal öffnen

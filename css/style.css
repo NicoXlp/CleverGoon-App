@@ -1147,3 +1147,15 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 .bp-locked { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 22px 16px; }
 .bp-locked .big { font-size: 34px; }
 .bp-cal .cal { border-top: 0; padding-top: 0; }
+
+/* Tags für Buddys (nur für einen selbst) */
+.bp-tags { margin-top: 4px; }
+.bp-tags-note { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--text-3); margin-left: 4px; }
+.tag-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+.tag-chip {
+  border: 0; font: inherit; font-size: 14px; font-weight: 600; padding: 8px 12px; border-radius: 999px; cursor: pointer;
+  background: var(--fill); color: var(--text); transition: background .15s, color .15s, transform .15s var(--spring, ease);
+}
+.tag-chip:active { transform: scale(.95); }
+.tag-chip.on { background: var(--accent); color: var(--on-accent, #fff); }
+.tag-mini { margin-left: 6px; font-size: 14px; letter-spacing: 1px; white-space: nowrap; }

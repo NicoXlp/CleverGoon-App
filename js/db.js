@@ -684,3 +684,14 @@ export async function likeHubPost(uid, id, on) {
 }
 /** Bestätigt: mindestens 18 Jahre alt (das Geburtsdatum selbst wird nicht gespeichert) */
 export async function setAdult(uid) { await ready; await fs.updateDoc(userRef(uid), { adult: true }); }
+
+// ─── Tags für Buddys (nur für einen selbst sichtbar) ───────────────────────
+// users/{uid}/private/tags: { tags: { buddyUid: ['sex', 'kiss', …] } }
+const tagsRef = (uid) => fs.doc(db, 'users', uid, 'private', 'tags');
+export function watchBuddyTags(uid, cb) {
+  return fs.onSnapshot(tagsRef(uid), (s) => cb(s.exists() ? (s.data().tags || {}) : {}), (e) => { console.warn('Tags', e.code || e); cb({}); });
+}
+export async function setBuddyTags(uid, buddy, list) {
+  await ready;
+  await fs.setDoc(tagsRef(uid), { tags: { [buddy]: list } }, { merge: true });
+}
