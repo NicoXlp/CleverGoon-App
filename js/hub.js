@@ -12,6 +12,42 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const DENIED = 'cg.hubDenied';
+// Tags für Beiträge (worum es im Foto/Video geht)
+const TAG_GROUPS = [
+  { title: '🙋 Solo Gooning', tags: ['SoloGooning', 'Wichsen', 'Edging', 'Cumshot', 'Toys', 'Dusche', 'Morgenlatte', 'Dickpic'] },
+  { title: '🔥 Sexstellungen', tags: ['Missionar', 'Doggy', 'Reiten', 'Löffelchen', '69', 'Stehend', 'Anal'] },
+  { title: '👄 Zu zweit', tags: ['Blowjob', 'Handjob', 'Rimming', 'GemeinsamGoonen', 'Küssen'] },
+];
+const ALL_TAGS = TAG_GROUPS.flatMap((g) => g.tags);
+// Kategorie (Pflicht beim Posten) und Filter im Feed
+const CATS = [
+  { id: 'gay', icon: '🏳️‍🌈', label: 'Gay' },
+  { id: 'bi', icon: '💜', label: 'Bi' },
+  { id: 'hetero', icon: '❤️', label: 'Hetero' },
+];
+const CAT_KEY = 'cg.hubCats';
+/** Filter: gespeichert, sonst passend zur eigenen Sexualität (schwul → Gay, hetero → Hetero, sonst alles) */
+function catFilter() {
+  try { const v = JSON.parse(lsGet(CAT_KEY) || 'null'); if (Array.isArray(v) && v.length && v.every((x) => CATS.some((c) => c.id === x))) return v; } catch { /* egal */ }
+  const s = C.sexuality?.();
+  return s === 'schwul' ? ['gay'] : s === 'hetero' ? ['hetero'] : CATS.map((c) => c.id);
+}
+const shownPosts = () => { const me = C.me().uid, f = catFilter(); return posts.filter((p) => p.uid === me || !p.cat || f.includes(p.cat)); };
+function paintFilter() {
+  const bar = hub && $('.hub-filter', hub);
+  if (!bar) return;
+  const f = catFilter();
+  bar.hidden = false;
+  bar.innerHTML = CATS.map((c) => `<button type="button" data-h="cat" data-cat="${c.id}" class="${f.includes(c.id) ? 'on' : ''}" aria-pressed="${f.includes(c.id)}">${c.icon} ${c.label}</button>`).join('');
+}
+const MAX_TAGS = 10;
+const EMOS = ['🍆', '💦', '🍑', '👅', '🥵', '😈', '🤤', '🔥'];
+/** „🍆 2  💦 1“: die häufigsten Reaktionen */
+const reactSummary = (r = {}, max = 3) => {
+  const n = {};
+  Object.values(r).forEach((e) => { n[e] = (n[e] || 0) + 1; });
+  return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, max).map(([e, c]) => `<span>${e}${c > 1 ? ` ${c}` : ''}</span>`).join('');
+};
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* egal */ } };
 
@@ -33,6 +69,7 @@ export function openHub() {
       <b class="hub-title">GoonHub <span class="hub-18">18+</span></b>
       <button type="button" class="hub-btn off" data-h="add" aria-label="Posten">＋</button>
     </header>
+    <div class="hub-filter" role="group" aria-label="Kategorien" hidden></div>
     <div class="hub-feed" tabindex="-1"></div>`;
   document.body.appendChild(hub);
   document.documentElement.classList.add('hub-lock');
@@ -46,6 +83,7 @@ export function openHub() {
 
 export function closeHub() {
   if (!hub) return;
+  $$('[data-c="close"]', hub).forEach((x) => x.click());
   const el = hub; hub = null;
   io?.disconnect(); io = null;
   $$('video', el).forEach((v) => { try { v.pause(); } catch { /* egal */ } });
@@ -97,6 +135,7 @@ function gate() {
 async function start() {
   if (!hub) return;
   $('[data-h="add"]', hub).classList.remove('off');
+  paintFilter();
   const feed = $('.hub-feed', hub);
   feed.innerHTML = '<div class="hub-load"><div class="spinner"></div></div>';
   try { posts = await C.loadFeed([C.me().uid, ...C.buddies()]); } catch (e) { console.error(e); posts = []; }
@@ -106,13 +145,19 @@ async function start() {
 function renderFeed() {
   const feed = $('.hub-feed', hub);
   io?.disconnect();
+  const shown = shownPosts();
+  if (posts.length && !shown.length) {
+    feed.innerHTML = `<div class="hub-gate"><span class="big">🔎</span><h3>Nichts in deinen Kategorien</h3>
+      <p>Deine Buddys haben in den gewählten Kategorien noch nichts gepostet. Oben kannst du weitere Kategorien einschalten.</p></div>`;
+    return;
+  }
   if (!posts.length) {
     feed.innerHTML = `<div class="hub-gate"><span class="big">🍆</span><h3>Noch nichts im GoonHub</h3>
       <p>Hier siehst du die Nacktfotos und Goon-Videos deiner Buddys. ${C.buddies().length ? 'Poste als Erstes etwas.' : 'Füge Buddys hinzu, damit du ihre Beiträge siehst.'}</p>
       <button type="button" class="btn" data-h="add">＋ Etwas posten</button></div>`;
     return;
   }
-  feed.innerHTML = posts.map(postHtml).join('');
+  feed.innerHTML = shown.map(postHtml).join('');
   io = new IntersectionObserver((entries) => entries.forEach((en) => {
     const el = en.target;
     if (en.isIntersecting && en.intersectionRatio >= 0.6) activate(el);
@@ -124,20 +169,49 @@ function renderFeed() {
 function postHtml(p) {
   const me = C.me().uid, mine = p.uid === me;
   const likes = Object.keys(p.likes || {}).length, liked = !!p.likes?.[me];
+  const myR = p.reactions?.[me], nR = Object.keys(p.reactions || {}).length;
   const bg = p.media?.thumb || p.media?.poster;
   return `<article class="hub-post" data-id="${esc(p.id)}">
     ${bg ? `<div class="hub-bg" style="background-image:url('${esc(bg)}')"></div>` : '<div class="hub-bg"></div>'}
     <div class="hub-media"><div class="spinner"></div></div>
     <div class="hub-side">
       <button type="button" class="hub-act ${liked ? 'on' : ''}" data-h="like" aria-label="Herz"><span class="i">${liked ? '❤️' : '🤍'}</span><span class="n">${likes || ''}</span></button>
+      <button type="button" class="hub-act ${myR ? 'on' : ''}" data-h="react" aria-label="Reagieren"><span class="i">${myR || '😈'}</span><span class="n">${nR || ''}</span></button>
+      <button type="button" class="hub-act" data-h="comments" aria-label="Kommentare"><span class="i">💬</span><span class="n">${p.nComments || ''}</span></button>
       ${p.media?.kind === 'video' ? `<button type="button" class="hub-act" data-h="sound" aria-label="Ton"><span class="i">${soundOn ? '🔊' : '🔇'}</span></button>` : ''}
       ${mine ? '<button type="button" class="hub-act" data-h="del" aria-label="Löschen"><span class="i">🗑️</span></button>' : ''}
+      ${!mine && p.people?.uids?.includes(me) ? '<button type="button" class="hub-act" data-h="untag" aria-label="Ich bin markiert und nicht einverstanden"><span class="i">🚫</span><span class="n">Markiert</span></button>' : ''}
     </div>
     <div class="hub-info">
       <div class="hub-who">${C.avatarFor(p.uid, 34)}<b>${mine ? 'Du' : esc(C.nameFor(p.uid))}</b><span>${esc(C.ago(p.createdAt))}</span></div>
+      ${withLine(p)}
+      ${hashtags(p)}
+      <div class="hub-reacts">${reactSummary(p.reactions)}</div>
       ${p.caption ? `<p>${esc(p.caption)}</p>` : ''}
     </div>
   </article>`;
+}
+
+/** #Gay #Blowjob … (Kategorie zuerst) */
+function hashtags(p) {
+  const cat = CATS.find((c) => c.id === p.cat);
+  const tags = (p.tags || []).filter((t) => ALL_TAGS.includes(t));
+  if (!cat && !tags.length) return '';
+  return `<div class="hub-hts">${cat ? `<span class="cat">#${cat.label}</span>` : ''}${tags.map((t) => `<span>#${esc(t)}</span>`).join('')}</div>`;
+}
+/** „mit Max, Leon und 1 Person ohne CleverGoon“ */
+function withLine(p) {
+  const pe = p.people;
+  if (!pe || pe.solo) return '';
+  const me = C.me().uid;
+  const names = (pe.tagged || []).map((t) => (t.uid === me ? 'dir' : esc(t.name || 'einem Buddy')));
+  const ext = pe.external || [];
+  ext.filter((x) => x.name).forEach((x) => names.push(`${esc(x.name)} (ohne CleverGoon)`));
+  const anon = ext.filter((x) => !x.name).length;
+  if (anon) names.push(anon === 1 ? 'einer Person ohne CleverGoon' : `${anon} Personen ohne CleverGoon`);
+  if (!names.length) return '';
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : names[0];
+  return `<div class="hub-with">👥 mit ${list}</div>`;
 }
 
 /** Sichtbarer Beitrag: laden, Video abspielen, den nächsten schon vorladen */
@@ -172,8 +246,21 @@ let lastTap = { t: 0, id: '' };
 async function onClick(e) {
   const b = e.target.closest('[data-h]');
   const art = e.target.closest('.hub-post');
+  if (!e.target.closest('.hub-emo') && b?.dataset.h !== 'react') closePicker();
   if (b) {
     const h = b.dataset.h;
+    if (h === 'cat') {
+      const id = b.dataset.cat, f = catFilter();
+      const next = f.includes(id) ? f.filter((x) => x !== id) : [...f, id];
+      if (!next.length) return C.toast('Mindestens eine Kategorie muss an sein');
+      lsSet(CAT_KEY, JSON.stringify(CATS.map((c) => c.id).filter((x) => next.includes(x))));
+      paintFilter(); renderFeed();
+      $('.hub-feed', hub).scrollTop = 0;
+      return;
+    }
+    if (h === 'react' && art) return $('.hub-emo', art) ? closePicker() : openPicker(art);
+    if (h === 'emo' && art) { closePicker(); return setReaction(art, b.dataset.emo); }
+    if (h === 'comments' && art) { const p = posts.find((x) => x.id === art.dataset.id); return p && openComments(p, art); }
     if (h === 'close') return closeHub();
     if (h === 'add') return compose();
     if (h === 'like' && art) return toggleLike(art);
@@ -185,6 +272,7 @@ async function onClick(e) {
       return;
     }
     if (h === 'del' && art) return removePost(art);
+    if (h === 'untag' && art) return removePost(art, true);
     return;
   }
   if (!art || e.target.closest('.hub-info')) return;
@@ -226,6 +314,174 @@ async function toggleLike(art) {
     C.toast('⚠️ Das Herz konnte nicht gespeichert werden');
   }
 }
+/* ── Reaktionen auf Beiträge ── */
+function closePicker() { $$('.hub-emo', hub || document).forEach((x) => x.remove()); }
+function openPicker(art) {
+  closePicker();
+  const p = posts.find((x) => x.id === art.dataset.id);
+  const mine = p?.reactions?.[C.me().uid];
+  const el = document.createElement('div');
+  el.className = 'hub-emo';
+  el.setAttribute('role', 'menu');
+  el.innerHTML = EMOS.map((e) => `<button type="button" role="menuitem" data-h="emo" data-emo="${e}" class="${e === mine ? 'on' : ''}" aria-label="Mit ${e} reagieren">${e}</button>`).join('');
+  art.appendChild(el);
+  navigator.vibrate?.(8);
+}
+async function setReaction(art, emo) {
+  const me = C.me().uid;
+  const p = posts.find((x) => x.id === art.dataset.id);
+  if (!p) return;
+  const before = p.reactions?.[me] || null;
+  const next = before === emo ? null : emo;
+  p.reactions = { ...(p.reactions || {}) };
+  if (next) p.reactions[me] = next; else delete p.reactions[me];
+  paintReact(art, p);
+  if (next) burstAt(art, next);
+  try { await C.react(p.id, next); } catch (e) {
+    console.warn(e);
+    if (before) p.reactions[me] = before; else delete p.reactions[me];
+    paintReact(art, p);
+    C.toast('⚠️ Die Reaktion konnte nicht gespeichert werden');
+  }
+}
+function paintReact(art, p) {
+  const b = $('[data-h="react"]', art), mine = p.reactions?.[C.me().uid];
+  b.classList.toggle('on', !!mine);
+  $('.i', b).textContent = mine || '😈';
+  $('.n', b).textContent = Object.keys(p.reactions || {}).length || '';
+  const box = $('.hub-reacts', art);
+  if (box) box.innerHTML = reactSummary(p.reactions);
+}
+function burstAt(art, emo) {
+  const h = document.createElement('span');
+  h.className = 'hub-burst'; h.textContent = emo;
+  h.style.left = '50%'; h.style.top = '45%';
+  art.appendChild(h);
+  setTimeout(() => h.remove(), 900);
+}
+
+/* ── Kommentare ── */
+function openComments(p, art) {
+  if (!hub || $('.hub-sheet', hub)) return;
+  const me = C.me().uid;
+  let list = [], replyTo = null, stop = () => {}, sending = false, picker = null;
+  const s = document.createElement('div');
+  s.className = 'hub-sheet';
+  s.innerHTML = `<div class="hub-card hub-comments" role="dialog" aria-label="Kommentare">
+    <div class="hc-top"><h3>💬 Kommentare</h3><button type="button" class="hub-btn sm" data-c="close" aria-label="Schließen">✕</button></div>
+    <div class="hc-list"><div class="hub-load"><div class="spinner"></div></div></div>
+    <form class="hc-form" novalidate>
+      <div class="hc-replying" hidden><span></span><button type="button" data-c="unreply" aria-label="Antwort abbrechen">✕</button></div>
+      <div class="hc-row"><input name="t" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Kommentieren …"><button type="submit" class="hc-send" aria-label="Senden">➤</button></div>
+    </form></div>`;
+  hub.appendChild(s);
+  const box = $('.hc-list', s), form = $('form', s), input = form.t;
+  const close = () => { stop(); s.remove(); };
+  const av = (c) => (c.uid === me || C.buddies().includes(c.uid) ? C.avatarFor(c.uid, 32) : `<span class="hc-init">${esc((c.name || '?').replace(/^@/, '').slice(0, 1).toUpperCase())}</span>`);
+  const nameOf = (c) => (c.uid === me ? 'Du' : C.buddies().includes(c.uid) ? C.nameFor(c.uid) : (c.name || 'Jemand'));
+  const item = (c, reply) => {
+    const liked = !!c.likes?.[me], nl = Object.keys(c.likes || {}).length, myR = c.reactions?.[me];
+    const canDel = c.uid === me || p.uid === me;
+    return `<div class="hc ${reply ? 'reply' : ''}" data-cid="${esc(c.id)}">
+      <div class="hc-av">${av(c)}</div>
+      <div class="hc-main">
+        <div class="hc-head"><b>${esc(nameOf(c))}</b><span>${esc(C.ago(c.createdAt))}</span>${p.uid === c.uid ? '<i class="hc-op">Beitrag</i>' : ''}</div>
+        <div class="hc-text">${esc(c.text)}</div>
+        <div class="hc-acts"><button type="button" data-c="reply">Antworten</button><button type="button" data-c="react" class="${myR ? 'on' : ''}" aria-label="Reagieren">${myR || '😈'}</button><span class="hc-rs">${reactSummary(c.reactions, 4)}</span>${canDel ? '<button type="button" data-c="del">Löschen</button>' : ''}</div>
+      </div>
+      <button type="button" class="hc-like ${liked ? 'on' : ''}" data-c="like" aria-label="Gefällt mir"><span>${liked ? '❤️' : '🤍'}</span><small>${nl || ''}</small></button>
+    </div>`;
+  };
+  const paint = () => {
+    if (!list.length) { box.innerHTML = '<p class="hc-empty">Noch keine Kommentare. Schreib den ersten! 😈</p>'; return; }
+    const ids = new Set(list.map((c) => c.id));
+    const asc = [...list].sort((a, b) => a.createdAt - b.createdAt);
+    const tops = asc.filter((c) => !c.replyTo || !ids.has(c.replyTo));
+    const y = box.scrollTop;
+    box.innerHTML = tops.map((c) => item(c, false) + asc.filter((r) => r.replyTo === c.id).map((r) => item(r, true)).join('')).join('');
+    box.scrollTop = y;
+    picker = null;
+  };
+  const setReply = (c) => {
+    replyTo = c ? (c.replyTo && list.some((x) => x.id === c.replyTo) ? c.replyTo : c.id) : null;
+    const bar = $('.hc-replying', s);
+    bar.hidden = !c;
+    if (c) {
+      $('span', bar).textContent = `Antwort an ${nameOf(c)}`;
+      if (c.uid !== me && c.replyTo) input.value = `@${nameOf(c)} ${input.value}`.replace(/\s+$/, ' ');
+      input.focus();
+    }
+  };
+  stop = C.watchComments(p.id, (cs) => {
+    if (cs === null) { box.innerHTML = '<p class="hc-empty">Kommentare konnten nicht geladen werden 😕</p>'; return; }
+    list = cs;
+    paint();
+    p.nComments = cs.length;
+    const n = art && $('[data-h="comments"] .n', art);
+    if (n) n.textContent = cs.length || '';
+  });
+  s.addEventListener('click', async (e) => {
+    if (e.target === s || e.target.closest('[data-c="close"]')) { e.stopPropagation(); return close(); }
+    const a = e.target.closest('[data-c]')?.dataset.c;
+    const row = e.target.closest('.hc');
+    const c = row && list.find((x) => x.id === row.dataset.cid);
+    if (!e.target.closest('.hc-emo') && a !== 'react') { $$('.hc-emo', s).forEach((x) => x.remove()); }
+    if (a === 'unreply') return setReply(null);
+    if (!c) return;
+    if (a === 'reply') return setReply(c);
+    if (a === 'like') {
+      const on = !c.likes?.[me];
+      c.likes = { ...(c.likes || {}) }; if (on) c.likes[me] = true; else delete c.likes[me];
+      paint();
+      try { await C.likeComment(p.id, c.id, on); } catch (ex) { console.warn(ex); C.toast('⚠️ Das hat nicht geklappt'); }
+      return;
+    }
+    if (a === 'react') {
+      if ($('.hc-emo', row)) { $('.hc-emo', row).remove(); return; }
+      $$('.hc-emo', s).forEach((x) => x.remove());
+      const el = document.createElement('div');
+      el.className = 'hc-emo';
+      el.innerHTML = EMOS.map((x) => `<button type="button" data-c="emo" data-emo="${x}" class="${x === c.reactions?.[me] ? 'on' : ''}">${x}</button>`).join('');
+      $('.hc-main', row).appendChild(el);
+      return;
+    }
+    if (a === 'emo') {
+      const emo = e.target.closest('[data-emo]').dataset.emo;
+      const next = c.reactions?.[me] === emo ? null : emo;
+      c.reactions = { ...(c.reactions || {}) }; if (next) c.reactions[me] = next; else delete c.reactions[me];
+      paint();
+      try { await C.reactComment(p.id, c.id, next); } catch (ex) { console.warn(ex); C.toast('⚠️ Das hat nicht geklappt'); }
+      return;
+    }
+    if (a === 'del') {
+      if (!(await ask('Kommentar löschen?', 'Er verschwindet für alle.', 'Löschen'))) return;
+      try {
+        await C.deleteComment(p.id, c.id);
+        // Antworten darauf löscht mit, wer den Beitrag gepostet hat (sonst bleiben sie stehen)
+        if (!c.replyTo && p.uid === me) await Promise.all(list.filter((r) => r.replyTo === c.id).map((r) => C.deleteComment(p.id, r.id).catch(() => {})));
+      } catch (ex) { console.warn(ex); C.toast('⚠️ Löschen hat nicht geklappt'); }
+    }
+  });
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const text = input.value.trim().slice(0, 500);
+    if (!text || sending) return;
+    sending = true;
+    const target = replyTo ? list.find((x) => x.id === replyTo) : null;
+    try {
+      await C.addComment(p.id, { uid: me, name: C.myName(), text, replyTo });
+      input.value = ''; setReply(null);
+      setTimeout(() => { if (!replyTo) box.scrollTop = box.scrollHeight; }, 60);
+      // Mitteilungen: an die Person, die gepostet hat, und an die, der man antwortet
+      const short = text.length > 80 ? text.slice(0, 79) + '…' : text;
+      if (p.uid !== me) C.notify?.(p.uid, `💬 hat deinen GoonHub-Beitrag kommentiert. „${short}“`);
+      if (target && target.uid !== me && target.uid !== p.uid) C.notify?.(target.uid, `↩️ hat dir im GoonHub geantwortet. „${short}“`);
+    } catch (ex) { console.error(ex); C.toast('⚠️ Kommentar konnte nicht gesendet werden'); }
+    sending = false;
+  };
+  setTimeout(() => input.focus({ preventScroll: true }), 250);
+}
+
 function paintLike(art, p) {
   const b = $('[data-h="like"]', art);
   const liked = !!p.likes?.[C.me().uid], n = Object.keys(p.likes || {}).length;
@@ -233,9 +489,12 @@ function paintLike(art, p) {
   $('.i', b).textContent = liked ? '❤️' : '🤍';
   $('.n', b).textContent = n || '';
 }
-async function removePost(art) {
+async function removePost(art, tagged = false) {
   const p = posts.find((x) => x.id === art.dataset.id);
-  if (!p || !(await ask('Beitrag löschen?', 'Er verschwindet sofort für alle deine Buddys.', 'Löschen'))) return;
+  const q = tagged
+    ? ['Du bist auf diesem Beitrag markiert', 'Bist du nicht einverstanden, dass er gezeigt wird? Dann kannst du ihn für alle entfernen.', 'Beitrag entfernen']
+    : ['Beitrag löschen?', 'Er verschwindet sofort für alle deine Buddys.', 'Löschen'];
+  if (!p || !(await ask(...q))) return;
   try {
     await C.deletePost(p);
     posts = posts.filter((x) => x !== p);
@@ -271,6 +530,27 @@ function compose() {
     <h3>Im GoonHub posten</h3>
     <label class="hub-pick"><input type="file" accept="image/*,video/*" hidden><span class="hub-prev"><span class="big">📷 🎬</span><span>Foto oder Goon-Video auswählen</span><span class="small muted">Videos bis 60 Sekunden</span></span></label>
     <textarea name="cap" maxlength="300" rows="2" placeholder="Beschreibung (freiwillig)"></textarea>
+    <div class="hub-catsec">
+      <div class="hub-q">Kategorie <span class="hub-q-sub">Pflicht</span></div>
+      <div class="hub-seg three" role="radiogroup">${CATS.map((c) => `<button type="button" data-cat="${c.id}" role="radio" aria-checked="false">${c.icon} ${c.label}</button>`).join('')}</div>
+      <p class="hub-catneed small" hidden>Bitte wähle eine Kategorie, damit der Beitrag bei den richtigen Buddys landet.</p>
+    </div>
+    <div class="hub-tagsec">
+      <div class="hub-q">Tags <span class="hub-q-sub">freiwillig, mehrere möglich</span></div>
+      ${TAG_GROUPS.map((g) => `<div class="hub-tg"><div class="hub-tgh">${g.title}</div><div class="hub-tgl">${g.tags.map((t) => `<button type="button" class="hub-ht" data-ht="${esc(t)}" aria-pressed="false">#${esc(t)}</button>`).join('')}</div></div>`).join('')}
+    </div>
+    <div class="hub-who-sec">
+      <div class="hub-q">Wer ist zu sehen?</div>
+      <div class="hub-seg" role="radiogroup"><button type="button" class="on" data-solo="1" role="radio" aria-checked="true">🙋 Nur ich</button><button type="button" data-solo="0" role="radio" aria-checked="false">👥 Ich mit anderen</button></div>
+      <div class="hub-people" hidden>
+        <p class="small muted">Jede weitere Person musst du markieren.</p>
+        ${C.buddies().length ? `<div class="hub-tags">${C.buddies().map((u) => `<button type="button" class="hub-tag" data-tag="${esc(u)}" aria-pressed="false">${C.avatarFor(u, 24)}<span>${esc(C.nameFor(u))}</span></button>`).join('')}</div>`
+          : '<p class="small muted">Du hast noch keine Buddys. Personen ohne CleverGoon gibst du unten an.</p>'}
+        <div class="hub-ext"></div>
+        <button type="button" class="hub-addext" data-a="ext">＋ Person ohne CleverGoon</button>
+        <p class="hub-need small" hidden>Markiere mindestens eine Person.</p>
+      </div>
+    </div>
     <label class="hub-check"><input type="checkbox" name="ok"><span>Ich bin mindestens 18. Auf dem Foto oder Video sind nur Erwachsene zu sehen, die mit dem Teilen einverstanden sind.</span></label>
     <p class="small muted">🔒 Sehen nur deine bestätigten Buddys. Wird nach 4 Wochen automatisch gelöscht.</p>
     <div class="hub-progress" hidden><div class="bar"><i></i></div><span class="small muted"></span></div>
@@ -278,7 +558,65 @@ function compose() {
   </form>`;
   hub.appendChild(s);
   const form = $('form', s), input = $('input[type=file]', s), submit = $('[type=submit]', s);
-  const sync = () => { submit.disabled = busy || !file || !form.ok.checked; };
+  let solo = true;
+  const tagged = new Set();
+  const htags = new Set();
+  let cat = '';
+  const extRows = () => $$('.hub-extrow', s);
+  const peopleOk = () => solo || ((tagged.size + extRows().length) > 0 && extRows().every((r) => $('[data-informed]', r).checked));
+  const sync = () => {
+    submit.disabled = busy || !file || !cat || !form.ok.checked || !peopleOk();
+    $('.hub-catneed', s).hidden = !!cat || !file;
+    const need = $('.hub-need', s);
+    if (need) {
+      need.hidden = solo || peopleOk();
+      need.textContent = !solo && !(tagged.size + extRows().length) ? 'Markiere mindestens eine Person.' : 'Bestätige bei jeder Person ohne CleverGoon, dass sie informiert wurde.';
+    }
+  };
+  s.addEventListener('change', (e) => { if (e.target.matches('[data-informed]')) sync(); });
+  s.addEventListener('click', (e) => {
+    const so = e.target.closest('[data-solo]');
+    if (so) {
+      solo = so.dataset.solo === '1';
+      $$('[data-solo]', s).forEach((b) => { b.classList.toggle('on', b === so); b.setAttribute('aria-checked', String(b === so)); });
+      $('.hub-people', s).hidden = solo;
+      return sync();
+    }
+    const ca = e.target.closest('.hub-catsec [data-cat]');
+    if (ca) {
+      cat = ca.dataset.cat;
+      $$('.hub-catsec [data-cat]', s).forEach((x) => { x.classList.toggle('on', x === ca); x.setAttribute('aria-checked', String(x === ca)); });
+      return sync();
+    }
+    const ht = e.target.closest('[data-ht]');
+    if (ht) {
+      const t = ht.dataset.ht;
+      if (htags.has(t)) htags.delete(t);
+      else if (htags.size >= MAX_TAGS) return C.toast(`Höchstens ${MAX_TAGS} Tags`);
+      else htags.add(t);
+      ht.classList.toggle('on', htags.has(t)); ht.setAttribute('aria-pressed', String(htags.has(t)));
+      return;
+    }
+    const tg = e.target.closest('[data-tag]');
+    if (tg) {
+      const u = tg.dataset.tag;
+      if (tagged.has(u)) tagged.delete(u); else tagged.add(u);
+      tg.classList.toggle('on', tagged.has(u)); tg.setAttribute('aria-pressed', String(tagged.has(u)));
+      return sync();
+    }
+    if (e.target.closest('[data-a="ext"]')) {
+      if (extRows().length >= 5) return C.toast('Höchstens 5 Personen ohne CleverGoon');
+      const row = document.createElement('div');
+      row.className = 'hub-extrow';
+      row.innerHTML = `<div class="hub-extline"><input class="hub-extname" maxlength="30" placeholder="Name oder Spitzname (freiwillig)"><button type="button" class="hub-extx" data-a="extdel" aria-label="Entfernen">✕</button></div>
+        <label class="hub-check sm"><input type="checkbox" data-informed><span>Diese Person ist nicht auf CleverGoon und wurde über den Beitrag informiert.</span></label>`;
+      $('.hub-ext', s).appendChild(row);
+      $('input', row).focus({ preventScroll: true });
+      return sync();
+    }
+    const xd = e.target.closest('[data-a="extdel"]');
+    if (xd) { xd.closest('.hub-extrow').remove(); return sync(); }
+  });
   const close = () => { if (busy) return; if (previewUrl) URL.revokeObjectURL(previewUrl); s.remove(); };
   form.ok.onchange = sync;
   $('.hub-pick', s).addEventListener('click', () => unlockVideoAudio());
@@ -302,9 +640,9 @@ function compose() {
   };
   form.onsubmit = async (e) => {
     e.preventDefault();
-    if (busy || !file || !form.ok.checked) return;
+    if (busy || !file || !cat || !form.ok.checked || !peopleOk()) return;
     busy = true; sync();
-    $$('textarea, input', form).forEach((x) => { x.disabled = true; });
+    $$('textarea, input, .hub-who-sec button, .hub-tagsec button, .hub-catsec button', form).forEach((x) => { x.disabled = true; });
     try {
       let item;
       const isVid = file.type.startsWith('video/') || /\.(mov|mp4|m4v|webm)$/i.test(file.name);
@@ -318,7 +656,14 @@ function compose() {
       progress('Wird hochgeladen …', isVid ? 0.5 : 0);
       const media = await uploadMedia(C.store, item, { id: newId(), author: C.me().uid, onProgress: (p) => progress(`Wird hochgeladen … ${Math.round(p * 100)} %`, (isVid ? 0.5 : 0) + p * (isVid ? 0.5 : 1)) });
       if (item.preview && item.preview !== previewUrl) URL.revokeObjectURL(item.preview);
-      const post = await C.addPost({ caption: form.cap.value.trim().slice(0, 300), media });
+      const tagList = [...tagged].map((uid) => ({ uid, name: C.nameFor(uid) }));
+      const people = solo ? { solo: true } : {
+        solo: false, tagged: tagList, uids: tagList.map((t) => t.uid),
+        external: extRows().map((r) => ({ name: $('.hub-extname', r).value.trim().slice(0, 30), informed: true })),
+      };
+      const tags = ALL_TAGS.filter((t) => htags.has(t));
+      const post = await C.addPost({ caption: form.cap.value.trim().slice(0, 300), media, people, tags, cat });
+      tagList.forEach((t) => C.notify?.(t.uid, '🔞 hat dich in einem GoonHub-Beitrag markiert'));
       posts = [post, ...posts.filter((x) => x.id !== post.id)];
       busy = false; close();
       renderFeed();
@@ -327,7 +672,7 @@ function compose() {
     } catch (ex) {
       console.error('GoonHub posten', ex);
       busy = false;
-      $$('textarea, input', form).forEach((x) => { x.disabled = false; });
+      $$('textarea, input, .hub-who-sec button, .hub-tagsec button, .hub-catsec button', form).forEach((x) => { x.disabled = false; });
       $('.hub-progress', s).hidden = true;
       sync();
       C.toast(ex?.code ? videoErrorText(ex) : `⚠️ ${ex?.message || 'Posten hat nicht geklappt'}`);

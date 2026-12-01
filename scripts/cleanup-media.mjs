@@ -73,9 +73,14 @@ export async function cleanupMedia(db, { now = Date.now(), dry = false } = {}) {
     }
   }
   // GoonHub: alte Beiträge samt Foto-/Video-Stücken
-  const hubOld = await db.collection('hub').where('createdAt', '<', cutoff).select().get();
-  hubOld.docs.forEach((d) => remove(d.ref));
-  out.hubPosts = hubOld.size;
+  // (listDocuments liefert auch gelöschte Beiträge, unter denen noch Kommentare liegen)
+  const hubRefs = await db.collection('hub').listDocuments();
+  for (const ref of hubRefs) {
+    const s = await ref.get();
+    if (s.exists && (s.get('createdAt') || 0) >= cutoff) continue;
+    if (s.exists) out.hubPosts++;
+    if (!dry) await db.recursiveDelete(ref);
+  }
   const hubChunks = await db.collection('hubChunks').where('createdAt', '<', cutoff).select().get();
   hubChunks.docs.forEach((d) => remove(d.ref));
   await w.close();

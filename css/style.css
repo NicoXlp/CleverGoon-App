@@ -533,7 +533,7 @@ label.field > span { padding-left: 4px; }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .stat { padding: 14px 16px; }
 .stat b { display: block; font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: -.01em; }
-.stat span { color: var(--text-2); font-size: 13px; display: block; overflow-wrap: anywhere; hyphens: auto; }
+.stat > span { color: var(--text-2); font-size: 13px; display: block; overflow-wrap: anywhere; hyphens: auto; }
 .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; overflow-x: auto; padding-bottom: 2px; }
 .heat i { width: 13px; height: 13px; border-radius: 3px; background: var(--fill); }
 .heat i[data-l="1"] { background: color-mix(in srgb, var(--accent) 40%, transparent); }

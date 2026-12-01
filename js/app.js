@@ -555,6 +555,11 @@ function startData() {
     avatarFor: (id, px) => `<span class="dm-av" style="--s:${px}px">${avatar(id === uid ? S.me : profile(id))}</span>`,
     store: db.hubStore(uid), loadFeed: (uids) => db.loadHubFeed(uids), addPost: (p) => db.addHubPost(uid, p),
     deletePost: (p) => db.deleteHubPost(p), like: (id, on) => db.likeHubPost(uid, id, on), setAdult: () => db.setAdult(uid),
+    react: (id, emo) => db.reactHubPost(id, uid, emo), sexuality: () => S.priv?.sexuality || null, myName: () => S.me?.displayName || '@' + (S.me?.username || ''),
+    watchComments: (pid, cb) => db.watchHubComments(pid, cb), addComment: (pid, c) => db.addHubComment(pid, c),
+    deleteComment: (pid, cid) => db.deleteHubComment(pid, cid), likeComment: (pid, cid, on) => db.likeHubComment(pid, cid, uid, on),
+    reactComment: (pid, cid, emo) => db.reactHubComment(pid, cid, uid, emo),
+    notify: (to, body) => sendDmPush({ to, title: `🔞 ${S.me?.displayName || '@' + (S.me?.username || '')}`, body, tag: `hub-${uid}` }),
   });
   setTimeout(() => openPending(), 500);
   setTimeout(() => openPendingBuddy(), 300);
@@ -2176,8 +2181,8 @@ function openBuddyProfile(uid, obj) {
     ${statsOpen(p) ? `<div class="stats">
       <div class="card stat"><b>🔥 ${liveStreak(st, dayKey())}</b><span>Aktuelle Streak</span></div>
       <div class="card stat"><b>🏆 ${st.best || 0}</b><span>Längste Streak</span></div>
-      <div class="card stat"><b>${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
-      <div class="card stat"><b id="bpWeek">…</b><span>Letzte 7 Tage</span></div>
+      <div class="card stat"><b>💦 ${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
+      <div class="card stat"><b>📅 <span id="bpWeek">…</span></b><span>Letzte 7 Tage</span></div>
       <div class="card stat"><b>🌿 ${livePause(st, dayKey())}</b><span>Aktuelle Pause (Tage)</span></div>
       <div class="card stat"><b>🌱 ${Math.max(st.bestPause || 0, livePause(st, dayKey()))}</b><span>Längste Pause (Tage)</span></div>
     </div>
@@ -2457,8 +2462,8 @@ function viewProfile() {
     <section class="stats">
       <div class="card stat"><b>🔥 ${liveStreak(st, today)}</b><span>Aktuelle Streak</span></div>
       <div class="card stat"><b>🏆 ${st.best || 0}</b><span>Längste Streak</span></div>
-      <div class="card stat"><b>${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
-      <div class="card stat"><b>${thisWeek}</b><span>Letzte 7 Tage</span></div>
+      <div class="card stat"><b>💦 ${st.total || 0}</b><span>Goon-Sessions insgesamt</span></div>
+      <div class="card stat"><b>📅 ${thisWeek}</b><span>Letzte 7 Tage</span></div>
       <div class="card stat"><b>🌿 ${livePause(st, today)}</b><span>Aktuelle Pause (Tage)</span></div>
       <div class="card stat"><b>🌱 ${myBestPause(st, today)}</b><span>Längste Pause (Tage)</span></div>
       <div class="card stat"><b>🥵 ${S.horny.length}</b><span>Horny, aber nicht gegoont</span></div>

@@ -644,7 +644,8 @@ export function chatStore(uid) {
 }
 
 // ─── GoonHub (ab 18) ────────────────────────────────────────────────────────
-// hub/{id}: { uid, createdAt, caption, media: {id, kind, mime, chunks, w, h, dur?, thumb, poster}, likes: {uid: true}, consent }
+// hub/{id}: { uid, createdAt, caption, media: {id, kind, mime, chunks, w, h, dur?, thumb, poster}, likes: {uid: true}, consent,
+//            people: { solo } | { solo: false, tagged: [{uid, name}], uids: [uid], external: [{name, informed}] } }
 // hubChunks/{medienId_i}: Foto/Video in Stücken. Lesen dürfen nur man selbst und bestätigte Buddys,
 // beide müssen bestätigt haben, dass sie mindestens 18 sind (users/{uid}.adult). Siehe Regeln.
 const hubCol = () => fs.collection(db, 'hub');
@@ -665,16 +666,20 @@ export async function loadHubFeed(uids) {
     .catch((e) => { console.warn('GoonHub', u, e.code || e); return []; })));
   return lists.flat().sort((a, b) => b.createdAt - a.createdAt);
 }
-export async function addHubPost(uid, { caption, media }) {
+export async function addHubPost(uid, { caption, media, people, tags, cat }) {
   await ready;
   const ref = fs.doc(hubCol());
-  const post = JSON.parse(JSON.stringify({ uid, createdAt: Date.now(), caption: caption || '', media, likes: {}, consent: true }));
+  const post = JSON.parse(JSON.stringify({ uid, createdAt: Date.now(), caption: caption || '', media, people: people || { solo: true }, tags: tags || [], ...(cat ? { cat } : {}), likes: {}, consent: true }));
   await fs.setDoc(ref, post);
   return { ...post, id: ref.id };
 }
-/** Eigenen Beitrag löschen (erst die Stücke, dann den Beitrag) */
+/** Beitrag löschen (erst Kommentare und Stücke, soweit erlaubt, dann den Beitrag) */
 export async function deleteHubPost(post) {
   await ready;
+  try {
+    const cs = await fs.getDocs(hubCommentsCol(post.id));
+    await Promise.all(cs.docs.map((d) => fs.deleteDoc(d.ref).catch(() => {})));
+  } catch { /* Reste räumt das nächtliche Aufräumen weg */ }
   await Promise.all(Array.from({ length: post.media?.chunks || 0 }, (_, i) => fs.deleteDoc(hubChunkRef(`${post.media.id}_${i}`)).catch(() => {})));
   await fs.deleteDoc(fs.doc(db, 'hub', post.id));
 }
@@ -694,4 +699,46 @@ export function watchBuddyTags(uid, cb) {
 export async function setBuddyTags(uid, buddy, list) {
   await ready;
   await fs.setDoc(tagsRef(uid), { tags: { [buddy]: list } }, { merge: true });
+}
+
+// GoonHub: Reaktionen und Kommentare
+// hub/{id}.reactions: { uid: '🍆' }, hub/{id}.nComments: Anzahl
+// hub/{id}/comments/{cid}: { uid, name, text, createdAt, replyTo (cid oder null), likes: {uid: true}, reactions: {uid: '💦'} }
+const hubCommentsCol = (pid) => fs.collection(db, 'hub', pid, 'comments');
+export async function reactHubPost(pid, uid, emoji) {
+  await ready;
+  await fs.updateDoc(fs.doc(db, 'hub', pid), { [`reactions.${uid}`]: emoji || fs.deleteField() });
+}
+export function watchHubComments(pid, cb) {
+  let stop = () => {};
+  ready.then(() => {
+    stop = fs.onSnapshot(hubCommentsCol(pid), (s) => cb(s.docs.map((d) => ({ ...d.data(), id: d.id }))),
+      (e) => { console.warn('Kommentare', e.code || e); cb(null); });
+  });
+  return () => stop();
+}
+export async function addHubComment(pid, c) {
+  await ready;
+  const ref = fs.doc(hubCommentsCol(pid));
+  const data = { uid: c.uid, name: c.name || '', text: c.text, replyTo: c.replyTo || null, createdAt: Date.now(), likes: {}, reactions: {} };
+  const b = fs.writeBatch(db);
+  b.set(ref, data);
+  b.update(fs.doc(db, 'hub', pid), { nComments: fs.increment(1) });
+  await b.commit();
+  return { ...data, id: ref.id };
+}
+export async function deleteHubComment(pid, cid) {
+  await ready;
+  const b = fs.writeBatch(db);
+  b.delete(fs.doc(hubCommentsCol(pid), cid));
+  b.update(fs.doc(db, 'hub', pid), { nComments: fs.increment(-1) });
+  await b.commit();
+}
+export async function likeHubComment(pid, cid, uid, on) {
+  await ready;
+  await fs.updateDoc(fs.doc(hubCommentsCol(pid), cid), { [`likes.${uid}`]: on ? true : fs.deleteField() });
+}
+export async function reactHubComment(pid, cid, uid, emoji) {
+  await ready;
+  await fs.updateDoc(fs.doc(hubCommentsCol(pid), cid), { [`reactions.${uid}`]: emoji || fs.deleteField() });
 }

@@ -209,19 +209,63 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(u)).data.get('adult', false) == true;
     }
     function hubPeer(owner) { return owner == request.auth.uid || isFriend(owner); }
+    // Nur der eigene Eintrag in likes (true) bzw. reactions (ein Emoji)
+    function ownLike() {
+      return request.resource.data.get('likes', {}).diff(resource.data.get('likes', {})).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in request.resource.data.get('likes', {})) || request.resource.data.likes[request.auth.uid] == true);
+    }
+    function ownReaction() {
+      return request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in request.resource.data.get('reactions', {}))
+          || (request.resource.data.reactions[request.auth.uid] is string && request.resource.data.reactions[request.auth.uid].size() <= 8));
+    }
+    function counterStep() {
+      let a = resource.data.get('nComments', 0);
+      let b = request.resource.data.get('nComments', 0);
+      return b == a || b == a + 1 || (b == a - 1 && b >= 0);
+    }
+    // Wer ist zu sehen: nur man selbst, oder mindestens eine markierte Person (Buddy oder Person ohne CleverGoon)
+    function validPeople(p) {
+      return p is map && (p.get('solo', false) == true
+        || (p.get('uids', []) is list && p.get('external', []) is list
+          && p.get('uids', []).size() <= 20 && p.get('external', []).size() <= 5
+          && p.get('uids', []).size() + p.get('external', []).size() > 0
+          && !(request.auth.uid in p.get('uids', []))));
+    }
     match /hub/{pid} {
       allow read: if signedIn() && adult(request.auth.uid) && hubPeer(resource.data.uid);
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid && adult(request.auth.uid)
-        && request.resource.data.keys().hasOnly(['uid', 'createdAt', 'caption', 'media', 'likes', 'consent'])
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt', 'caption', 'media', 'likes', 'consent', 'people', 'tags', 'cat'])
+        && (!('cat' in request.resource.data) || request.resource.data.cat in ['gay', 'bi', 'hetero'])
+        && (!('tags' in request.resource.data) || (request.resource.data.tags is list && request.resource.data.tags.size() <= 10))
+        && validPeople(request.resource.data.get('people', {'solo': true}))
         && request.resource.data.consent == true && request.resource.data.createdAt is int
         && request.resource.data.caption is string && request.resource.data.caption.size() <= 300
         && request.resource.data.media is map && request.resource.data.likes == {};
-      // Herz geben oder zurücknehmen: nur der eigene Eintrag in likes
+      // Herz, Reaktion (nur der eigene Eintrag) und Kommentar-Zähler (um höchstens 1)
       allow update: if signedIn() && adult(request.auth.uid) && hubPeer(resource.data.uid)
-        && changed().hasOnly(['likes'])
-        && request.resource.data.likes.diff(resource.data.likes).affectedKeys().hasOnly([request.auth.uid])
-        && (!(request.auth.uid in request.resource.data.likes) || request.resource.data.likes[request.auth.uid] == true);
-      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+        && changed().hasOnly(['likes', 'reactions', 'nComments'])
+        && ownLike() && ownReaction() && counterStep();
+      // Kommentare: sehen und schreiben darf, wer den Beitrag sehen darf
+      match /comments/{cid} {
+        function hubPost() { return get(/databases/$(database)/documents/hub/$(pid)).data; }
+        allow read: if signedIn() && adult(request.auth.uid) && hubPeer(hubPost().uid);
+        allow create: if signedIn() && adult(request.auth.uid) && hubPeer(hubPost().uid)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'createdAt', 'replyTo', 'likes', 'reactions'])
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && (request.resource.data.replyTo == null || request.resource.data.replyTo is string)
+          && request.resource.data.likes == {} && request.resource.data.reactions == {};
+        allow update: if signedIn() && adult(request.auth.uid) && hubPeer(hubPost().uid)
+          && changed().hasOnly(['likes', 'reactions']) && ownLike() && ownReaction();
+        // Löschen: eigener Kommentar, oder alle Kommentare unter dem eigenen Beitrag
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid
+          || !exists(/databases/$(database)/documents/hub/$(pid)) || hubPost().uid == request.auth.uid);
+      }
+      // Löschen: wer gepostet hat, oder wer markiert ist und nicht einverstanden ist
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid
+        || request.auth.uid in resource.data.get('people', {}).get('uids', []));
     }
     match /hubChunks/{cid} {
       allow read: if signedIn() && adult(request.auth.uid) && hubPeer(resource.data.author);
