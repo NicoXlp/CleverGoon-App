@@ -173,7 +173,7 @@ export async function saveProfile(uid, p) {
   for (const k of SENSITIVE) priv[k] = p[k] === '' || p[k] === undefined ? null : p[k];
   const batch = fs.writeBatch(db);
   batch.update(userRef(uid), pub);
-  batch.set(privateRef(uid), priv);
+  batch.set(privateRef(uid), priv, { merge: true });
   await batch.commit();
 }
 
@@ -446,6 +446,42 @@ export async function deleteGoon(me, goonId, rest, full, goals = []) {
   await Promise.all([
     fs.deleteDoc(sessionRef(goonId)), fs.deleteDoc(privatePhotoRef(uid, goonId)), fs.deleteDoc(publicPhotoRef(goonId)), deleteSessionVideo(goonId), syncGrants(uid, goonId, {}),
   ].map((x) => x.catch(() => {})));
+}
+
+// ─── Horny-Momente: horny, aber nicht gegoont (nur für einen selbst) ─────────
+const hornyCol = (uid) => fs.collection(db, 'users', uid, 'horny');
+export async function logHorny(uid, pub = true) {
+  await ready;
+  const now = Date.now();
+  const ref = fs.doc(hornyCol(uid));
+  const done = fs.setDoc(ref, { at: now, day: dayKey(now), pub: !!pub });
+  // Offline wartet setDoc() bis zur Verbindung – lokal ist der Eintrag aber schon sichtbar
+  await Promise.race([done, new Promise((r) => setTimeout(r, 1500))]);
+  done.catch((e) => console.error('Horny-Moment nicht gespeichert', e));
+  return ref.id;
+}
+export const deleteHorny = async (uid, id) => { await ready; return fs.deleteDoc(fs.doc(hornyCol(uid), id)); };
+/** Sichtbarkeit für Buddys: Einstellung merken und alle bisherigen Horny-Momente umstellen */
+export async function setHornyPublic(uid, pub, priv = {}) {
+  await ready;
+  await fs.setDoc(privateRef(uid), { vis: { ...(priv.vis || {}), horny: !!pub } }, { merge: true });
+  const snap = await fs.getDocs(hornyCol(uid));
+  const docs = snap.docs.filter((d) => d.data().pub !== !!pub);
+  for (let i = 0; i < docs.length; i += 400) {
+    const b = fs.writeBatch(db);
+    docs.slice(i, i + 400).forEach((d) => b.update(d.ref, { pub: !!pub }));
+    await b.commit();
+  }
+}
+/** Sichtbare Horny-Momente eines Buddys (neueste zuerst) */
+export async function loadBuddyHorny(fid) {
+  await ready;
+  const snap = await fs.getDocs(fs.query(hornyCol(fid), fs.where('pub', '==', true), fs.limit(1000)));
+  return snap.docs.map((d) => d.data()).sort((a, b) => b.at - a.at);
+}
+export function watchHorny(uid, cb, max = 1000) {
+  const q = fs.query(hornyCol(uid), fs.orderBy('at', 'desc'), fs.limit(max));
+  return fs.onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.error('Horny', e));
 }
 
 /** Eigene Einträge (die letzten `max`) live */

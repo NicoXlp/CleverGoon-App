@@ -35,6 +35,7 @@ const S = {
   priv: {},          // eigene private Profilangaben (nur für mich lesbar)
   presence: {},      // uid → Online-Status der Buddys
   feedback: [],      // Wünsche & Anregungen (eigene; die zuständige Person sieht alle)
+  horny: [],         // Horny-Momente (horny, aber nicht gegoont) – nur für einen selbst
   tab: 'home',
   busy: false,
   search: { q: '', results: [], loading: false },
@@ -512,7 +513,7 @@ async function start() {
   db.onAuth((user) => {
     closeDialog();
     unsubs.forEach((u) => u()); unsubs = [];
-    unwatchProfiles(); unwatchPresence(); watchedUids = ''; dataStarted = false; S.feedback = [];
+    unwatchProfiles(); unwatchPresence(); watchedUids = ''; dataStarted = false; S.feedback = []; S.horny = [];
     // Derselbe Nutzer wie im gespeicherten Stand: Anzeige stehen lassen, nur die Live-Daten anschließen
     const same = user && S.fromSnapshot && S.user?.uid === user.uid;
     S.fromSnapshot = false;
@@ -544,6 +545,7 @@ function startData() {
     db.watchFriendships(uid, (f) => { S.friendships = f; syncProfiles(); render(); }),
     db.watchGoals(uid, (g) => { S.goals = g; syncProfiles(); checkCelebrations(); render(); }),
     db.watchFeedback(uid, fbIsOwner(), (f) => { S.feedback = f; render(); }),
+    db.watchHorny(uid, (h) => { S.horny = h; render(); }),
   );
 }
 
@@ -924,6 +926,7 @@ function viewHome() {
         <button class="goon" id="goonBtn" type="button" aria-label="Neue Goon-Session" ${S.busy ? 'disabled' : ''}><span class="g-core"><span class="g-icon">${GOON_ICON}</span></span></button>
       </div>
       <div class="today-count">Heute: <b>${todayCount}×</b> · Insgesamt: <b>${st.total || 0}×</b></div>
+      ${hornyButton(today)}
     </section>
     <section class="card streak">
       <div class="flame ${streak ? '' : 'off'}">🔥</div>
@@ -1058,6 +1061,29 @@ function playXmasEgg(btn) {
   setTimeout(() => { fx.remove(); xeggBusy = false; }, 1800);
 }
 
+/* ─── Horny-Counter: horny gewesen, aber nicht gegoont ─── */
+const hornyOn = (day) => S.horny.filter((h) => h.day === day).length;
+/** Sehen Buddys die Horny-Momente? Standard ja – unter Privatsphäre abschaltbar */
+const hornyPublic = () => S.priv?.vis?.horny !== false;
+const hornyButton = (today) => {
+  const n = hornyOn(today);
+  return `<button type="button" class="horny-btn" id="hornyBtn" aria-label="Horny${n ? ` (heute ${n}×)` : ''}"><span>🥵</span> Horny${n ? `<b>${n}×</b>` : ''}</button>`;
+};
+let hornyBusy = false;
+async function logHornyMoment() {
+  if (hornyBusy) return;
+  hornyBusy = true;
+  haptic(18);
+  const btn = $('#hornyBtn');
+  btn?.classList.remove('pop'); void btn?.offsetWidth; btn?.classList.add('pop');
+  try {
+    const id = await db.logHorny(S.user.uid, hornyPublic());
+    const pause = livePause(S.me.stats, dayKey());
+    toast(`🥵 Horny-Moment gezählt. Stark geblieben!${pause ? ` 🌿 ${plural(pause, 'Tag', 'Tage')} Pause` : ' 💪'}`, { label: 'Rückgängig', ms: 6000, run: () => db.deleteHorny(S.user.uid, id).then(() => toast('Horny-Moment zurückgenommen')).catch(() => toast('Das hat nicht geklappt.')) });
+  } catch (e) { console.error(e); toast('Das hat nicht geklappt. Versuch es gleich noch mal.'); }
+  setTimeout(() => { hornyBusy = false; }, 700);
+}
+
 function splash(stage) {
   stage.classList.remove('pop'); void stage.offsetWidth; stage.classList.add('pop');
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1078,6 +1104,7 @@ bind.home = () => {
   $$('[data-sess]', $app).forEach((el) => el.onclick = () => { const g = S.goons.find((x) => x.id === el.dataset.sess); if (g) openSessionDetails(g); });
   $('[data-newgoal]', $app)?.addEventListener('click', () => { switchTab('goals'); setTimeout(openGoalDialog, 120); });
   bindFeedback($app);
+  $('#hornyBtn', $app)?.addEventListener('click', logHornyMoment);
   // Neuigkeiten: Scroll-Position nach dem Neuzeichnen wiederherstellen
   const ns = $('.news-scroll', $app);
   if (ns && newsScrollTop) { ns.scrollTop = newsScrollTop; ns.classList.toggle('more', ns.scrollTop + ns.clientHeight < ns.scrollHeight - 4); }
@@ -2080,6 +2107,7 @@ function openBuddyProfile(uid, obj) {
       <div class="card stat"><b>🌿 ${livePause(st, dayKey())}</b><span>Tage Pause</span></div>
       <div class="card stat"><b>🌱 ${Math.max(st.bestPause || 0, livePause(st, dayKey()))}</b><span>Längste Pause</span></div>
     </div>
+    <div id="bpHorny"></div>
     <span class="field-label">Letzte Goon-Sessions</span>
     <div id="bpSessions" class="card list"><p class="small muted" style="padding:12px 0">Wird geladen …</p></div>
     <div class="actions"><button type="button" class="btn ghost" id="bpClose">Schließen</button></div>
@@ -2087,6 +2115,13 @@ function openBuddyProfile(uid, obj) {
   $('#bpClose', $dialog).onclick = () => closeDialog();
   $dialog.onclose = null;
   openDialog();
+  db.loadBuddyHorny(uid).then((h) => {
+    const box = $('#bpHorny', $dialog);
+    if (!box || !h.length) return;
+    const week = addDays(dayKey(), -6);
+    box.innerHTML = `<div class="stats bp-horny"><div class="card stat"><b>🥵 ${h.length}</b><span>Horny, aber nicht gegoont</span></div>
+      <div class="card stat"><b>🥵 ${h.filter((x) => x.day >= week).length}</b><span>Letzte 7 Tage · zuletzt ${ago(h[0].at)}</span></div></div>`;
+  }).catch(() => {});
   db.loadBuddySessions(uid).then((list) => {
     const box = $('#bpSessions', $dialog);
     if (!box) return;
@@ -2124,6 +2159,9 @@ function openBuddyProfile(uid, obj) {
 let calMonth = null; // 'JJJJ-MM' oder null = aktueller Monat
 const WD_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 function monthCal(perDay, today) {
+  const perH = {};
+  S.horny.forEach((h) => { perH[h.day] = (perH[h.day] || 0) + 1; });
+  let hMonth = 0;
   const cur = today.slice(0, 7);
   const oldest = S.goons.length ? S.goons[S.goons.length - 1].day.slice(0, 7) : cur;
   const m = calMonth && calMonth <= cur && calMonth >= oldest ? calMonth : cur;
@@ -2136,14 +2174,16 @@ function monthCal(perDay, today) {
   const days = Array.from({ length: daysIn }, (_, i) => {
     const key = `${m}-${String(i + 1).padStart(2, '0')}`;
     const n = perDay[key] || 0;
-    total += n; if (n) active++;
+    const hz = perH[key] || 0;
+    total += n; if (n) active++; hMonth += hz;
+    const hzTag = hz ? `<i class="cal-hz" title="${plural(hz, 'Horny-Moment', 'Horny-Momente')}">🥵${hz > 1 ? hz : ''}</i>` : '';
     // Pausentag: kein Eintrag, nach der ersten Goon-Session und nicht in der Zukunft
     const pause = !n && firstDay && key > firstDay && key <= today;
     if (pause) { run++; bestRun = Math.max(bestRun, run); } else if (key <= today) run = 0;
     const l = n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : 3;
     const cls = [key === today ? 'today' : '', key > today ? 'future' : '', pause ? 'pause' : ''].join(' ').trim();
-    return n
-      ? `<button type="button" class="cal-day ${cls}" data-l="${l}" data-calday="${key}" aria-label="${fmtDate(key)}: ${plural(n, 'Goon-Session', 'Goon-Sessions')}"><span>${i + 1}</span>${n > 1 ? `<b>${n}×</b>` : ''}</button>`
+    return n || hz
+      ? `<button type="button" class="cal-day ${cls}" data-l="${l}" data-calday="${key}" aria-label="${fmtDate(key)}: ${[n ? plural(n, 'Goon-Session', 'Goon-Sessions') : '', hz ? plural(hz, 'Horny-Moment', 'Horny-Momente') : ''].filter(Boolean).join(', ')}"><span>${i + 1}</span>${n > 1 ? `<b>${n}×</b>` : ''}${hzTag}</button>`
       : `<span class="cal-day ${cls}" data-l="0" ${pause ? `title="${fmtDate(key)}: Pause"` : ''}><span>${i + 1}</span></span>`;
   });
   return `<div class="cal" id="cal">
@@ -2153,24 +2193,34 @@ function monthCal(perDay, today) {
       <button type="button" class="cal-nav" data-calnav="1" aria-label="Nächster Monat" ${m >= cur ? 'disabled' : ''}>›</button>
     </div>
     <div class="cal-grid">${WD_SHORT.map((d) => `<span class="cal-wd">${d}</span>`).join('')}${'<span></span>'.repeat(lead)}${days.join('')}</div>
-    <div class="cal-foot"><span class="cal-leg"><i class="s"></i>Goon-Session</span><span class="cal-leg"><i class="p"></i>Pause</span>
+    <div class="cal-foot"><span class="cal-leg"><i class="s"></i>Goon-Session</span><span class="cal-leg"><i class="p"></i>Pause</span><span class="cal-leg">🥵 Horny</span>
+      <span class="cal-hsum">🥵 ${plural(hMonth, 'Horny-Moment', 'Horny-Momente')} im Monat</span>
       <span class="cal-best">🌿 Längste Pause: <b>${plural(bestRun, 'Tag', 'Tage')}</b></span></div>
   </div>`;
 }
 const shiftMonth = (m, by) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + by, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 function openDaySessions(day) {
   const list = S.goons.filter((g) => g.day === day);
-  if (!list.length) return;
+  const hl = S.horny.filter((h) => h.day === day).sort((a, b) => a.at - b.at);
+  if (!list.length && !hl.length) return;
+  const tm = (at) => new Date(at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   const [y, m, d] = day.split('-').map(Number);
   const title = new Date(y, m - 1, d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   closeDialog();
   $dialog.innerHTML = `<div class="dlg">
-    <div><h3>${esc(title)}</h3><p class="small muted" style="margin-top:4px">${plural(list.length, 'Goon-Session', 'Goon-Sessions')}</p></div>
-    <div class="card list">${list.map((g) => `<div class="item tap" data-daysess="${g.id}"><div class="grow"><div class="name">${new Date(g.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</div>
-      ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div><span class="chev">›</span></div>`).join('')}</div>
+    <div><h3>${esc(title)}</h3><p class="small muted" style="margin-top:4px">${[list.length ? plural(list.length, 'Goon-Session', 'Goon-Sessions') : 'Keine Goon-Session', hl.length ? plural(hl.length, 'Horny-Moment', 'Horny-Momente') : ''].filter(Boolean).join(' · ')}</p></div>
+    ${list.length ? `<div class="card list">${list.map((g) => `<div class="item tap" data-daysess="${g.id}"><div class="grow"><div class="name">${tm(g.at)} Uhr</div>
+      ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div><span class="chev">›</span></div>`).join('')}</div>` : ''}
+    ${hl.length ? `<span class="field-label">🥵 Horny, aber nicht gegoont</span><div class="card list">${hl.map((h) => `<div class="item"><div class="grow"><div class="name">${tm(h.at)} Uhr</div><div class="sub">Stark geblieben 💪</div></div>
+      <button type="button" class="btn sm ghost" data-delhorny="${h.id}" aria-label="Horny-Moment löschen">🗑️</button></div>`).join('')}</div>` : ''}
     <div class="actions"><button type="button" class="btn ghost" id="dayClose">Schließen</button></div>
   </div>`;
   $$('[data-daysess]', $dialog).forEach((el) => el.onclick = () => { const g = S.goons.find((x) => x.id === el.dataset.daysess); if (g) openSessionDetails(g); });
+  $$('[data-delhorny]', $dialog).forEach((el) => el.onclick = async () => {
+    el.disabled = true;
+    try { await db.deleteHorny(S.user.uid, el.dataset.delhorny); toast('Horny-Moment gelöscht'); el.closest('.item')?.remove(); }
+    catch (e) { console.error(e); el.disabled = false; toast('Das hat nicht geklappt.'); }
+  });
   $('#dayClose', $dialog).onclick = () => closeDialog();
   $dialog.onclose = null;
   openDialog();
@@ -2289,6 +2339,8 @@ function viewProfile() {
       <div class="card stat"><b>${thisWeek}</b><span>Letzte 7 Tage</span></div>
       <div class="card stat"><b>🌿 ${livePause(st, today)}</b><span>Aktuelle Pause (Tage)</span></div>
       <div class="card stat"><b>🌱 ${myBestPause(st, today)}</b><span>Längste Pause (Tage)</span></div>
+      <div class="card stat"><b>🥵 ${S.horny.length}</b><span>Horny, aber nicht gegoont</span></div>
+      <div class="card stat"><b>🥵 ${S.horny.filter((h) => h.day >= weekStart).length}</b><span>Horny-Momente (7 Tage)</span></div>
     </section>
     <section class="card stack"><div class="row between"><b>Verlauf</b><span class="muted small">${plural(activeDays, 'aktiver Tag', 'aktive Tage')}</span></div><div class="heat">${cells}</div>${monthCal(perDay, today)}</section>
 
@@ -2324,6 +2376,8 @@ function viewProfile() {
     <h2 class="section-title">Privatsphäre</h2>
     ${toggle('presenceOn', '🟢 Online-Status anzeigen', !presenceHidden())}
     <p class="small muted" style="margin:-6px 6px 0">Wenn aus, sehen deine Buddys nicht, ob du gerade online bist oder wann du zuletzt da warst.</p>
+    ${toggle('hornyPub', '🥵 Horny-Momente für Buddys sichtbar', hornyPublic())}
+    <p class="small muted" style="margin:-6px 6px 0">Wenn aus, sehen deine Buddys nicht, wann und wie oft du horny warst.</p>
 
     <h2 class="section-title">Darstellung</h2>
     ${seg([['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']], LS.get('theme', 'auto'), 'theme')}
@@ -2368,6 +2422,15 @@ bind.profile = () => {
       haptic(6);
     };
   }
+  $('#hornyPub').onchange = async (e) => {
+    const t = e.target; t.disabled = true;
+    try {
+      await db.setHornyPublic(S.user.uid, t.checked, S.priv);
+      S.priv = { ...S.priv, vis: { ...(S.priv?.vis || {}), horny: t.checked } };
+      toast(t.checked ? '🥵 Deine Buddys sehen jetzt, wann du horny warst' : '🙈 Deine Horny-Momente sind jetzt privat');
+    } catch (ex) { console.error(ex); t.checked = !t.checked; toast('Das hat nicht geklappt. Versuch es gleich noch mal.'); }
+    t.disabled = false; haptic(6);
+  };
   $('#presenceOn').onchange = (e) => {
     LS.set('presenceOff', !e.target.checked);
     beat(true);

@@ -1118,3 +1118,20 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 
 /* Goon-Session löschen */
 .sess-del, .btn.link.sess-del { justify-self: center; font-weight: 650; color: #e5484d; }
+
+/* Horny-Counter */
+.horny-btn {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: -6px; padding: 10px 16px; border-radius: 999px;
+  font-size: 15px; font-weight: 650; color: var(--text);
+  background: var(--glass-bg); box-shadow: var(--glass-shadow), var(--glass-inner);
+  -webkit-backdrop-filter: blur(22px) saturate(185%); backdrop-filter: blur(22px) saturate(185%);
+  transition: transform .25s var(--spring);
+}
+.horny-btn:active { transform: scale(.94); }
+.horny-btn > span { font-size: 18px; line-height: 1; }
+.horny-btn b { margin-left: 2px; padding: 2px 8px; border-radius: 999px; font-size: 12.5px; background: color-mix(in srgb, #ff6b4a 22%, transparent); color: color-mix(in srgb, #ff6b4a 80%, var(--text)); }
+.horny-btn.pop > span { animation: hornyPop .5s var(--spring); }
+@keyframes hornyPop { 30% { transform: scale(1.45) rotate(-10deg); } 60% { transform: scale(.9) rotate(6deg); } }
+.cal-hz { position: absolute; bottom: 1px; right: 2px; font-style: normal; font-size: 9px; line-height: 1; }
+.cal-hsum { width: 100%; }
+.bp-horny { margin-bottom: 4px; }

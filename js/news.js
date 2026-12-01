@@ -8,6 +8,14 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-01-neu',
+    date: '2026-12-01',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '🥵', title: 'Horny-Counter', text: 'Unter dem Goon-Knopf gibt es jetzt den Knopf „Horny“. Tipp ihn an, wenn du horny warst, aber nicht gegoont hast. Deine Pause-Streak bleibt dabei bestehen. Im Profil und in der Monatsansicht siehst du, wie oft du stark geblieben bist. Deine Buddys sehen es auch, unter Profil › Privatsphäre kannst du es privat stellen.', go: 'profile', btn: 'Statistik ansehen' },
+    ],
+  },
+  {
     id: '2026-11-30-wichtig-push',
     date: '2026-11-30',
     label: '❗ Wichtiges',
