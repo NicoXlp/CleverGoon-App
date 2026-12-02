@@ -9,6 +9,7 @@ import * as db from './db.js';
 import { NEWS } from './news.js';
 import { initChat, stopChat, syncMembers, openChat, openChatList, unreadCount } from './chat.js';
 import { initHub, openHub, closeHub } from './hub.js';
+import { initGiphy } from './giphy.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText, VIDEO_MAX_SEC } from './video.js';
 import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, streakIce, validUsername, livePause, longestPause } from './logic.js';
 
@@ -562,6 +563,7 @@ function startData() {
     notify: (to, body) => sendDmPush({ to, title: `🔞 ${S.me?.displayName || '@' + (S.me?.username || '')}`, body, tag: `hub-${uid}` }),
   });
   setTimeout(() => openPending(), 500);
+  if (!EMU) initGiphy();
   setTimeout(() => openPendingBuddy(), 300);
   beat(true);
   refreshPush();

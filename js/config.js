@@ -27,6 +27,7 @@ export const PUSH_WORKER_URL = "https://clevergoon-push.niccoseiddel-2001.worker
 // Wünsche & Anregungen werden an dieses Konto zugestellt (Benutzername). Steht auch in firestore.rules und push-worker/wrangler.toml.
 export const FEEDBACK_OWNER = "notsonico";
 
-// GIF-Suche (GIPHY) für Privatchat und GoonHub-Kommentare. Schlüssel von developers.giphy.com (API, nicht SDK).
-// Leer = Suche ausgeblendet (eigene GIFs vom Handy gehen trotzdem). Der Schlüssel ist öffentlich, das ist bei GIPHY so vorgesehen.
+// GIF-Suche (GIPHY) für Privatchat und GoonHub-Kommentare. Der Schlüssel liegt geheim beim Push-Dienst
+// (Cloudflare › Workers › clevergoon-push › Einstellungen › Secret GIPHY_API_KEY). Hier bleibt er leer.
+// Nur falls kein Push-Dienst genutzt wird, kann hier ein (dann öffentlicher) Schlüssel stehen.
 export const GIPHY_API_KEY = '';

@@ -21,7 +21,7 @@ function corsFor(request, env) {
   const ok = allowed.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
   return ok ? {
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
@@ -51,12 +51,35 @@ function uidFromToken(token) {
   } catch { return null; }
 }
 
+/** GIPHY-Suche weiterreichen: type = status | trending | search, q, offset */
+async function gifs(url, env, cors, fetchImpl) {
+  if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden' }, 403, cors);
+  const type = url.searchParams.get('type') || 'trending';
+  if (type === 'status') return json({ ok: !!env.GIPHY_API_KEY }, 200, cors);
+  if (!env.GIPHY_API_KEY) return json({ error: 'not configured' }, 503, cors);
+  if (!['trending', 'search'].includes(type)) return json({ error: 'bad request' }, 400, cors);
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 50);
+  if (type === 'search' && !q) return json({ error: 'bad request' }, 400, cors);
+  const offset = Math.max(0, Math.min(4999, parseInt(url.searchParams.get('offset') || '0', 10) || 0));
+  const g = new URL(`https://api.giphy.com/v1/gifs/${type}`);
+  Object.entries({ api_key: env.GIPHY_API_KEY, limit: 24, offset, rating: 'r', lang: 'de', ...(q ? { q } : {}) }).forEach(([k, v]) => g.searchParams.set(k, v));
+  const r = await fetchImpl(g.toString());
+  if (!r.ok) return json({ error: 'giphy', status: r.status }, 502, cors);
+  const body = await r.json();
+  // Nur die Felder zurückgeben, die die App braucht
+  const keep = (im) => (im?.url ? { url: im.url, width: im.width, height: im.height } : undefined);
+  const data = (body.data || []).map((x) => ({ id: x.id, title: x.title, images: { fixed_width: keep(x.images?.fixed_width), fixed_width_small: keep(x.images?.fixed_width_small) } }));
+  return new Response(JSON.stringify({ data }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', ...cors } });
+}
+
 export default {
   async fetch(request, env, ctx, { fetchImpl = fetch } = {}) {
     const cors = corsFor(request, env);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/') return json({ ok: true, service: 'clevergoon-push' }, 200, cors);
+    // GIF-Suche: Der GIPHY-Schlüssel bleibt geheim (Secret GIPHY_API_KEY), nur Anfragen von der App
+    if (request.method === 'GET' && url.pathname === '/gifs') return gifs(url, env, cors, fetchImpl);
     if (request.method !== 'POST' || !['/notify', '/feedback', '/dm'].includes(url.pathname)) return json({ error: 'not found' }, 404, cors);
 
     const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');

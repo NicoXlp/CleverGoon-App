@@ -1,9 +1,19 @@
 // GIF-Suche über GIPHY (für Privatchat und GoonHub-Kommentare).
 // GIFs werden nicht hochgeladen: Gespeichert wird nur ein Verweis auf GIPHY ({ id, url, w, h, title }).
-// Freigeschaltet, sobald GIPHY_API_KEY in config.js gesetzt ist. GIPHY verlangt den Hinweis „Powered by GIPHY“.
-import { GIPHY_API_KEY } from './config.js';
+// Der Schlüssel liegt geheim beim Push-Dienst (Cloudflare-Secret GIPHY_API_KEY), die App fragt über /gifs.
+// Alternativ geht ein öffentlicher Schlüssel in config.js (GIPHY_API_KEY). GIPHY verlangt den Hinweis „Powered by GIPHY“.
+import { GIPHY_API_KEY, PUSH_WORKER_URL } from './config.js';
 
-export const giphyOn = () => !!GIPHY_API_KEY;
+let viaWorker = false;
+export const giphyOn = () => !!GIPHY_API_KEY || viaWorker;
+/** Beim Start: Ist die GIF-Suche beim Push-Dienst eingerichtet? */
+export async function initGiphy() {
+  if (GIPHY_API_KEY || !PUSH_WORKER_URL) return;
+  try {
+    const r = await fetch(`${PUSH_WORKER_URL}/gifs?type=status`);
+    viaWorker = r.ok && !!(await r.json()).ok;
+  } catch { viaWorker = false; }
+}
 const API = 'https://api.giphy.com/v1/gifs';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const okUrl = (u) => typeof u === 'string' && /^https:\/\/(media\d*|i)\.giphy\.com\//.test(u);
@@ -21,8 +31,9 @@ function pick(g) {
   };
 }
 async function query(path, params) {
-  const u = new URL(`${API}/${path}`);
-  Object.entries({ api_key: GIPHY_API_KEY, limit: 24, rating: 'r', lang: 'de', ...params }).forEach(([k, v]) => u.searchParams.set(k, v));
+  const u = GIPHY_API_KEY ? new URL(`${API}/${path}`) : new URL(`${PUSH_WORKER_URL}/gifs`);
+  const p = GIPHY_API_KEY ? { api_key: GIPHY_API_KEY, limit: 24, rating: 'r', lang: 'de', ...params } : { type: path, ...params };
+  Object.entries(p).forEach(([k, v]) => u.searchParams.set(k, v));
   const r = await fetch(u);
   if (!r.ok) throw new Error(`GIPHY ${r.status}`);
   const j = await r.json();
