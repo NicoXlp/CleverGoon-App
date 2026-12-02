@@ -1024,7 +1024,7 @@ function chatSheet(id) {
       <form class="composer dm-bar" id="dmf">
         <button type="button" class="icon-btn dm-tool dm-help-btn" id="dm-help" aria-label="Goon-Hilfe anfragen" title="Goon-Hilfe anfragen">🆘</button>
         <button type="button" class="icon-btn dm-tool dm-help-btn" id="dm-meet" aria-label="Zum Treffen einladen" title="Treffen ausmachen">📅</button>
-        <label class="icon-btn dm-tool" aria-label="Foto oder Video senden" title="Foto oder Video senden">${I.photo}<input type="file" id="dm-file" accept="image/*,video/*" multiple hidden></label>
+        <label class="icon-btn dm-tool" aria-label="Foto, GIF oder Video senden" title="Foto, GIF oder Video senden">${I.photo}<input type="file" id="dm-file" accept="image/*,video/*" multiple hidden></label>
         <button type="button" class="icon-btn dm-tool" id="dm-stk" aria-label="Sticker senden" title="Sticker">${I.sticker}</button>
         <div id="dmt" class="dm-input" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" autocapitalize="sentences" data-ph="Nachricht …" aria-label="Nachricht an ${esc(dn(id))}"></div>
         <button type="button" class="send" id="dm-mic" aria-label="Sprachnachricht aufnehmen">${I.mic}</button>

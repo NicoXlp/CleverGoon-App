@@ -1,7 +1,7 @@
 // GoonHub (ab 18): Nacktfotos und Goon-Videos im Vollbild-Feed zum Durchwischen.
 // Jeder sieht nur, was er selbst und seine bestätigten Buddys posten (abgesichert durch die Regeln).
 // Beiträge werden wie alle Fotos und Videos nach 4 Wochen automatisch gelöscht (scripts/cleanup-media.mjs).
-import { prepareFile, uploadMedia, loadMediaURL } from './media.js';
+import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia } from './media.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText } from './video.js';
 
 let C = null; // Verbindung zur App: me(), buddies(), nameFor, avatarFor, ago, toast, store, loadFeed, addPost, deletePost, like, setAdult
@@ -372,7 +372,8 @@ function openComments(p, art) {
     <div class="hc-list"><div class="hub-load"><div class="spinner"></div></div></div>
     <form class="hc-form" novalidate>
       <div class="hc-replying" hidden><span></span><button type="button" data-c="unreply" aria-label="Antwort abbrechen">✕</button></div>
-      <div class="hc-row"><input name="t" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Kommentieren …"><button type="submit" class="hc-send" aria-label="Senden">➤</button></div>
+      <div class="hc-gifprev" hidden></div>
+      <div class="hc-row"><label class="hc-gif" aria-label="GIF anhängen" title="GIF anhängen">GIF<input type="file" accept="image/gif" hidden data-c="gif"></label><input name="t" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Kommentieren …"><button type="submit" class="hc-send" aria-label="Senden">➤</button></div>
     </form></div>`;
   hub.appendChild(s);
   const box = $('.hc-list', s), form = $('form', s), input = form.t;
@@ -386,7 +387,8 @@ function openComments(p, art) {
       <div class="hc-av">${av(c)}</div>
       <div class="hc-main">
         <div class="hc-head"><b>${esc(nameOf(c))}</b><span>${esc(C.ago(c.createdAt))}</span>${p.uid === c.uid ? '<i class="hc-op">Beitrag</i>' : ''}</div>
-        <div class="hc-text">${esc(c.text)}</div>
+        ${c.text ? `<div class="hc-text">${esc(c.text)}</div>` : ''}
+        ${c.gif?.id ? `<img class="hc-gifimg" alt="GIF" data-gif="${esc(c.id)}" src="${esc(cachedURL(c.gif.id) || c.gif.thumb || '')}" style="aspect-ratio:${Number(c.gif.w) || 1}/${Number(c.gif.h) || 1}">` : ''}
         <div class="hc-acts"><button type="button" data-c="reply">Antworten</button><button type="button" data-c="react" class="${myR ? 'on' : ''}" aria-label="Reagieren">${myR || '😈'}</button><span class="hc-rs">${reactSummary(c.reactions, 4)}</span>${canDel ? '<button type="button" data-c="del">Löschen</button>' : ''}</div>
       </div>
       <button type="button" class="hc-like ${liked ? 'on' : ''}" data-c="like" aria-label="Gefällt mir"><span>${liked ? '❤️' : '🤍'}</span><small>${nl || ''}</small></button>
@@ -400,6 +402,12 @@ function openComments(p, art) {
     const y = box.scrollTop;
     box.innerHTML = tops.map((c) => item(c, false) + asc.filter((r) => r.replyTo === c.id).map((r) => item(r, true)).join('')).join('');
     box.scrollTop = y;
+    // GIFs nachladen
+    $$('[data-gif]', box).forEach((im) => {
+      const c = list.find((x) => x.id === im.dataset.gif);
+      if (!c?.gif || cachedURL(c.gif.id)) return;
+      loadMediaURL(C.store, c.gif).then((u) => { if (im.isConnected) im.src = u; }).catch(() => { im.replaceWith(Object.assign(document.createElement('div'), { className: 'hc-text hc-gone', textContent: 'GIF nicht mehr verfügbar' })); });
+    });
     picker = null;
   };
   const setReply = (c) => {
@@ -457,23 +465,47 @@ function openComments(p, art) {
       if (!(await ask('Kommentar löschen?', 'Er verschwindet für alle.', 'Löschen'))) return;
       try {
         await C.deleteComment(p.id, c.id);
+        if (c.gif && c.uid === me) removeMedia(C.store, c.gif).catch(() => {});
         // Antworten darauf löscht mit, wer den Beitrag gepostet hat (sonst bleiben sie stehen)
         if (!c.replyTo && p.uid === me) await Promise.all(list.filter((r) => r.replyTo === c.id).map((r) => C.deleteComment(p.id, r.id).catch(() => {})));
       } catch (ex) { console.warn(ex); C.toast('⚠️ Löschen hat nicht geklappt'); }
     }
   });
+  // GIF für den Kommentar auswählen
+  let gifItem = null;
+  const gifPrev = $('.hc-gifprev', s);
+  const clearGif = () => { if (gifItem?.preview) URL.revokeObjectURL(gifItem.preview); gifItem = null; gifPrev.hidden = true; gifPrev.innerHTML = ''; };
+  $('[data-c="gif"]', s).addEventListener('change', async (e) => {
+    const f = e.target.files?.[0]; e.target.value = '';
+    if (!f) return;
+    if (!(f.type === 'image/gif' || /\.gif$/i.test(f.name))) return C.toast('Bitte wähle ein GIF aus');
+    try {
+      clearGif();
+      gifItem = await prepareFile(f, { maxGifMb: 4 });
+      gifPrev.innerHTML = `<img src="${gifItem.preview}" alt="GIF"><button type="button" data-c="gifx" aria-label="GIF entfernen">✕</button>`;
+      gifPrev.hidden = false;
+    } catch (ex) { C.toast(`⚠️ ${ex.message}`); }
+  });
+  gifPrev.addEventListener('click', (e) => { if (e.target.closest('[data-c="gifx"]')) { e.stopPropagation(); clearGif(); } });
   form.onsubmit = async (e) => {
     e.preventDefault();
     const text = input.value.trim().slice(0, 500);
-    if (!text || sending) return;
+    if ((!text && !gifItem) || sending) return;
     sending = true;
     const target = replyTo ? list.find((x) => x.id === replyTo) : null;
     try {
-      await C.addComment(p.id, { uid: me, name: C.myName(), text, replyTo });
-      input.value = ''; setReply(null);
+      let gif = null;
+      if (gifItem) {
+        // Stücke gehören zum Beitrag: sehen dürfen sie alle, die den Beitrag sehen dürfen
+        const store = { ...C.store, set: (c, id, obj) => C.store.set(c, id, { ...obj, post: p.id }) };
+        const m = await uploadMedia(store, gifItem, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), author: me });
+        gif = { id: m.id, mime: m.mime, chunks: m.chunks, w: m.w, h: m.h, thumb: m.thumb };
+      }
+      await C.addComment(p.id, { uid: me, name: C.myName(), text, replyTo, ...(gif ? { gif } : {}) });
+      input.value = ''; setReply(null); clearGif();
       setTimeout(() => { if (!replyTo) box.scrollTop = box.scrollHeight; }, 60);
       // Mitteilungen: an die Person, die gepostet hat, und an die, der man antwortet
-      const short = text.length > 80 ? text.slice(0, 79) + '…' : text;
+      const short = !text ? 'GIF' : text.length > 80 ? text.slice(0, 79) + '…' : text;
       if (p.uid !== me) C.notify?.(p.uid, `💬 hat deinen GoonHub-Beitrag kommentiert. „${short}“`);
       if (target && target.uid !== me && target.uid !== p.uid) C.notify?.(target.uid, `↩️ hat dir im GoonHub geantwortet. „${short}“`);
     } catch (ex) { console.error(ex); C.toast('⚠️ Kommentar konnte nicht gesendet werden'); }
@@ -528,7 +560,7 @@ function compose() {
   s.className = 'hub-sheet';
   s.innerHTML = `<form class="hub-card hub-compose" novalidate>
     <h3>Im GoonHub posten</h3>
-    <label class="hub-pick"><input type="file" accept="image/*,video/*" hidden><span class="hub-prev"><span class="big">📷 🎬</span><span>Foto oder Goon-Video auswählen</span><span class="small muted">Videos bis 60 Sekunden</span></span></label>
+    <label class="hub-pick"><input type="file" accept="image/*,video/*" hidden><span class="hub-prev"><span class="big">📷 🎬</span><span>Foto, GIF oder Goon-Video auswählen</span><span class="small muted">Videos bis 60 Sekunden, GIFs bis 8 MB</span></span></label>
     <textarea name="cap" maxlength="300" rows="2" placeholder="Beschreibung (freiwillig)"></textarea>
     <div class="hub-catsec">
       <div class="hub-q">Kategorie <span class="hub-q-sub">Pflicht</span></div>

@@ -661,9 +661,10 @@ function renderAuth(error = '') {
       else await db.signIn(form.email.value, form.pw.value);
     } catch (ex) { err.textContent = db.authError(ex); btn.disabled = false; }
   };
-  $('#google', form).onclick = async () => {
+  // Google-Fenster sofort beim Antippen öffnen (kein await davor, sonst blockiert Safari das Fenster)
+  $('#google', form).onclick = () => {
     err.textContent = '';
-    try { await db.signInGoogle(); } catch (ex) { err.textContent = db.authError(ex); }
+    db.signInGoogle().catch((ex) => { console.warn('Google-Anmeldung', ex); err.textContent = db.authError(ex); });
   };
   $('#forgot', form)?.addEventListener('click', async () => {
     if (!form.email.value) { err.textContent = 'Gib oben deine E-Mail ein, dann schicken wir dir einen Link.'; return; }
@@ -2290,7 +2291,6 @@ function monthCal(perDay, today, o = {}) {
   if (!o.perH) S.horny.forEach((h) => { perH[h.day] = (perH[h.day] || 0) + 1; });
   const interactive = o.interactive !== false;
   const navAttr = o.nav || 'calnav';
-  let hMonth = 0;
   const cur = today.slice(0, 7);
   const firstAll = o.firstDay !== undefined ? o.firstDay : (S.goons.length ? S.goons[S.goons.length - 1].day : null);
   const oldest = firstAll ? firstAll.slice(0, 7) : cur;
@@ -2306,7 +2306,7 @@ function monthCal(perDay, today, o = {}) {
     const key = `${m}-${String(i + 1).padStart(2, '0')}`;
     const n = perDay[key] || 0;
     const hz = perH[key] || 0;
-    total += n; if (n) active++; hMonth += hz;
+    total += n; if (n) active++;
     const hzTag = hz ? `<i class="cal-hz ${hz > 1 ? 'n' : ''}" title="${plural(hz, 'Horny-Moment', 'Horny-Momente')}">${hz > 1 ? hz : ''}</i>` : '';
     // Pausentag: kein Eintrag, nach der ersten Goon-Session und nicht in der Zukunft
     const pause = !n && firstDay && key > firstDay && key <= today;
@@ -2329,7 +2329,6 @@ function monthCal(perDay, today, o = {}) {
     </div>
     <div class="cal-grid">${WD_SHORT.map((d) => `<span class="cal-wd">${d}</span>`).join('')}${'<span></span>'.repeat(lead)}${days.join('')}</div>
     <div class="cal-foot"><span class="cal-leg"><i class="s"></i>Goon-Session</span><span class="cal-leg"><i class="p"></i>Pause</span><span class="cal-leg"><i class="ice"></i>Streak auf Eis</span><span class="cal-leg"><i class="h"></i>Horny</span>
-      <span class="cal-hsum"><i class="h"></i>${plural(hMonth, 'Horny-Moment', 'Horny-Momente')} im Monat</span>
       <span class="cal-best">🌿 Längste Pause: <b>${plural(bestRun, 'Tag', 'Tage')}</b></span>
       <span class="cal-best">🧊 Streak auf Eis: <b>${plural(iceMonth, 'Tag', 'Tage')}</b> im Monat</span></div>
   </div>`;

@@ -252,8 +252,9 @@ service cloud.firestore {
         allow read: if signedIn() && adult(request.auth.uid) && hubPeer(hubPost().uid);
         allow create: if signedIn() && adult(request.auth.uid) && hubPeer(hubPost().uid)
           && request.resource.data.uid == request.auth.uid
-          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'createdAt', 'replyTo', 'likes', 'reactions'])
-          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'createdAt', 'replyTo', 'likes', 'reactions', 'gif'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 500
+          && (request.resource.data.text.size() > 0 || request.resource.data.get('gif', null) is map)
           && request.resource.data.name is string && request.resource.data.name.size() <= 40
           && (request.resource.data.replyTo == null || request.resource.data.replyTo is string)
           && request.resource.data.likes == {} && request.resource.data.reactions == {};
@@ -267,10 +268,14 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.uid == request.auth.uid
         || request.auth.uid in resource.data.get('people', {}).get('uids', []));
     }
+    // GIFs in Kommentaren gehören zu einem Beitrag (post): sehen dürfen sie alle, die den Beitrag sehen dürfen
+    function hubPostOwner(pid) { return get(/databases/$(database)/documents/hub/$(pid)).data.uid; }
     match /hubChunks/{cid} {
-      allow read: if signedIn() && adult(request.auth.uid) && hubPeer(resource.data.author);
+      allow read: if signedIn() && adult(request.auth.uid) && (hubPeer(resource.data.author)
+        || (resource.data.get('post', null) is string && hubPeer(hubPostOwner(resource.data.post))));
       allow create: if signedIn() && request.resource.data.author == request.auth.uid && adult(request.auth.uid)
-        && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000
+        && (request.resource.data.get('post', null) == null || hubPeer(hubPostOwner(request.resource.data.post)));
       allow delete: if signedIn() && resource.data.author == request.auth.uid;
     }
 

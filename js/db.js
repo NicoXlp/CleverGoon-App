@@ -51,19 +51,26 @@ export const signUp = async (email, pw) => { await ready; return au.createUserWi
 export const resetPassword = async (email) => { await ready; return au.sendPasswordResetEmail(auth, email.trim()); };
 export const signOut = async () => { await ready; return au.signOut(auth); };
 
-export async function signInGoogle() {
-  await ready;
+/**
+ * Mit Google anmelden – immer über das Google-Fenster (Popup).
+ * Die Weiterleitung klappt hier nicht zuverlässig: Die Anmeldeseite liegt auf clevergoon.firebaseapp.com, die App auf
+ * nicoxlp.github.io, und Safari (auch als App vom Home-Bildschirm) trennt den Speicher beider Seiten. Das Ergebnis der
+ * Weiterleitung geht dann verloren und man landet wieder bei der Anmeldung.
+ * Wichtig: Das Fenster muss direkt beim Antippen geöffnet werden (kein await davor), sonst blockiert Safari es.
+ */
+export function signInGoogle() {
+  if (!auth) return Promise.reject(Object.assign(new Error('not-ready'), { code: 'app/not-ready' }));
   const provider = new au.GoogleAuthProvider();
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (standalone) return au.signInWithRedirect(auth, provider); // Popups gehen in installierten Apps oft nicht
-  try {
-    return await au.signInWithPopup(auth, provider);
-  } catch (e) {
-    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment'].includes(e.code)) {
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const safari = /^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent)
+    || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  return au.signInWithPopup(auth, provider).catch((e) => {
+    // Nur außerhalb von Safari auf die Weiterleitung ausweichen (dort funktioniert sie)
+    if (!safari && ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment'].includes(e.code)) {
       return au.signInWithRedirect(auth, provider);
     }
     throw e;
-  }
+  });
 }
 
 /** Verständliche Fehlermeldungen */
@@ -78,6 +85,10 @@ export function authError(e) {
     'auth/user-not-found': 'Zu dieser E-Mail gibt es kein Konto.',
     'auth/too-many-requests': 'Zu viele Versuche. Warte kurz und probier es dann noch mal.',
     'auth/popup-closed-by-user': 'Die Google-Anmeldung wurde abgebrochen.',
+    'auth/popup-blocked': 'Das Google-Fenster wurde blockiert. Erlaube Pop-ups für diese Seite (Einstellungen › Safari › Pop-ups blockieren aus) und tippe noch einmal.',
+    'auth/operation-not-supported-in-this-environment': 'Die Google-Anmeldung geht hier gerade nicht. Melde dich bitte mit E-Mail und Passwort an.',
+    'auth/web-storage-unsupported': 'Dein Browser blockiert den Speicher für die Anmeldung. Schalte den privaten Modus aus und versuch es noch einmal.',
+    'app/not-ready': 'Einen Moment, CleverGoon startet noch. Tippe gleich noch einmal.',
     'auth/cancelled-popup-request': 'Die Google-Anmeldung wurde abgebrochen.',
     'auth/network-request-failed': 'Keine Verbindung zum Internet.',
     'auth/unauthorized-domain': 'Diese Adresse ist in Firebase noch nicht freigegeben (Authentication → Einstellungen → Autorisierte Domains).',
@@ -720,7 +731,7 @@ export function watchHubComments(pid, cb) {
 export async function addHubComment(pid, c) {
   await ready;
   const ref = fs.doc(hubCommentsCol(pid));
-  const data = { uid: c.uid, name: c.name || '', text: c.text, replyTo: c.replyTo || null, createdAt: Date.now(), likes: {}, reactions: {} };
+  const data = { uid: c.uid, name: c.name || '', text: c.text || '', replyTo: c.replyTo || null, ...(c.gif ? { gif: c.gif } : {}), createdAt: Date.now(), likes: {}, reactions: {} };
   const b = fs.writeBatch(db);
   b.set(ref, data);
   b.update(fs.doc(db, 'hub', pid), { nComments: fs.increment(1) });

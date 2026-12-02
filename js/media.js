@@ -6,6 +6,8 @@
 
 export const MAX_ITEMS = 6;
 export const MAX_VIDEO_MB = 20;
+export const MAX_GIF_MB = 8;
+const isGif = (f) => f.type === 'image/gif' || /\.gif$/i.test(f.name || '');
 const CHUNK_BYTES = 675_000; // → ca. 900 KB als Base64
 const PHOTO_MAX = 1600;
 
@@ -29,7 +31,17 @@ function drawScaled(src, w, h, max) {
 }
 
 /** Datei auswählen → vorbereitetes Medium {kind, blob, mime, w, h, dur, thumb, poster, preview} */
-export async function prepareFile(file) {
+export async function prepareFile(file, { maxGifMb = MAX_GIF_MB } = {}) {
+  // GIFs nicht umrechnen (sonst ist die Animation weg), nur Größe prüfen
+  if (isGif(file)) {
+    if (file.size > maxGifMb * 1024 * 1024) throw new Error(`Das GIF ist zu groß (${(file.size / 1048576).toFixed(1)} MB, max. ${maxGifMb} MB)`);
+    const url = URL.createObjectURL(file);
+    const img = await loadImage(url).catch(() => null);
+    if (!img) { URL.revokeObjectURL(url); throw new Error('Das GIF konnte nicht gelesen werden'); }
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const thumb = drawScaled(img, w, h, 28).toDataURL('image/jpeg', 0.5);
+    return { kind: 'image', gif: true, blob: file, mime: 'image/gif', w, h, thumb, preview: url };
+  }
   if (file.type.startsWith('image/')) {
     const url = URL.createObjectURL(file);
     try {

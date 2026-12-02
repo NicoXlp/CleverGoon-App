@@ -239,3 +239,19 @@ html.hub-lock, html.hub-lock body { overflow: hidden; }
   background: none; color: rgba(255, 255, 255, .6);
 }
 .hub-filter button.on { background: rgba(255, 255, 255, .9); color: #111; }
+/* GIFs in Kommentaren */
+.hc-gif {
+  flex: none; height: 44px; padding: 0 12px; border-radius: 999px; display: grid; place-items: center; cursor: pointer;
+  font-weight: 800; font-size: 13px; letter-spacing: .04em; background: rgba(255, 255, 255, .12); color: #fff;
+}
+.hc-gifimg { display: block; margin-top: 6px; max-width: min(220px, 100%); max-height: 220px; width: auto; border-radius: 12px; background: rgba(255, 255, 255, .06); }
+.hc-gone { color: rgba(255, 255, 255, .5); font-style: italic; font-size: 13px; }
+.hc-gifprev { position: relative; justify-self: start; }
+.hc-gifprev[hidden] { display: none; }
+.hc-gifprev img { display: block; max-height: 110px; max-width: 160px; border-radius: 12px; }
+.hc-gifprev button { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: #333; color: #fff; cursor: pointer; }
+.hc { grid-template-columns: auto minmax(0, 1fr) auto; }
+.hc-gifimg { width: min(200px, 100%); height: auto; max-height: none; }
+.hub-comments { overflow-x: hidden; }
+.hc-form { grid-template-columns: minmax(0, 1fr); }
+.hc-row input { width: 0; }
