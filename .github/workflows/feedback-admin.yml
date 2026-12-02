@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'export, done oder diag'
+        description: 'export, done, diag oder gifcheck'
         required: true
         type: choice
-        options: [export, done, diag]
+        options: [export, done, diag, gifcheck]
       pubkey:
         description: 'Öffentlicher RSA-Schlüssel (Base64, PEM) für export'
         required: false

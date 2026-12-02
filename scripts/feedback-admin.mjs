@@ -32,6 +32,17 @@ if (MODE === 'export') {
   const b64 = Buffer.from(enc).toString('base64'), size = 50000, n = Math.ceil(b64.length / size);
   for (let i = 0; i < n; i++) console.log(`::notice title=fbexport ${i + 1}/${n}::${b64.slice(i * size, (i + 1) * size)}`);
   console.log(`${items.length} offene Meldung(en) verschlüsselt exportiert.`);
+} else if (MODE === 'gifcheck') {
+  // GIF-Suche über den Push-Dienst prüfen (wie die App, mit deren Origin)
+  const { PUSH_WORKER_URL } = await import('../js/config.js');
+  const h = { headers: { Origin: 'https://nicoxlp.github.io' } };
+  const st = await fetch(`${PUSH_WORKER_URL}/gifs?type=status`, h).then((r) => r.json()).catch((e) => ({ error: String(e) }));
+  console.log('status:', JSON.stringify(st));
+  for (const path of ['type=trending', 'type=search&q=hallo']) {
+    const r = await fetch(`${PUSH_WORKER_URL}/gifs?${path}`, h);
+    const j = await r.json().catch(() => ({}));
+    console.log(path, '→ HTTP', r.status, 'GIFs:', (j.data || []).length, j.error ? `Fehler ${j.error} ${j.status || ''}` : '', (j.data || [])[0]?.images?.fixed_width?.url ? 'erste URL ok' : '');
+  }
 } else if (MODE === 'diag') {
   // Einstellungen der Anmeldung prüfen (ohne Geheimnisse auszugeben)
   const { access_token: token } = await admin.app().options.credential.getAccessToken();
