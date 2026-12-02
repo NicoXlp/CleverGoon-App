@@ -682,7 +682,7 @@ function compose() {
         progress('Video wird vorbereitet …', 0);
         const v = await prepareVideo(file, (p) => progress(`Video wird verkleinert … ${Math.round(p * 100)} %`, p * 0.5));
         const type = (v.blob.type || 'video/mp4').split(';')[0];
-        item = await prepareFile(new File([v.blob], type.includes('webm') ? 'goon.webm' : 'goon.mp4', { type }));
+        item = await prepareFile(new File([v.blob], type.includes('webm') ? 'goon.webm' : 'goon.mp4', { type }), { prepared: true });
         if (v.dur) item.dur = Math.round(v.dur * 10) / 10;
       } else item = await prepareFile(file);
       progress('Wird hochgeladen …', isVid ? 0.5 : 0);

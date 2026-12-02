@@ -152,8 +152,8 @@ service cloud.firestore {
         && request.resource.data.public is bool
         && (!('aud' in request.resource.data) || request.resource.data.aud in ['all', 'some'])
         && request.resource.data.type is string && request.resource.data.type.matches('^video/(mp4|webm|quicktime)$')
-        && request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 9000000
-        && request.resource.data.chunks is int && request.resource.data.chunks >= 1 && request.resource.data.chunks <= 10
+        && request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 15000000
+        && request.resource.data.chunks is int && request.resource.data.chunks >= 1 && request.resource.data.chunks <= 17
         && request.resource.data.dur is number && request.resource.data.dur <= 61;
       allow update: if signedIn() && resource.data.uid == request.auth.uid
         && changed().hasOnly(['public', 'aud']) && request.resource.data.public is bool

@@ -2129,6 +2129,7 @@ function helpCard(m) {
 }
 async function sendHelp(to, reqId, file) {
   let item;
+  if (file.type.startsWith('video/')) toast('🎬 Video wird vorbereitet …', 4000);
   try { item = await prepareFile(file); } catch (e) { return toast(`⚠️ ${e.message}`); }
   toast('🔥 Goon-Hilfe wird gesendet …');
   try {

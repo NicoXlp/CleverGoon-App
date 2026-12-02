@@ -4,6 +4,8 @@
 // (< 1 MB, Firestore-Grenze) zerlegt und in der Sammlung „chunks“ gespeichert. So reicht
 // der kostenlose Firestore-Tarif – Firebase Storage (kostenpflichtig) wird nicht gebraucht.
 
+import { prepareVideo, videoErrorText } from './video.js';
+
 export const MAX_ITEMS = 6;
 export const MAX_VIDEO_MB = 20;
 export const MAX_GIF_MB = 8;
@@ -31,7 +33,7 @@ function drawScaled(src, w, h, max) {
 }
 
 /** Datei auswählen → vorbereitetes Medium {kind, blob, mime, w, h, dur, thumb, poster, preview} */
-export async function prepareFile(file, { maxGifMb = MAX_GIF_MB } = {}) {
+export async function prepareFile(file, { maxGifMb = MAX_GIF_MB, prepared = false, onProgress } = {}) {
   // GIFs nicht umrechnen (sonst ist die Animation weg), nur Größe prüfen
   if (isGif(file)) {
     if (file.size > maxGifMb * 1024 * 1024) throw new Error(`Das GIF ist zu groß (${(file.size / 1048576).toFixed(1)} MB, max. ${maxGifMb} MB)`);
@@ -54,8 +56,16 @@ export async function prepareFile(file, { maxGifMb = MAX_GIF_MB } = {}) {
     } finally { URL.revokeObjectURL(url); }
   }
   if (file.type.startsWith('video/') || /\.(mov|mp4|m4v|webm)$/i.test(file.name)) {
+    // Videos bis 1 Minute: automatisch auf Handy-Qualität verkleinern (wie bei den Goon-Sessions)
+    if (!prepared) {
+      try {
+        const v = await prepareVideo(file, onProgress);
+        const type = (v.blob.type || file.type || 'video/mp4').split(';')[0];
+        file = v.blob instanceof File ? v.blob : new File([v.blob], type.includes('webm') ? 'video.webm' : 'video.mp4', { type });
+      } catch (e) { throw new Error(videoErrorText(e).replace(/^⚠️\s*/, '')); }
+    }
     if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
-      throw new Error(`Das Video ist zu groß (${(file.size / 1048576).toFixed(0)} MB, max. ${MAX_VIDEO_MB} MB) – bitte kürzen`);
+      throw new Error(`Das Video ist zu groß (${(file.size / 1048576).toFixed(0)} MB, max. ${MAX_VIDEO_MB} MB). Versuch ein kürzeres.`);
     }
     const url = URL.createObjectURL(file);
     const info = await new Promise((res) => {

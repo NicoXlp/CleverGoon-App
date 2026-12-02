@@ -3,7 +3,7 @@
 // Kurze, schon kleine MP4/WebM-Videos werden unverändert übernommen.
 
 export const VIDEO_MAX_SEC = 60;
-export const VIDEO_MAX_BYTES = 8_000_000;
+export const VIDEO_MAX_BYTES = 15_000_000; // 1 Minute verkleinert ist meist 5–8 MB, manche iPhones liefern mehr
 const KEEP_AS_IS_BYTES = 3_000_000;
 const MAX_EDGE = 640;
 
