@@ -59,6 +59,47 @@ const haptic = (ms = 8) => { try { navigator.vibrate?.(ms); } catch { /* egal */
 const MEMBER_EMOJIS = ['😀', '😎', '🥰', '🤓', '🦊', '🐼', '🐨', '🦁', '🐸', '🐙', '🦄', '🐝', '🐱', '🐶', '🌻', '🌈', '⭐', '🍕', '☕', '🎸', '👑', '💜', '🌸', '🍀'];
 const MEMBER_COLORS = ['#ff6b6b', '#ff922b', '#fcc419', '#51cf66', '#20c997', '#339af0', '#5c7cfa', '#cc5de8', '#f06595', '#868e96'];
 const SEXUALITY = { hetero: 'Hetero', schwul: 'Schwul', bi: 'Bi' };
+// Körperform: von schlank bis shredded, jeweils mit eigenem Oberkörper-Symbol (SVG, siehe torsoSvg)
+// s = halbe Schulterbreite, w = halbe Taille, b = Bauch, a = Armdicke, d = Muskeln (pecs, abs, v)
+const BODY = {
+  schlank: { label: 'Schlank', s: 7, w: 5.5, b: 0, a: 2, d: '' },
+  normal: { label: 'Normal', s: 8.5, w: 7.5, b: 1, a: 2.5, d: '' },
+  kraeftig: { label: 'Kräftig', s: 10.5, w: 9, b: 7, a: 3.3, d: 'belly' },
+  sportlich: { label: 'Sportlich', s: 10, w: 7, b: 0, a: 2.8, d: 'pecs' },
+  athletisch: { label: 'Athletisch', s: 11.5, w: 7, b: 0, a: 3.2, d: 'pecs line' },
+  muskuloes: { label: 'Muskulös', s: 13, w: 8.5, b: 0, a: 4.2, d: 'pecs line big' },
+  shredded: { label: 'Shredded', s: 12, w: 6.3, b: 0, a: 3.5, d: 'pecs line abs v' },
+};
+/** Oberkörper von vorne (Kopf, Schultern, Arme, Rumpf) – Form aus den Werten oben */
+function torsoSvg(k, size = 24) {
+  const t = BODY[k];
+  if (!t) return '';
+  const cx = 20, top = 14, bot = 37, { s, w, b, a, d } = t;
+  const sh = Math.min(s, 13.5);
+  // Rumpf: Schultern rund, zur Taille hin schmaler (oder mit Bauch breiter)
+  const torso = `M${cx - sh} ${top + 1.5} Q${cx - sh} ${top} ${cx - sh + 2} ${top} L${cx + sh - 2} ${top} Q${cx + sh} ${top} ${cx + sh} ${top + 1.5}
+    C${cx + sh} ${top + 8} ${cx + w + b} ${top + 14} ${cx + w} ${bot} L${cx - w} ${bot} C${cx - w - b} ${top + 14} ${cx - sh} ${top + 8} ${cx - sh} ${top + 1.5} Z`;
+  const arm = (side) => {
+    const x = cx + side * (sh + a * 0.55);
+    return `<path d="M${x - side * a * 0.2} ${top + 1} q${side * a} 1 ${side * a * 0.8} ${10} l${-side * 0.3} ${9} q${-side * a * 0.6} 1.5 ${-side * a * 1.2} 0 l${side * 0.2} ${-9} q${side * 0.1} ${-6} ${-side * a * 0.6} ${-9.5} z"/>`;
+  };
+  const line = (x1, y1, x2, y2) => `<path d="M${x1} ${y1} L${x2} ${y2}"/>`;
+  let det = '';
+  if (d.includes('pecs')) {
+    const pw = Math.min(sh - 1.5, d.includes('big') ? 9 : 7.5), py = top + (d.includes('big') ? 7 : 6);
+    det += `<path d="M${cx - 0.6} ${top + 2.5} Q${cx - pw * 0.5} ${py + 2} ${cx - pw} ${py - 1.5}"/><path d="M${cx + 0.6} ${top + 2.5} Q${cx + pw * 0.5} ${py + 2} ${cx + pw} ${py - 1.5}"/>`;
+  }
+  if (d.includes('line')) det += line(cx, top + 2, cx, d.includes('abs') ? bot - 2 : top + 10);
+  if (d.includes('abs')) {
+    for (const y of [top + 11, top + 14.5, top + 18]) det += line(cx - 3.2, y, cx + 3.2, y);
+  }
+  if (d.includes('v')) det += `<path d="M${cx - w - 0.5} ${bot - 6} L${cx - 1.5} ${bot - 0.5}"/><path d="M${cx + w + 0.5} ${bot - 6} L${cx + 1.5} ${bot - 0.5}"/>`;
+  if (d.includes('belly')) det += `<path d="M${cx - 4} ${bot - 4} Q${cx} ${bot - 1.5} ${cx + 4} ${bot - 4}"/>`;
+  return `<svg class="torso" viewBox="0 0 40 40" width="${size}" height="${size}" aria-hidden="true" focusable="false">
+    <g class="torso-fill"><circle cx="${cx}" cy="7.2" r="4.6"/><path d="M${cx - 2.2} 10.5 h4.4 v4 h-4.4z"/>${arm(-1)}${arm(1)}<path d="${torso}"/></g>
+    <g class="torso-det" fill="none" stroke-linecap="round">${det}</g></svg>`;
+}
+const bodyLabel = (k) => (BODY[k] ? `<span class="body-tag">${torsoSvg(k)}${BODY[k].label}</span>` : '');
 const PRONOUN_SUGGESTIONS = ['er/ihm', 'sie/ihr', 'they/them', 'er/sie'];
 /** Standardfarbe aus der Nutzer-ID (solange man selbst keine gewählt hat) */
 function colorOf(p) {
@@ -516,7 +557,7 @@ async function start() {
   db.onAuth((user) => {
     closeDialog();
     unsubs.forEach((u) => u()); unsubs = []; stopChat(); closeHub();
-    unwatchProfiles(); unwatchPresence(); watchedUids = ''; dataStarted = false; S.feedback = []; S.horny = []; S.tags = {};
+    unwatchProfiles(); unwatchPresence(); watchedUids = ''; dataStarted = false; S.feedback = []; S.horny = []; S.tags = {}; S.body = null;
     // Derselbe Nutzer wie im gespeicherten Stand: Anzeige stehen lassen, nur die Live-Daten anschließen
     const same = user && S.fromSnapshot && S.user?.uid === user.uid;
     S.fromSnapshot = false;
@@ -575,6 +616,7 @@ function startData() {
     db.watchFeedback(uid, fbIsOwner(), (f) => { S.feedback = f; render(); }),
     db.watchHorny(uid, (h) => { S.horny = h; render(); }),
     db.watchBuddyTags(uid, (t) => { S.tags = t || {}; render(); }),
+    db.watchBodyPhoto(uid, (b) => { S.body = b; render(); }),
   );
 }
 
@@ -2013,9 +2055,28 @@ function factsHtml(d, own) {
     ['pronouns', 'Pronomen', d.pronouns ? esc(d.pronouns) : ''],
     ['sexuality', 'Sexualität', d.sexuality ? SEXUALITY[d.sexuality] || '' : ''],
     ['penis', 'Penisgröße', d.penis ? fmtCm(d.penis) : ''],
+    ['body', 'Körperform', d.body ? bodyLabel(d.body) : ''],
   ].filter(([, , v]) => v);
   if (!rows.length) return own ? '<p class="small muted ph-hint">Noch keine persönlichen Angaben – tipp auf „Profil bearbeiten“.</p>' : '';
   return `<div class="facts">${rows.map(([k, l, v]) => `<div class="fact"><span class="fl">${l}</span><b>${v}</b>${own ? `<span class="fv ${d.vis?.[k] ? 'pub' : ''}">${d.vis?.[k] ? '🌍 öffentlich' : '🔒 privat'}</span>` : ''}</div>`).join('')}</div>`;
+}
+
+/** Körperbild verkleinern (längste Seite höchstens 1280 px, JPEG, unter 900 KB) → Data-URL */
+async function bodyImage(file) {
+  if (!file.type.startsWith('image/') && !/\.(jpe?g|png|heic|webp|gif)$/i.test(file.name)) throw new Error('Bitte wähle ein Foto aus');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Das Foto konnte nicht gelesen werden')); i.src = url; });
+    for (const [max, q] of [[1280, 0.82], [1100, 0.78], [960, 0.72], [800, 0.68]]) {
+      const f = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      const d = c.toDataURL('image/jpeg', q);
+      if (d.length < 900000) return d;
+    }
+    throw new Error('Das Foto ist zu groß');
+  } finally { URL.revokeObjectURL(url); }
 }
 
 // ── Profil bearbeiten ──
@@ -2023,8 +2084,9 @@ function openProfileDialog() {
   const me = S.me; const pr = S.priv || {};
   const v = {
     displayName: me.displayName || '', photo: me.photo || null, color: colorOf(me), emoji: me.emoji || '',
-    pronouns: pr.pronouns || '', sexuality: pr.sexuality || '', penis: pr.penis ?? '',
-    vis: { pronouns: !!pr.vis?.pronouns, sexuality: !!pr.vis?.sexuality, penis: !!pr.vis?.penis },
+    pronouns: pr.pronouns || '', sexuality: pr.sexuality || '', penis: pr.penis ?? '', body: pr.body || '',
+    vis: { pronouns: !!pr.vis?.pronouns, sexuality: !!pr.vis?.sexuality, penis: !!pr.vis?.penis, body: !!pr.vis?.body, bodyPhoto: !!S.body?.pub },
+    bodyPhoto: S.body?.photo || null, bodyNew: null, bodyDel: false,
   };
   const visBtn = (k) => `<button type="button" class="vis ${v.vis[k] ? 'pub' : ''}" data-vis="${k}" aria-pressed="${v.vis[k]}">${v.vis[k] ? '🌍 Öffentlich' : '🔒 Privat'}</button>`;
   const preview = () => avatar({ ...me, ...v, uid: me.uid }, 'xl');
@@ -2051,12 +2113,22 @@ function openProfileDialog() {
         <div class="chips">${[['', 'Keine Angabe'], ...Object.entries(SEXUALITY)].map(([k, l]) => `<button type="button" class="chip ${v.sexuality === k ? 'on' : ''}" data-sex="${k}">${l}</button>`).join('')}</div></div>
       <div class="pf-field"><div class="row between"><span class="field-label">Penisgröße</span>${visBtn('penis')}</div>
         <div class="unit-input"><input class="input" name="penis" inputmode="decimal" placeholder="z. B. 15" value="${v.penis === '' ? '' : esc(String(v.penis).replace('.', ','))}"><span>cm</span></div></div>
+      <div class="pf-field"><div class="row between"><span class="field-label">Körperform</span>${visBtn('body')}</div>
+        <div class="chips">${[['', 'Keine Angabe'], ...Object.keys(BODY).map((k) => [k, bodyLabel(k)])].map(([k, l]) => `<button type="button" class="chip ${v.body === k ? 'on' : ''}" data-body="${k}">${l}</button>`).join('')}</div></div>
+      <div class="pf-field"><div class="row between"><span class="field-label">Körperbild 🔞</span>${(v.bodyNew || (v.bodyPhoto && !v.bodyDel)) ? visBtn('bodyPhoto') : ''}</div>
+        ${(v.bodyNew || (v.bodyPhoto && !v.bodyDel)) ? `<div class="pf-bodyprev"><img src="${v.bodyNew || v.bodyPhoto}" alt="Dein Körperbild"></div>` : ''}
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <label class="btn sm ghost">📷 ${(v.bodyNew || (v.bodyPhoto && !v.bodyDel)) ? 'Anderes Bild' : 'Körperbild wählen'}<input type="file" id="pfBody" accept="image/*" hidden></label>
+          ${(v.bodyNew || (v.bodyPhoto && !v.bodyDel)) ? '<button type="button" class="btn sm danger" id="pfBodyDel">Entfernen</button>' : ''}
+        </div>
+        <p class="small muted" style="margin:0">Auf dem Bild müssen dein ganzer Oberkörper und dein Penisbereich zu sehen sein. 🔒 Privat siehst nur du es, 🌍 Öffentlich sehen es deine bestätigten Buddys ab 18.</p>
+        ${v.bodyNew ? `<label class="pf-check"><input type="checkbox" name="bodyOk" ${v.bodyOk ? 'checked' : ''}><span>Ich bin mindestens 18. Auf dem Bild sind mein ganzer Oberkörper und mein Penisbereich zu sehen, und nur ich bin darauf.</span></label>` : ''}</div>
 
       <div class="err" id="pfErr"></div>
       <div class="actions"><button type="button" class="btn ghost" id="pfCancel">Abbrechen</button><button class="btn" type="submit">Speichern</button></div>
     </form>`;
     const f = $('#profForm', $dialog);
-    const keep = () => { v.displayName = f.displayName.value; v.pronouns = f.pronouns.value; v.penis = f.penis.value.trim(); };
+    const keep = () => { v.displayName = f.displayName.value; v.pronouns = f.pronouns.value; v.penis = f.penis.value.trim(); if (f.bodyOk) v.bodyOk = f.bodyOk.checked; };
     // Neu zeichnen, ohne die Scroll-Position im Fenster zu verlieren (gescrollt wird der Inhalt, nicht das Fenster)
     const redraw = () => {
       keep();
@@ -2070,6 +2142,7 @@ function openProfileDialog() {
       // Vorschlag direkt ins Feld schreiben – sonst würde redraw() ihn mit dem alten Feldinhalt überschreiben
       const pn = e.target.closest('[data-pron]'); if (pn) { haptic(6); f.pronouns.value = pn.dataset.pron; return redraw(); }
       const sx = e.target.closest('[data-sex]'); if (sx) { v.sexuality = sx.dataset.sex; return redraw(); }
+      const bd = e.target.closest('[data-body]'); if (bd) { haptic(6); v.body = bd.dataset.body; return redraw(); }
       const vb = e.target.closest('[data-vis]'); if (vb) { haptic(6); v.vis[vb.dataset.vis] = !v.vis[vb.dataset.vis]; return redraw(); }
     });
     $('#pfFile', f).onchange = async (e) => {
@@ -2081,6 +2154,14 @@ function openProfileDialog() {
       draw();
     };
     $('#pfDel', f)?.addEventListener('click', () => { keep(); v.photo = null; draw(); });
+    $('#pfBody', f).onchange = async (e) => {
+      const file = e.target.files[0]; e.target.value = '';
+      if (!file) return;
+      keep();
+      try { v.bodyNew = await bodyImage(file); v.bodyDel = false; v.bodyOk = false; } catch (ex) { toast(`⚠️ ${ex.message}`); }
+      redraw();
+    };
+    $('#pfBodyDel', f)?.addEventListener('click', () => { keep(); v.bodyNew = null; v.bodyDel = true; redraw(); });
     $('#pfCancel', f).onclick = () => closeDialog();
     f.onsubmit = async (e) => {
       e.preventDefault(); keep();
@@ -2091,9 +2172,17 @@ function openProfileDialog() {
         if (!Number.isFinite(penis) || penis < 1 || penis > 40) { err.textContent = 'Bitte gib die Penisgröße in cm zwischen 1 und 40 an.'; return; }
         penis = Math.round(penis * 10) / 10;
       }
+      if (v.bodyNew && !v.bodyOk) { err.textContent = 'Bitte bestätige unten beim Körperbild, dass du mindestens 18 bist und das Bild passt.'; return; }
       const btn = f.querySelector('[type=submit]'); btn.disabled = true; err.textContent = '';
       try {
-        await db.saveProfile(S.user.uid, { ...v, pronouns: v.pronouns.trim() || null, sexuality: v.sexuality || null, penis });
+        const { bodyPhoto, bodyNew, bodyDel, bodyOk, ...prof } = v;
+        await db.saveProfile(S.user.uid, { ...prof, vis: { pronouns: v.vis.pronouns, sexuality: v.vis.sexuality, penis: v.vis.penis, body: v.vis.body }, pronouns: v.pronouns.trim() || null, sexuality: v.sexuality || null, penis, body: v.body || null });
+        // Körperbild (eigene Ablage, ab 18)
+        if (bodyNew) {
+          if (!S.me.adult) await db.setAdult(S.user.uid);
+          await db.saveBodyPhoto(S.user.uid, bodyNew, v.vis.bodyPhoto);
+        } else if (bodyDel && bodyPhoto) await db.deleteBodyPhoto(S.user.uid);
+        else if (bodyPhoto && !!S.body?.pub !== v.vis.bodyPhoto) await db.setBodyPhotoPublic(S.user.uid, v.vis.bodyPhoto);
         closeDialog();
         toast('Profil gespeichert ✓');
       } catch (ex) {
@@ -2188,6 +2277,7 @@ function openBuddyProfile(uid, obj) {
       <div class="ph-sub">@${esc(p.username)}${p.pronouns ? ` · ${esc(p.pronouns)}` : ''}</div>
       <div class="ph-status">${presenceText(uid)}</div>
       ${factsHtml(p, false)}
+      ${p.bodyPub && acceptedBuddies().includes(uid) ? '<div class="body-photo" id="bpBody"><div class="body-photo-msg">Körperbild wird geladen …</div></div>' : ''}
     </div>
     ${statsOpen(p) ? `<div class="stats">
       <div class="card stat"><b>${streakIce(st, dayKey()) ? '🧊' : '🔥'} ${liveStreak(st, dayKey())}</b><span>${streakIce(st, dayKey()) ? 'Streak auf Eis' : 'Aktuelle Streak'}</span></div>
@@ -2218,6 +2308,15 @@ function openBuddyProfile(uid, obj) {
     }
   }));
   $('#bpClose', $dialog).onclick = () => closeDialog();
+  if ($('#bpBody', $dialog)) {
+    db.loadBodyPhoto(uid).then((bp) => {
+      const box = $('#bpBody', $dialog);
+      if (!box) return;
+      if (bp?.photo) box.innerHTML = `<img src="${esc(bp.photo)}" alt="Körperbild von ${esc(dn(p))}">`;
+      else if (bp?.denied) box.innerHTML = `<div class="body-photo-msg">🔞 ${esc(dn(p))} zeigt ein Körperbild für Buddys ab 18. Bestätige dein Alter einmal im GoonHub, dann siehst du es hier.</div>`;
+      else box.remove();
+    });
+  }
   $('#bpChat', $dialog)?.addEventListener('click', () => { closeDialog(); setTimeout(() => openChat(uid), 280); });
   $dialog.onclose = null;
   openDialog();
@@ -2480,6 +2579,7 @@ function viewProfile() {
       <div class="ph-sub">@${esc(S.me.username)}${S.priv.pronouns ? ` · ${esc(S.priv.pronouns)}` : ''}</div>
       <div class="ph-status">${presenceText(S.user.uid)}</div>
       ${factsHtml(S.priv, true)}
+      ${S.body?.photo ? `<div class="body-photo"><img src="${S.body.photo}" alt="Dein Körperbild"><span class="fv ${S.body.pub ? 'pub' : ''}">${S.body.pub ? '🌍 Körperbild für Buddys ab 18' : '🔒 Körperbild privat'}</span></div>` : ''}
       <button class="btn ghost sm" id="editProfile" type="button">✏️ Profil bearbeiten</button>
     </section>
     <section class="stats">

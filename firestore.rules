@@ -31,7 +31,8 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower)).data.uid == uid;
       // Eigenes Profil ändern: Statistik und die öffentlichen Profilangaben – jeweils geprüft
       allow update: if isMe(uid)
-        && changed().hasOnly(['stats', 'statsHidden', 'displayName', 'photo', 'color', 'emoji', 'pronouns', 'sexuality', 'penis', 'adult'])
+        && changed().hasOnly(['stats', 'statsHidden', 'displayName', 'photo', 'color', 'emoji', 'pronouns', 'sexuality', 'penis', 'adult', 'body', 'bodyPub'])
+        && (!('bodyPub' in request.resource.data) || request.resource.data.bodyPub == true)
         && (!('statsHidden' in request.resource.data) || request.resource.data.statsHidden is bool)
         && (!('adult' in request.resource.data) || request.resource.data.adult == true)
         && validPublicProfile(request.resource.data);
@@ -76,7 +77,8 @@ service cloud.firestore {
         allow create, update: if isMe(uid) && docId == 'stats'
           && request.resource.data.keys().hasOnly(['stats']) && request.resource.data.stats is map;
         allow create, update: if isMe(uid) && docId == 'profile'
-          && request.resource.data.keys().hasOnly(['pronouns', 'sexuality', 'penis', 'vis'])
+          && request.resource.data.keys().hasOnly(['pronouns', 'sexuality', 'penis', 'body', 'vis'])
+          && (!('body' in request.resource.data) || request.resource.data.body == null || request.resource.data.body in ['schlank', 'normal', 'kraeftig', 'sportlich', 'athletisch', 'muskuloes', 'shredded'])
           && (!('pronouns' in request.resource.data) || request.resource.data.pronouns == null || (request.resource.data.pronouns is string && request.resource.data.pronouns.size() <= 30))
           && (!('sexuality' in request.resource.data) || request.resource.data.sexuality == null || request.resource.data.sexuality in ['hetero', 'schwul', 'bi'])
           && (!('penis' in request.resource.data) || request.resource.data.penis == null || (request.resource.data.penis is number && request.resource.data.penis >= 1 && request.resource.data.penis <= 40))
@@ -93,7 +95,8 @@ service cloud.firestore {
         && (!('emoji' in d) || (d.emoji is string && d.emoji.size() <= 16))
         && (!('pronouns' in d) || (d.pronouns is string && d.pronouns.size() <= 30))
         && (!('sexuality' in d) || d.sexuality in ['hetero', 'schwul', 'bi'])
-        && (!('penis' in d) || (d.penis is number && d.penis >= 1 && d.penis <= 40));
+        && (!('penis' in d) || (d.penis is number && d.penis >= 1 && d.penis <= 40))
+        && (!('body' in d) || d.body in ['schlank', 'normal', 'kraeftig', 'sportlich', 'athletisch', 'muskuloes', 'shredded']);
     }
 
     // Goon-Sessions für die Buddys: nur Zeitpunkt und die öffentlich gestellten Angaben.
@@ -279,6 +282,17 @@ service cloud.firestore {
         && request.resource.data.data is string && request.resource.data.data.size() < 1000000
         && (request.resource.data.get('post', null) == null || hubPeer(hubPostOwner(request.resource.data.post)));
       allow delete: if signedIn() && resource.data.author == request.auth.uid;
+    }
+
+    // ═══ Körperbild: getrennt vom Profil, sehen nur man selbst und (wenn pub) bestätigte Buddys ab 18 ═══
+    match /bodyPhotos/{uid} {
+      allow read: if signedIn() && (isMe(uid) || (resource.data.pub == true && adult(request.auth.uid) && isFriend(uid)));
+      allow create, update: if isMe(uid) && adult(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'photo', 'pub', 'at'])
+        && request.resource.data.uid == uid && request.resource.data.pub is bool
+        && request.resource.data.photo is string && request.resource.data.photo.size() < 1000000
+        && request.resource.data.photo.matches('^data:image/jpeg;base64,.*');
+      allow delete: if isMe(uid);
     }
 
     // Push-Abos: schreiben nur man selbst; lesen man selbst und bestätigte Buddys

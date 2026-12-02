@@ -14,11 +14,24 @@ CleverGoon ist eine kleine Web-App für dich und deine Freunde:
   - 🌿 **Längste Pausen-Streak:** Wer schafft im Zeitraum die meisten Tage am Stück ohne Goon-Session? Eine Rangliste zeigt den Stand, am Ende gewinnt die längste Pause.
 - **Private Ziele:** Im Reiter Ziele gibt es „👥 Gemeinsam“ und „🔒 Privat“. Unter „Privat“ lassen sich alle Zieltypen (Anzahl, Streak, Pausen-Streak) nur für sich allein anlegen – niemand sonst sieht sie.
 - **Profil:** Statistiken, Verlauf der letzten 17 Wochen mit Monatsansicht und die Rubrik „Hilfe & Infos“ (warum CleverGoon gegen die Sucht nach Selbstbefriedigung helfen kann und wo es Hilfe gibt).
+- **Persönliche Angaben:** Pronomen, Sexualität, Penisgröße und **Körperform** (Schlank, Normal, Kräftig, Sportlich, Athletisch, Muskulös, Shredded), jeweils privat oder öffentlich. Jede Körperform hat ein eigenes Oberkörper-Symbol in der passenden Form, das im Profil angezeigt wird.
+- **🔞 Körperbild:** Unter Profil → „Profil bearbeiten“ lässt sich ein Bild vom eigenen Körper hinterlegen, auf dem der ganze Oberkörper und der Penisbereich zu sehen sind (mit Bestätigung, dass man mindestens 18 ist). Es liegt getrennt vom Profil: Privat sieht es nur man selbst, öffentlich nur die bestätigten Buddys, die ihr Alter mit 18+ bestätigt haben. Das Körperbild wird nicht nach 4 Wochen gelöscht.
 - **Details zu jeder Goon-Session:** Gefühl danach, Auslöser, Orgasmus, „Wie viel Sperma?“, Foto und Video (bis 60 Sekunden). Jede Angabe ist einzeln privat oder öffentlich, bei Fotos und Videos lässt sich auch auswählen, welche Buddys sie sehen. Sessions lassen sich nachträglich ergänzen und auch wieder löschen (Streak, Rekorde und Ziele werden dann neu berechnet).
 - **🥵 Horny-Counter:** Der Knopf „Horny“ unter dem Goon-Knopf hält fest, wenn man horny war, aber nicht gegoont hat. Die Pause-Streak bleibt dabei bestehen. Im Profil steht, wie oft man stark geblieben ist, in der Monatsansicht sind diese Tage orange markiert.
-- **💬 Privatchats:** Mit jedem bestätigten Buddy gibt es einen eigenen Chat (Reiter Buddys → „💬 Chats“ oder im Profil des Buddys → „Nachricht“). Mit Sprachnachrichten, Fotos und Videos, Antworten, Emoji-Reaktionen und eigenen Stickern (aus eigenen Fotos ausgeschnitten). Den Chat sehen nur die beiden, neue Nachrichten kommen als Mitteilung.
+- **💬 Privatchats:** Mit jedem bestätigten Buddy gibt es einen eigenen Chat (Reiter Buddys → „💬 Chats“ oder im Profil des Buddys → „Nachricht“). Mit Sprachnachrichten, Fotos, Videos (bis 1 Minute, werden automatisch verkleinert), GIFs, Antworten, Emoji-Reaktionen und eigenen Stickern (aus eigenen Fotos ausgeschnitten). Den Chat sehen nur die beiden, neue Nachrichten kommen als Mitteilung.
+- **📅 Treffen ausmachen:** Über den Kalender-Knopf im Chat lädt man zu einem Treffen ein, für 🔥 Sex, 👄 Blowjob oder 🤝 gemeinsames Goonen, mit Zeitpunkt, Ort und Nachricht. Der Buddy kann zusagen oder ablehnen, eine offene Einladung lässt sich zurückziehen.
+- **🏷️ Tags für Buddys:** Im Profil eines Buddys kann man ihm eigene Tags geben, z. B. „Würde Sex haben wollen“, „Finde ich heiß“ oder „Heimlicher Crush“ (mehrere möglich). Die Tags sieht nur man selbst, als Emojis neben dem Namen in der Rangliste.
+- **🎞️ GIFs:**
+  - Im Privatchat über den Sticker-Knopf → „🔍 GIF suchen“ (Suche über GIPHY) oder eigene GIFs über den Foto-Knopf.
+  - Im GoonHub als Beitrag (eigene GIFs bis 15 MB).
+  - In GoonHub-Kommentaren über den Knopf „GIF“: suchen oder ein eigenes GIF vom Handy (bis 8 MB) wählen.
+  - Eigene GIFs bleiben animiert und werden am Dateiinhalt erkannt, auch wenn das iPhone sie mit anderem Namen liefert. GIFs aus der Suche werden nicht hochgeladen, gespeichert wird nur der Link.
+- **🔞 GoonHub (ab 18):** Ein Feed zum Durchwischen mit Nacktfotos, GIFs und Goon-Videos. Jeder sieht nur, was er selbst und seine bestätigten Buddys posten. Beim ersten Öffnen wird das Alter abgefragt (gespeichert wird nur „18+“).
+  - Beim Posten bestätigt man, dass nur einverstandene Erwachsene zu sehen sind. Sind andere Personen zu sehen, muss man sie markieren (als Buddy oder als „Person ohne CleverGoon, die informiert wurde“). Markierte bekommen Bescheid und können den Beitrag entfernen.
+  - Pflicht-Kategorie 🏳️‍🌈 Gay, 💜 Bi oder ❤️ Hetero. Der Feed filtert passend zur eigenen Sexualität (umstellbar), damit z. B. eine schwule Person keinen Hetero-Content bekommt.
+  - Tags zum Inhalt (Solo Gooning, Sexstellungen, zu zweit), Herzen per Doppeltippen, Reaktionen mit versauten Emojis, Kommentare mit Antworten, Likes, Reaktionen und GIFs.
 - **🆘 Goon-Hilfe:** Im Privatchat kann man über den SOS-Knopf bei einem Buddy Goon-Hilfe anfragen. Der Buddy kann ein Dickpic oder ein Goon-Video schicken oder die Anfrage ablehnen. Goon-Hilfe lässt sich nur ein einziges Mal ansehen und wird sofort nach dem Schließen gelöscht (ohne Vorschaubild, nicht speicherbar). Bildschirmfotos lassen sich technisch allerdings nicht verhindern.
-- **🧹 Automatisches Aufräumen:** Fotos und Videos aus der ganzen App (Goon-Sessions und Chats) werden nach 4 Wochen automatisch gelöscht, damit der Speicher nicht vollläuft. Die Sessions mit allen übrigen Angaben bleiben, ebenso Profilbilder, Sticker und Sprachnachrichten.
+- **🧹 Automatisches Aufräumen:** Fotos, Videos und eigene GIFs aus der ganzen App (Goon-Sessions, Chats und GoonHub samt Kommentaren) werden nach 4 Wochen automatisch gelöscht, damit der Speicher nicht vollläuft. Die Sessions mit allen übrigen Angaben bleiben, ebenso Profilbilder, das Körperbild, Sticker und Sprachnachrichten.
 - **App teilen:** Unter Profil lässt sich ein Link zur App verschicken. Wer ihn öffnet, findet einen nach der Anmeldung direkt in der Buddy-Suche.
 - **Extras:** Eigene Startanimation („Der Knopf erwacht“), mehrere Farbschemata und bis zum 26. Dezember Schnee, Weihnachtsmützen, das Farbschema „Weihnachten“ und eine kleine Überraschung im Goon-Knopf.
 - Installierbar auf dem Handy-Homebildschirm und startet auch offline.
@@ -26,7 +39,8 @@ CleverGoon ist eine kleine Web-App für dich und deine Freunde:
 **Was Buddys sehen:** Streak, Pause-Streak, Gesamtzahl, Rekorde, Horny-Zähler und wann man zuletzt dabei war, dazu bei den
 Sessions nur die öffentlich gestellten Angaben. Unter **Profil → Privatsphäre** lassen sich die Statistiken
 („📊 Statistiken für Buddys sichtbar“), die Horny-Momente und der Online-Status verbergen. Sind die Statistiken privat,
-bekommen Buddys bei einer neuen Goon-Session zwar eine Mitteilung, aber ohne Details.
+bekommen Buddys bei einer neuen Goon-Session zwar eine Mitteilung, aber ohne Details. Öffentlich gestellte persönliche
+Angaben (z. B. die Körperform) sieht jeder, der das Profil öffnet. Das Körperbild sehen höchstens die bestätigten Buddys ab 18.
 
 ## Wie CleverGoon gegen die Sucht nach Selbstbefriedigung helfen kann
 
@@ -81,10 +95,13 @@ npm test    # testet die Streak- und Ziel-Logik
 | `js/app.js` | Oberfläche: Knopf, Buddys, Ziele, Profil |
 | `js/db.js` | Anmeldung und Datenbank (Firebase) |
 | `js/logic.js` | Streak- und Ziel-Berechnung ohne Firebase |
-| `js/chat.js`, `css/chat.css` | Privatchats mit Sprachnachrichten, Stickern, Fotos/Videos und Goon-Hilfe |
-| `js/media.js` | Fotos und Videos für den Chat verkleinern, in Stücken speichern und laden |
+| `js/chat.js`, `css/chat.css` | Privatchats mit Sprachnachrichten, Stickern, Fotos/Videos, GIFs, Treffen und Goon-Hilfe |
+| `js/hub.js`, `css/hub.css` | GoonHub: Feed, Posten, Markieren, Kategorien, Reaktionen und Kommentare |
+| `js/giphy.js` | GIF-Suche (über den Push-Dienst, der den GIPHY-Schlüssel geheim hält) |
+| `js/media.js`, `js/video.js` | Fotos, GIFs und Videos verkleinern, in Stücken speichern und laden |
 | `js/news.js` | Einträge für „Neues“ |
 | `scripts/cleanup-media.mjs` | Löscht täglich Fotos und Videos, die älter als 4 Wochen sind (`.github/workflows/cleanup.yml`) |
+| `scripts/feedback-admin.mjs` | „Wünsche & Anregungen“ verwalten: verschlüsselter Export, erledigt setzen, Diagnose (`.github/workflows/feedback-admin.yml`) |
 | `firestore.rules` | Sicherheitsregeln der Datenbank |
 | `sw.js`, `manifest.webmanifest` | Installierbare App und Offline-Start |
 
@@ -110,3 +127,20 @@ Der öffentliche VAPID-Schlüssel steht in `js/config.js` und `push-worker/wrang
 Die GitHub Action **„Alte Fotos und Videos löschen (4 Wochen)“** läuft jede Nacht und nutzt dasselbe Secret
 `FIREBASE_SERVICE_ACCOUNT` wie die geplanten Mitteilungen. Ohne das Secret tut sie nichts. Zum Ausprobieren ohne zu löschen:
 `node scripts/cleanup-media.mjs --dry-run`.
+
+## GIF-Suche einrichten (GIPHY)
+
+1. Auf **developers.giphy.com** ein kostenloses Konto anlegen, „Create an App“ → **API** wählen und den API Key kopieren.
+2. In **Cloudflare → Workers & Pages → clevergoon-push → Settings → Variables and Secrets** einen Eintrag anlegen:
+   Typ **Secret**, Name `GIPHY_API_KEY`, Wert = der API Key.
+3. Fertig. Die App fragt beim Start den Push-Dienst (`/gifs?type=status`), ob die Suche eingerichtet ist, und blendet sie
+   erst dann ein. Der Schlüssel steht nirgends im öffentlichen App-Code, und der Dienst beantwortet nur Anfragen der App.
+
+## Wünsche & Anregungen verwalten
+
+Die GitHub Action **„Wünsche & Anregungen verwalten“** (nur von Hand startbar) nutzt `FIREBASE_SERVICE_ACCOUNT`:
+
+- `export` gibt die offenen Meldungen **verschlüsselt** aus (das Repository ist öffentlich), mit einem öffentlichen
+  RSA-Schlüssel als Eingabe. Lesen kann sie nur, wer den passenden privaten Schlüssel hat.
+- `done` stellt Meldungen (ids) auf erledigt und schickt der meldenden Person eine Mitteilung (`VAPID_PRIVATE_KEY`).
+- `diag` prüft die Anmelde-Einstellungen, `gifcheck` die GIF-Suche.
