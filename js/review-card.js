@@ -103,9 +103,5 @@ export async function renderReviewCard(r, { name = '' } = {}) {
     ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = `600 32px ${FONT}`;
     wrap(ctx, tip, W - 2 * P).slice(0, 2).forEach((l, i) => ctx.fillText(l, P, y + 16 + i * 44));
   }
-  // Fuß
-  ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.font = `500 26px ${FONT}`; ctx.textAlign = 'center';
-  ctx.fillText('Erstellt mit CleverGoon', W / 2, H - 56);
-  ctx.textAlign = 'left';
   return await new Promise((res) => c.toBlob(res, 'image/png'));
 }
