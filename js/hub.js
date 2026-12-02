@@ -3,6 +3,7 @@
 // Beiträge werden wie alle Fotos und Videos nach 4 Wochen automatisch gelöscht (scripts/cleanup-media.mjs).
 import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia } from './media.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText } from './video.js';
+import { giphyOn, openGiphy, giphyImg } from './giphy.js';
 
 let C = null; // Verbindung zur App: me(), buddies(), nameFor, avatarFor, ago, toast, store, loadFeed, addPost, deletePost, like, setAdult
 export function initHub(ctx) { C = ctx; }
@@ -373,7 +374,7 @@ function openComments(p, art) {
     <form class="hc-form" novalidate>
       <div class="hc-replying" hidden><span></span><button type="button" data-c="unreply" aria-label="Antwort abbrechen">✕</button></div>
       <div class="hc-gifprev" hidden></div>
-      <div class="hc-row"><label class="hc-gif" aria-label="GIF anhängen" title="GIF anhängen">GIF<input type="file" accept="image/gif" hidden data-c="gif"></label><input name="t" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Kommentieren …"><button type="submit" class="hc-send" aria-label="Senden">➤</button></div>
+      <div class="hc-row">${giphyOn() ? '<button type="button" class="hc-gif" data-c="giphy" aria-label="GIF suchen" title="GIF suchen">GIF</button><input type="file" accept="image/gif" hidden data-c="gif">' : '<label class="hc-gif" aria-label="GIF anhängen" title="GIF anhängen">GIF<input type="file" accept="image/gif" hidden data-c="gif"></label>'}<input name="t" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Kommentieren …"><button type="submit" class="hc-send" aria-label="Senden">➤</button></div>
     </form></div>`;
   hub.appendChild(s);
   const box = $('.hc-list', s), form = $('form', s), input = form.t;
@@ -388,6 +389,7 @@ function openComments(p, art) {
       <div class="hc-main">
         <div class="hc-head"><b>${esc(nameOf(c))}</b><span>${esc(C.ago(c.createdAt))}</span>${p.uid === c.uid ? '<i class="hc-op">Beitrag</i>' : ''}</div>
         ${c.text ? `<div class="hc-text">${esc(c.text)}</div>` : ''}
+        ${c.giphy ? giphyImg(c.giphy, 'hc-gifimg') : ''}
         ${c.gif?.id ? `<img class="hc-gifimg" alt="GIF" data-gif="${esc(c.id)}" src="${esc(cachedURL(c.gif.id) || c.gif.thumb || '')}" style="aspect-ratio:${Number(c.gif.w) || 1}/${Number(c.gif.h) || 1}">` : ''}
         <div class="hc-acts"><button type="button" data-c="reply">Antworten</button><button type="button" data-c="react" class="${myR ? 'on' : ''}" aria-label="Reagieren">${myR || '😈'}</button><span class="hc-rs">${reactSummary(c.reactions, 4)}</span>${canDel ? '<button type="button" data-c="del">Löschen</button>' : ''}</div>
       </div>
@@ -471,10 +473,14 @@ function openComments(p, art) {
       } catch (ex) { console.warn(ex); C.toast('⚠️ Löschen hat nicht geklappt'); }
     }
   });
-  // GIF für den Kommentar auswählen
-  let gifItem = null;
+  // GIF für den Kommentar auswählen (vom Handy oder über die GIPHY-Suche)
+  let gifItem = null, giphy = null;
   const gifPrev = $('.hc-gifprev', s);
-  const clearGif = () => { if (gifItem?.preview) URL.revokeObjectURL(gifItem.preview); gifItem = null; gifPrev.hidden = true; gifPrev.innerHTML = ''; };
+  const clearGif = () => { if (gifItem?.preview) URL.revokeObjectURL(gifItem.preview); gifItem = null; giphy = null; gifPrev.hidden = true; gifPrev.innerHTML = ''; };
+  $('[data-c="giphy"]', s)?.addEventListener('click', () => openGiphy({
+    onPick: (g) => { clearGif(); giphy = g; gifPrev.innerHTML = `${giphyImg(g)}<button type="button" data-c="gifx" aria-label="GIF entfernen">✕</button>`; gifPrev.hidden = false; input.focus({ preventScroll: true }); },
+    own: { label: 'Eigenes GIF vom Handy', onClick: () => $('[data-c="gif"]', s).click() },
+  }));
   $('[data-c="gif"]', s).addEventListener('change', async (e) => {
     const f = e.target.files?.[0]; e.target.value = '';
     if (!f) return;
@@ -490,7 +496,7 @@ function openComments(p, art) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     const text = input.value.trim().slice(0, 500);
-    if ((!text && !gifItem) || sending) return;
+    if ((!text && !gifItem && !giphy) || sending) return;
     sending = true;
     const target = replyTo ? list.find((x) => x.id === replyTo) : null;
     try {
@@ -501,7 +507,7 @@ function openComments(p, art) {
         const m = await uploadMedia(store, gifItem, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), author: me });
         gif = { id: m.id, mime: m.mime, chunks: m.chunks, w: m.w, h: m.h, thumb: m.thumb };
       }
-      await C.addComment(p.id, { uid: me, name: C.myName(), text, replyTo, ...(gif ? { gif } : {}) });
+      await C.addComment(p.id, { uid: me, name: C.myName(), text, replyTo, ...(gif ? { gif } : {}), ...(giphy ? { giphy } : {}) });
       input.value = ''; setReply(null); clearGif();
       setTimeout(() => { if (!replyTo) box.scrollTop = box.scrollHeight; }, 60);
       // Mitteilungen: an die Person, die gepostet hat, und an die, der man antwortet

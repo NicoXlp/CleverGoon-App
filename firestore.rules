@@ -252,9 +252,11 @@ service cloud.firestore {
         allow read: if signedIn() && adult(request.auth.uid) && hubPeer(hubPost().uid);
         allow create: if signedIn() && adult(request.auth.uid) && hubPeer(hubPost().uid)
           && request.resource.data.uid == request.auth.uid
-          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'createdAt', 'replyTo', 'likes', 'reactions', 'gif'])
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'createdAt', 'replyTo', 'likes', 'reactions', 'gif', 'giphy'])
           && request.resource.data.text is string && request.resource.data.text.size() <= 500
-          && (request.resource.data.text.size() > 0 || request.resource.data.get('gif', null) is map)
+          && (request.resource.data.text.size() > 0 || request.resource.data.get('gif', null) is map || request.resource.data.get('giphy', null) is map)
+          && (request.resource.data.get('giphy', null) == null || (request.resource.data.giphy is map
+            && request.resource.data.giphy.url is string && request.resource.data.giphy.url.matches('^https://(media[0-9]*|i)[.]giphy[.]com/.*')))
           && request.resource.data.name is string && request.resource.data.name.size() <= 40
           && (request.resource.data.replyTo == null || request.resource.data.replyTo is string)
           && request.resource.data.likes == {} && request.resource.data.reactions == {};

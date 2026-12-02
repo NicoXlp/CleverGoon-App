@@ -12,6 +12,7 @@ export const NEWS = [
     date: '2026-12-02',
     label: '✨ Neue Funktionen',
     items: [
+      { icon: '🎞️', title: 'GIFs im Privatchat', text: 'Im Privatchat kannst du jetzt GIFs verschicken. Wähle sie einfach wie Fotos aus deinen Bildern aus, sie bleiben dabei animiert.', go: 'buddies', btn: 'Zu den Chats' },
       { icon: '🧊', title: 'Streak auf Eis', text: 'Deine Streak geht nicht mehr verloren. Verpasst du einen Tag, wird sie eingefroren und ist auf Eis, bis du die nächste Goon-Session anlegst. Dann läuft sie genau da weiter, wo sie aufgehört hat. Auf der Startseite und im Profil siehst du, seit wann sie auf Eis ist, und in der Monatsansicht sind die Tage auf Eis blau umrandet.', go: 'profile', btn: 'Zur Statistik' },
     ],
   },

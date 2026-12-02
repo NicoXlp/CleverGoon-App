@@ -3,6 +3,7 @@
 // gedrückt halten), eigene Sticker (automatisch, mit Form oder frei ausschneiden), Fotos und Videos –
 // und die Goon-Hilfe (Einmal-Foto/-Video, das sich nach dem Ansehen sofort löscht).
 // Gespeichert in Firestore: messages, chatChunks (Medien in Stücken), chatAudio, users/{uid}/stickers.
+import { giphyOn, openGiphy, giphyImg } from './giphy.js';
 import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia, forgetMedia, MAX_ITEMS } from './media.js';
 
 let C = null;      // Verbindung zur App (initChat)
@@ -921,6 +922,7 @@ function shortTime(ts) {
 function dmPreview(m) {
   const who = m.author === state.me ? 'Du: ' : '';
   if (m.sticker) return `${who}🌟 Sticker`;
+  if (m.giphy) return `${who}🎞️ GIF`;
   if (m.voice) return `${who}🎤 Sprachnachricht (${fmtDur(m.voice.duration)})`;
   if (m.expired && !m.help) return `${who}${m.expired === 'video' ? '🎬 Video' : '📷 Foto'} (gelöscht)`;
   if (m.media?.length) return `${who}${m.media.every((x) => x.kind === 'video') ? '🎬 Video' : '📷 Foto'}${m.media.length > 1 ? ` (${m.media.length})` : ''}${m.text ? ` · ${snippet(m.text, 40)}` : ''}`;
@@ -951,9 +953,10 @@ function dmMessagesHtml(id, ui = {}) {
     const d = iso(new Date(m.createdAt));
     const sep = d !== day ? `<div class="dm-day">${esc(fmtDay(d))}</div>` : '';
     day = d;
-    const kind = m.sticker ? 'bare sticker' : m.voice ? 'bare' : (m.help || m.meet) ? 'rich help' : m.media?.length ? 'media' : '';
+    const kind = m.sticker ? 'bare sticker' : m.giphy ? 'bare sticker' : m.voice ? 'bare' : (m.help || m.meet) ? 'rich help' : m.media?.length ? 'media' : '';
     const cap = m.text ? `<div class="txt">${richText(m.text)}</div>` : '';
     const body = m.sticker ? `<img class="dm-sticker" alt="Sticker" src="${esc(m.sticker.data)}" style="${stickerBox(m.sticker, 150)}">`
+      : m.giphy ? giphyImg(m.giphy, 'dm-giphy')
       : m.voice ? voiceBody(m)
       : m.help ? helpCard(m)
       : m.meet ? meetCard(m)
@@ -1307,6 +1310,7 @@ function stickerPanel(to, extra = {}, onSent, { hint = '', onPick = null } = {})
   openSheet({
     title: '🌟 Sticker',
     html: `<div class="stk-top"><span class="small muted">${esc(hint || `Antippen zum Senden an ${dn(to)}`)}</span><button type="button" class="link-btn" id="stk-edit" hidden>Bearbeiten</button></div>
+      ${giphyOn() && !onPick ? '<button type="button" class="giphy-open" id="stk-gif">🔍 GIF suchen <small>GIPHY</small></button>' : ''}
       <div class="stk-grid" id="stk-grid"></div>`,
     onClose: () => stickerListeners.delete(draw),
     onMount: (api) => {
@@ -1356,6 +1360,10 @@ function stickerPanel(to, extra = {}, onSent, { hint = '', onPick = null } = {})
       let lastW = grid.clientWidth;
       try { new ResizeObserver(() => { if (Math.abs(grid.clientWidth - lastW) > 2) { lastW = grid.clientWidth; draw(); } }).observe(grid); } catch { /* ältere Browser */ }
       editBtn.onclick = () => { editing = !editing; draw(); };
+      $('#stk-gif', api.el)?.addEventListener('click', () => {
+        api.close();
+        openGiphy({ onPick: (g) => { sendDm(to, { giphy: g, ...extra }, { pushBody: '🎞️ GIF' }); onSent?.(); } });
+      });
       grid.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-stk]');
         if (!b) return;

@@ -731,7 +731,7 @@ export function watchHubComments(pid, cb) {
 export async function addHubComment(pid, c) {
   await ready;
   const ref = fs.doc(hubCommentsCol(pid));
-  const data = { uid: c.uid, name: c.name || '', text: c.text || '', replyTo: c.replyTo || null, ...(c.gif ? { gif: c.gif } : {}), createdAt: Date.now(), likes: {}, reactions: {} };
+  const data = { uid: c.uid, name: c.name || '', text: c.text || '', replyTo: c.replyTo || null, ...(c.gif ? { gif: c.gif } : {}), ...(c.giphy ? { giphy: c.giphy } : {}), createdAt: Date.now(), likes: {}, reactions: {} };
   const b = fs.writeBatch(db);
   b.set(ref, data);
   b.update(fs.doc(db, 'hub', pid), { nComments: fs.increment(1) });

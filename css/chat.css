@@ -691,3 +691,10 @@ html.kb-open .dm-sheet.vt-wrap { padding-bottom: 6px; }
   .vt-wrap .dm-help-btn { font-size: 16px; }
   .vt-wrap .dm-help-card { min-width: 0; }
 }
+/* GIFs von GIPHY im Chat */
+.vt-wrap .dm-giphy { display: block; width: min(220px, 62vw); height: auto; border-radius: 14px; background: var(--fill); }
+.vt-wrap .giphy-open {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 0 0 12px; padding: 11px 14px;
+  border: 0; border-radius: 14px; background: var(--fill); color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
+}
+.vt-wrap .giphy-open small { font-size: 10px; font-weight: 800; letter-spacing: .08em; color: var(--text-3); }
