@@ -1,0 +1,136 @@
+// Monats- und Jahresrückblicke mit Bilanz.
+// Ein Rückblick gibt es ab dem letzten Tag des Zeitraums (Monatsletzter bzw. 31.12.).
+// Reine Berechnung ohne Firebase und ohne Seite, damit sie sich mit Testdaten prüfen lässt.
+import { addDays, daysBetween } from './logic.js';
+
+const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const NEGATIVE = ['😶 Leer', '😔 Schlechtes Gewissen', '😤 Nicht befriedigt'];
+
+const pad = (n) => String(n).padStart(2, '0');
+const lastDayOfMonth = (y, m) => new Date(y, m, 0).getDate(); // m = 1…12
+
+/** Zeitraum aus Schlüssel: '2026-11' (Monat) oder '2026' (Jahr) */
+export function period(key) {
+  if (/^\d{4}-\d{2}$/.test(key)) {
+    const [y, m] = key.split('-').map(Number);
+    return { kind: 'month', key, y, m, start: `${key}-01`, end: `${key}-${pad(lastDayOfMonth(y, m))}`, label: `${MONTHS[m - 1]} ${y}`, short: MONTHS[m - 1] };
+  }
+  const y = Number(key);
+  return { kind: 'year', key: String(y), y, start: `${y}-01-01`, end: `${y}-12-31`, label: `Jahr ${y}`, short: String(y) };
+}
+const prevKey = (p) => (p.kind === 'year' ? String(p.y - 1) : p.m === 1 ? `${p.y - 1}-12` : `${p.y}-${pad(p.m - 1)}`);
+
+/** Welche Rückblicke gibt es schon? Ab dem Monat bzw. Jahr der ersten Goon-Session bis heute, neueste zuerst. */
+export function availableReviews(firstDay, today) {
+  if (!firstDay || firstDay > today) return { years: [], months: [] };
+  const months = [], years = [];
+  let [y, m] = firstDay.split('-').map(Number);
+  for (;;) {
+    const p = period(`${y}-${pad(m)}`);
+    if (p.end > today) break; // erst ab dem Monatsletzten
+    months.push(p.key);
+    if (++m > 12) { m = 1; y++; }
+  }
+  const fy = Number(firstDay.slice(0, 4));
+  for (let yy = fy; `${yy}-12-31` <= today; yy++) years.push(String(yy));
+  return { years: years.reverse(), months: months.reverse() };
+}
+
+/** Der neueste Rückblick, der heute fertig wird bzw. gerade fertig ist (für die Meldung zum Monatsende) */
+export function dueReview(firstDay, today) {
+  const a = availableReviews(firstDay, today);
+  if (a.years[0] && `${a.years[0]}-12-31` === today) return a.years[0];
+  return a.months[0] || null;
+}
+
+const tally = (list) => { const n = {}; list.forEach((x) => { if (x) n[x] = (n[x] || 0) + 1; }); return Object.entries(n).sort((a, b) => b[1] - a[1]); };
+const runs = (days, from, to, active) => {
+  let best = 0, cur = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) { if (active(d)) { cur++; best = Math.max(best, cur); } else cur = 0; }
+  return best;
+};
+const dayPart = (h) => (h < 6 ? '🌙 Nachts' : h < 12 ? '🌅 Morgens' : h < 18 ? '☀️ Nachmittags' : '🌆 Abends');
+
+/**
+ * Rückblick berechnen.
+ * goons = [{ day, at, details? }], horny = [{ day, at }], prevGoons = Einträge des Zeitraums davor (zum Vergleich)
+ * firstDay = Tag der allerersten Goon-Session (Tage davor zählen nicht als Pause)
+ */
+export function computeReview(key, goons, horny = [], { today, firstDay = null, prevGoons = null } = {}) {
+  const p = period(key);
+  const inP = (d) => d >= p.start && d <= p.end;
+  const g = goons.filter((x) => inP(x.day));
+  const h = horny.filter((x) => inP(x.day));
+  const from = firstDay && firstDay > p.start ? firstDay : p.start;
+  const to = today && today < p.end ? today : p.end;
+  const days = from <= to ? daysBetween(from, to) + 1 : 0;
+  const perDay = {};
+  g.forEach((x) => { perDay[x.day] = (perDay[x.day] || 0) + 1; });
+  const activeDays = Object.keys(perDay).length;
+  const multiDays = Object.values(perDay).filter((n) => n > 1).length;
+  const maxDay = Object.entries(perDay).sort((a, b) => b[1] - a[1])[0] || null;
+  const total = g.length;
+  const perWeek = days ? (total / days) * 7 : 0;
+  const det = g.map((x) => x.details || {});
+  const feelings = tally(det.map((d) => d.feeling));
+  const triggers = tally(det.map((d) => d.trigger));
+  const withFeeling = det.filter((d) => d.feeling).length;
+  const negative = det.filter((d) => NEGATIVE.includes(d.feeling)).length;
+  const orgasmKnown = det.filter((d) => d.orgasm === true || d.orgasm === false).length;
+  const orgasms = det.filter((d) => d.orgasm === true).length;
+  const weekday = tally(g.map((x) => WEEKDAYS[new Date(x.at || `${x.day}T12:00:00`).getDay()]))[0] || null;
+  const part = tally(g.filter((x) => x.at).map((x) => dayPart(new Date(x.at).getHours())))[0] || null;
+  const prevTotal = prevGoons ? prevGoons.filter((x) => { const q = period(prevKey(p)); return x.day >= q.start && x.day <= q.end; }).length : null;
+  // Monate im Jahr (für das Balkendiagramm)
+  const byMonth = p.kind === 'year' ? Array.from({ length: 12 }, (_, i) => g.filter((x) => Number(x.day.slice(5, 7)) === i + 1).length) : null;
+
+  const r = {
+    key: p.key, kind: p.kind, label: p.label, short: p.short, start: p.start, end: p.end,
+    days, total, activeDays, pauseDays: Math.max(0, days - activeDays), multiDays, maxDay,
+    perWeek: Math.round(perWeek * 10) / 10, perDayAvg: days ? Math.round((total / days) * 100) / 100 : 0,
+    bestStreak: days ? runs(perDay, from, to, (d) => !!perDay[d]) : 0,
+    bestPause: days ? runs(perDay, from, to, (d) => !perDay[d]) : 0,
+    horny: h.length,
+    topFeeling: feelings[0] || null, topTrigger: triggers[0] || null,
+    negativeShare: withFeeling ? negative / withFeeling : null,
+    orgasmShare: orgasmKnown ? orgasms / orgasmKnown : null,
+    topWeekday: weekday, topPart: part, prevTotal, byMonth,
+  };
+  r.verdict = verdict(r);
+  return r;
+}
+
+/**
+ * Bilanz: Es gibt keine feste Grenze, ab der Selbstbefriedigung ungesund ist – entscheidend ist, ob sie einem guttut.
+ * Als Richtwert: bis etwa einmal am Tag im Schnitt und selten mehrmals täglich gilt als gesunder Rahmen.
+ */
+export function verdict(r) {
+  if (!r.days) return { level: 'none', icon: '📭', title: 'Noch keine Daten', text: 'In diesem Zeitraum gibt es noch nichts auszuwerten.', tips: [] };
+  const multiShare = r.days ? r.multiDays / r.days : 0;
+  let level = 'green';
+  if (r.perWeek > 14 || multiShare > 0.35) level = 'red';
+  else if (r.perWeek > 7 || multiShare > 0.15) level = 'yellow';
+  if (level === 'green' && r.negativeShare !== null && r.negativeShare >= 0.5 && r.total >= 4) level = 'yellow';
+  const per = r.perWeek.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+  const base = {
+    green: { icon: '🟢', title: 'Im gesunden Rahmen', text: `Im Schnitt ${per}× pro Woche. Das ist ein entspanntes Maß, weiter so.` },
+    yellow: { icon: '🟡', title: 'Eher viel', text: `Im Schnitt ${per}× pro Woche. Das ist mehr als üblich. Achte darauf, ob es dir wirklich guttut, und gönn dir ruhig öfter eine Pause.` },
+    red: { icon: '🔴', title: 'Zu viel', text: `Im Schnitt ${per}× pro Woche. Das ist deutlich zu viel. Nimm dir bewusst Pausen vor, zum Beispiel mit einem Pausen-Ziel, und schau unter Profil › Hilfe & Infos, wo es Unterstützung gibt.` },
+  }[level];
+  const tips = [];
+  if (r.bestPause >= 3) tips.push(`🌿 Deine längste Pause waren ${r.bestPause} Tage, darauf kannst du stolz sein.`);
+  if (r.horny) tips.push(`💪 ${r.horny}× warst du horny und bist trotzdem stark geblieben.`);
+  if (r.multiDays) tips.push(`📌 An ${r.multiDays} ${r.multiDays === 1 ? 'Tag' : 'Tagen'} hattest du mehr als eine Goon-Session.`);
+  if (r.negativeShare !== null && r.negativeShare >= 0.5 && r.total >= 4) tips.push('🪞 Danach hast du dich oft leer oder schlecht gefühlt. Nimm das als Signal ernst.');
+  if (r.topTrigger && ['🥱 Langeweile', '😰 Stress', '⏰ Gewohnheit', '🫠 Einsamkeit'].includes(r.topTrigger[0])) tips.push(`🎯 Häufigster Auslöser war ${r.topTrigger[0]}. Überleg dir, was du stattdessen tun kannst.`);
+  if (r.prevTotal !== null && r.prevTotal > 0) {
+    const diff = r.total - r.prevTotal;
+    if (diff < 0) tips.push(`📉 ${-diff} weniger als im ${r.kind === 'year' ? 'Vorjahr' : 'Vormonat'}. Stark!`);
+    else if (diff > 0) tips.push(`📈 ${diff} mehr als im ${r.kind === 'year' ? 'Vorjahr' : 'Vormonat'}.`);
+  }
+  return { level, ...base, tips };
+}
+
+/** Zeitraum als lesbare Zeitspanne für Meldungen */
+export const reviewTitle = (key) => (period(key).kind === 'year' ? `🎆 Dein Jahresrückblick ${key}` : `📊 Dein Monatsrückblick ${period(key).label}`);

@@ -1260,3 +1260,33 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
   .facts.n3 .fact .fl { font-size: 9.5px; letter-spacing: 0; }
   .facts.n3 .fact .fv { font-size: 10.5px; }
 }
+
+/* Rückblicke */
+.rv-group { display: grid; gap: 6px; margin-bottom: 12px; }
+.rv-h { font-size: 13px; font-weight: 700; color: var(--text-2); padding: 0 4px; }
+.rv-item { width: 100%; text-align: left; border: 0; background: none; font: inherit; color: inherit; }
+.rv-ico { font-size: 22px; width: 32px; text-align: center; flex: none; }
+.rv-dot { font-size: 16px; flex: none; }
+.dlg.review { display: grid; gap: 12px; }
+.rv-loading { display: grid; justify-items: center; gap: 10px; padding: 40px 0; }
+.rv-head h3 { margin: 2px 0 0; }
+.rv-verdict { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 18px; background: var(--fill); }
+.rv-verdict b { font-size: 17px; }
+.rv-verdict p { margin: 4px 0 0; font-size: 14px; line-height: 1.4; color: var(--text-2); }
+.rv-vico { font-size: 30px; line-height: 1; }
+.rv-verdict.lv-green { background: color-mix(in srgb, #2fb350 18%, var(--fill)); }
+.rv-verdict.lv-yellow { background: color-mix(in srgb, #f2b705 20%, var(--fill)); }
+.rv-verdict.lv-red { background: color-mix(in srgb, #ff3b30 18%, var(--fill)); }
+.rv-tips { margin: 0; padding: 0 4px; list-style: none; display: grid; gap: 6px; font-size: 14px; line-height: 1.4; }
+.rv-stats { margin: 0; }
+.rv-chart { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; align-items: end; height: 130px; padding: 10px 8px 6px; border-radius: 16px; background: var(--fill); }
+.rv-bar { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; height: 100%; gap: 3px; min-width: 0; }
+.rv-bar i { align-self: end; width: 70%; min-height: 2px; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--accent) 75%, transparent); }
+.rv-bar .n { font-size: 10px; font-weight: 700; color: var(--text-2); min-height: 12px; }
+.rv-bar .m { font-size: 10px; color: var(--text-3); }
+.rv-facts { display: grid; gap: 0; padding: 4px 14px; }
+.rv-fact { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--sep); font-size: 14px; }
+.rv-fact:last-child { border-bottom: 0; }
+.rv-fact span { color: var(--text-2); }
+.rv-fact b { text-align: right; }
+.rv-note { margin: 0; text-align: center; }

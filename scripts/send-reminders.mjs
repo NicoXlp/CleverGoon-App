@@ -36,6 +36,8 @@ const newsRef = db.doc('meta/news');
 const nSnap = await newsRef.get();
 const remSnap = await db.collection('streakReminders').get();
 const reminded = Object.fromEntries(remSnap.docs.map((d) => [d.id, d.data().day]));
+const revSnap = await db.collection('reviewReminders').get();
+const reviewed = Object.fromEntries(revSnap.docs.map((d) => [d.id, d.data().month]));
 
 const result = await runReminders({
   subs,
@@ -44,9 +46,11 @@ const result = await runReminders({
   setAnnounced: (ids) => newsRef.set({ announced: ids, at: Date.now() }),
   reminded,
   setReminded: (uid, day) => db.doc(`streakReminders/${uid}`).set({ day, at: Date.now() }),
+  reviewed,
+  setReviewed: (uid, month) => db.doc(`reviewReminders/${uid}`).set({ month, at: Date.now() }),
   send: (sub, payload) => sendPush({ endpoint: sub.endpoint, keys: sub.keys }, payload, vapid, { ttl: 4 * 3600 }),
   removeSub: (sub) => sub.ref.delete(),
 }, { news: NEWS, test: TEST, dry: DRY, log: console.log });
 
-console.log(`Abos: ${subs.length} · Neues: ${result.news} (${result.freshNews.join(', ') || 'keine neuen Meldungen'}) · Streak-Erinnerungen: ${result.streak} · Test: ${result.test} · entfernt: ${result.removed} · fehlgeschlagen: ${result.failed}`);
+console.log(`Abos: ${subs.length} · Neues: ${result.news} (${result.freshNews.join(', ') || 'keine neuen Meldungen'}) · Streak-Erinnerungen: ${result.streak} · Rückblicke: ${result.review} · Test: ${result.test} · entfernt: ${result.removed} · fehlgeschlagen: ${result.failed}`);
 process.exit(0);

@@ -90,3 +90,33 @@ test('Probelauf und Test-Mitteilung ändern nichts', async () => {
   await runReminders(io2, { news, now: AT_2205, test: true });
   assert.equal(io2.sent.length, 1); assert.equal(io2.sent[0].tag, 'push-test'); assert.deepEqual(io2.setR, {});
 });
+
+test('Rückblick-Mitteilung: am Monatsletzten ab 20 Uhr, einmal pro Monat, am 31.12. mit Jahresrückblick', async () => {
+  const { reviewDue, reviewPushText } = await import('../js/push-logic.js');
+  assert.equal(reviewDue({ day: '2026-11-30', hour: 20 }), '2026-11');
+  assert.equal(reviewDue({ day: '2026-11-30', hour: 19 }), null); // zu früh
+  assert.equal(reviewDue({ day: '2026-11-29', hour: 21 }), null); // nicht der Monatsletzte
+  assert.equal(reviewDue({ day: '2026-11-30', hour: 22 }, '2026-11'), null); // schon verschickt
+  assert.equal(reviewDue({ day: '2028-02-29', hour: 20 }), '2028-02'); // Schaltjahr
+  assert.match(reviewPushText('2026-12').title, /Jahresrückblick 2026/);
+  assert.equal(reviewPushText('2026-12').tab, 'review:2026');
+  assert.equal(reviewPushText('2026-11').tab, 'review:2026-11');
+});
+
+test('Ablauf: Rückblick-Mitteilung an alle Geräte einer Person, nur einmal, Einstellung wird beachtet', async () => {
+  const { runReminders } = await import('../scripts/reminders-core.mjs');
+  const sent = []; const saved = {};
+  const sub = (uid, extra = {}) => ({ uid, id: uid + Math.random(), endpoint: 'https://x/' + uid, keys: { p256dh: 'a', auth: 'b' }, tz: 'Europe/Berlin', ...extra });
+  const io = {
+    subs: [sub('nico'), sub('nico'), sub('lea', { prefs: { review: false } }), sub('neu')],
+    getStats: async (uid) => (uid === 'neu' ? null : { current: 1, lastDay: '2026-11-30' }),
+    announced: [], setAnnounced: () => {}, reminded: {}, setReminded: () => {},
+    reviewed: {}, setReviewed: (uid, k) => { saved[uid] = k; },
+    send: async (s, p) => { sent.push([s.uid, p.tag]); return { ok: true }; }, removeSub: () => {},
+  };
+  const at2030 = new Date('2026-11-30T19:30:00Z').getTime(); // 20:30 in Berlin
+  const res = await runReminders(io, { news: [], now: at2030 });
+  assert.equal(res.review, 2);
+  assert.deepEqual(sent.filter((x) => x[1] === 'review-2026-11').map((x) => x[0]), ['nico', 'nico']);
+  assert.deepEqual(saved, { nico: '2026-11' });
+});

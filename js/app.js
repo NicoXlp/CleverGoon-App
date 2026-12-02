@@ -10,6 +10,7 @@ import { NEWS } from './news.js';
 import { initChat, stopChat, syncMembers, openChat, openChatList, unreadCount } from './chat.js';
 import { initHub, openHub, closeHub } from './hub.js';
 import { initGiphy } from './giphy.js';
+import { availableReviews, dueReview, computeReview, period } from './review.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText, VIDEO_MAX_SEC } from './video.js';
 import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, streakIce, validUsername, livePause, longestPause } from './logic.js';
 
@@ -610,7 +611,7 @@ function startData() {
   refreshPush();
   unsubs.push(
     db.watchPrivate(uid, (d) => { S.priv = d || {}; render(); }),
-    db.watchMyGoons(uid, (g) => { S.goons = g; render(); }),
+    db.watchMyGoons(uid, (g) => { S.goons = g; render(); maybeShowReview(); }),
     db.watchFriendships(uid, (f) => { S.friendships = f; syncProfiles(); render(); }),
     db.watchGoals(uid, (g) => { S.goals = g; syncProfiles(); checkCelebrations(); render(); }),
     db.watchFeedback(uid, fbIsOwner(), (f) => { S.feedback = f; render(); }),
@@ -1534,7 +1535,7 @@ const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.p
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const pushOn = () => LS.get('pushOn', false) && pushSupported() && Notification.permission === 'granted';
 /** Welche Mitteilungen dieses Gerät bekommen möchte (wie im Vermietertagebuch einzeln abschaltbar) */
-const pushPrefs = () => ({ buddies: true, news: true, streak: true, dm: true, ...LS.get('pushPrefs', {}) });
+const pushPrefs = () => ({ buddies: true, news: true, streak: true, dm: true, review: true, ...LS.get('pushPrefs', {}) });
 function b64uToBytes(s) {
   const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
   return Uint8Array.from(b, (c) => c.charCodeAt(0));
@@ -1736,6 +1737,7 @@ function openPending(tab = pendingOpen) {
   if (!S.me || !dataStarted) { pendingOpen = tab; return; }
   pendingOpen = null;
   if (tab.startsWith('chat:')) { const id = tab.slice(5); if (acceptedBuddies().includes(id)) { closeDialog(); openChat(id); } }
+  else if (tab.startsWith('review:')) { switchTab('profile'); setTimeout(() => openReview(tab.slice(7)), 250); }
   else if (['home', 'buddies', 'goals', 'profile'].includes(tab)) switchTab(tab);
 }
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open') openPending(e.data.tab); });
@@ -2445,6 +2447,92 @@ function iceDaysTotal(days, today = dayKey()) {
   const span = daysBetween(u[0], today); // Tage vom ersten Eintrag bis gestern
   return Math.max(0, span - u.filter((d) => d < today).length);
 }
+// ── Rückblicke (Monat und Jahr) mit Bilanz ──
+const firstGoonDay = () => (S.goons.length ? S.goons[S.goons.length - 1].day : null);
+const fmtDayLong = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }); };
+function reviewsSection(today) {
+  const a = availableReviews(firstGoonDay(), today);
+  const complete = S.goons.length < 400; // sonst sind ältere Einträge nicht geladen → Bilanz erst beim Öffnen
+  const item = (k) => {
+    const p = period(k);
+    const r = complete || p.start >= firstGoonDay() ? computeReview(k, S.goons, S.horny, { today, firstDay: firstGoonDay() }) : null;
+    return `<button type="button" class="item tap rv-item" data-review="${k}"><span class="rv-ico">${p.kind === 'year' ? '🎆' : '🗓️'}</span>
+      <div class="grow"><div class="name">${esc(p.kind === 'year' ? `Jahresrückblick ${p.y}` : p.label)}</div>${r ? `<div class="sub">${plural(r.total, 'Goon-Session', 'Goon-Sessions')} · ${esc(r.verdict.title)}</div>` : ''}</div>
+      ${r ? `<span class="rv-dot">${r.verdict.icon}</span>` : ''}<span class="chev">›</span></button>`;
+  };
+  const y = today.slice(0, 4), m = today.slice(0, 7);
+  return `<h2 class="section-title">📊 Rückblicke</h2>
+    <div class="rv-group"><div class="rv-h">🎆 Jahresrückblicke</div>
+      <section class="card list">${a.years.length ? a.years.map(item).join('') : `<div class="empty small">Dein Jahresrückblick ${y} kommt am 31. Dezember.</div>`}</section></div>
+    <div class="rv-group"><div class="rv-h">🗓️ Monatsrückblicke</div>
+      <section class="card list">${a.months.length ? a.months.map(item).join('') : `<div class="empty small">Dein erster Monatsrückblick kommt am ${esc(fmtDayLong(period(m).end))}.</div>`}</section></div>`;
+}
+/** Zum Monatsende (bzw. 31.12.) den neuen Rückblick einmal von selbst zeigen */
+let reviewChecked = false;
+function maybeShowReview() {
+  if (reviewChecked || !S.goons.length) return;
+  reviewChecked = true;
+  const today = dayKey();
+  const key = dueReview(firstGoonDay(), today);
+  if (!key || daysBetween(period(key).end, today) > 7) return;
+  const seen = LS.get('reviewSeen', []);
+  if (seen.includes(key)) return;
+  setTimeout(() => {
+    if ($dialog.open || document.querySelector('.hub, .vt-wrap')) return;
+    LS.set('reviewSeen', [...seen, key].slice(-40));
+    openReview(key, { fresh: true });
+  }, 1800);
+}
+async function openReview(key, { fresh = false } = {}) {
+  const p = period(key);
+  if (!/^\d{4}(-\d{2})?$/.test(key)) return;
+  closeDialog();
+  $dialog.innerHTML = `<div class="dlg review"><div class="rv-loading"><div class="spinner"></div><p class="muted">Rückblick wird erstellt …</p></div></div>`;
+  $dialog.onclose = null;
+  openDialog();
+  const today = dayKey();
+  const prev = period(p.kind === 'year' ? String(p.y - 1) : (p.m === 1 ? `${p.y - 1}-12` : `${p.y}-${String(p.m - 1).padStart(2, '0')}`));
+  let data;
+  try { data = await db.loadMyRange(S.user.uid, prev.start, p.end); } catch (e) { console.warn('Rückblick', e); data = { goons: S.goons, horny: S.horny }; }
+  if (!$dialog.open || !$('.dlg.review', $dialog)) return;
+  const first = [firstGoonDay(), ...data.goons.map((g) => g.day)].filter(Boolean).sort()[0] || null;
+  const r = computeReview(key, data.goons, data.horny, { today, firstDay: first, prevGoons: data.goons });
+  $dialog.innerHTML = reviewHtml(r, fresh);
+  $('#rvClose', $dialog).onclick = () => closeDialog();
+}
+function reviewHtml(r, fresh) {
+  const v = r.verdict, year = r.kind === 'year';
+  const num = (n) => Number(n || 0).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+  const pct = (x) => (x === null ? '–' : `${Math.round(x * 100)} %`);
+  const stats = [
+    ['💦', num(r.total), 'Goon-Sessions'], ['📊', num(r.perWeek), 'pro Woche im Schnitt'],
+    ['📅', num(r.activeDays), 'Tage mit Session'], ['🌿', num(r.pauseDays), 'Tage ohne Session'],
+    ['🔥', num(r.bestStreak), 'Tage längste Serie'], ['🌱', num(r.bestPause), 'Tage längste Pause'],
+    ['💪', num(r.horny), 'horny, aber stark geblieben'], ['📌', r.maxDay ? `${r.maxDay[1]}×` : '–', r.maxDay ? `Rekord am ${fmtDayLong(r.maxDay[0]).replace(/ \d{4}$/, '')}` : 'Rekord an einem Tag'],
+  ];
+  const facts = [
+    r.topFeeling && ['Häufigstes Gefühl danach', `${r.topFeeling[0]} (${r.topFeeling[1]}×)`],
+    r.topTrigger && ['Häufigster Auslöser', `${r.topTrigger[0]} (${r.topTrigger[1]}×)`],
+    r.orgasmShare !== null && ['Mit Orgasmus', pct(r.orgasmShare)],
+    r.topWeekday && ['Häufigster Wochentag', r.topWeekday[0]],
+    r.topPart && ['Häufigste Tageszeit', r.topPart[0]],
+    r.prevTotal !== null && [year ? 'Im Vorjahr' : 'Im Vormonat', plural(r.prevTotal, 'Goon-Session', 'Goon-Sessions')],
+  ].filter(Boolean);
+  const maxM = year ? Math.max(1, ...r.byMonth) : 1;
+  const MON = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+  return `<div class="dlg review">
+    <div class="rv-head"><span class="eyebrow">${year ? '🎆 Jahresrückblick' : '🗓️ Monatsrückblick'}</span><h3>${esc(year ? `Dein Jahr ${r.key.slice(0, 4)}` : r.label)}</h3>
+      ${fresh ? '<p class="small muted">Neu für dich. Du findest jeden Rückblick später im Profil unter „Rückblicke“.</p>' : ''}</div>
+    <div class="rv-verdict lv-${v.level}"><span class="rv-vico">${v.icon}</span><div><b>${esc(v.title)}</b><p>${esc(v.text)}</p></div></div>
+    ${v.tips.length ? `<ul class="rv-tips">${v.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    <div class="stats rv-stats">${stats.map(([i, n, l]) => `<div class="card stat"><b>${i} ${esc(String(n))}</b><span>${esc(l)}</span></div>`).join('')}</div>
+    ${year ? `<div class="rv-chart" aria-label="Goon-Sessions pro Monat">${r.byMonth.map((n, i) => `<div class="rv-bar"><span class="n">${n || ''}</span><i style="height:${Math.round((n / maxM) * 100)}%"></i><span class="m">${MON[i]}</span></div>`).join('')}</div>` : ''}
+    ${facts.length ? `<div class="card rv-facts">${facts.map(([l, x]) => `<div class="rv-fact"><span>${esc(l)}</span><b>${esc(x)}</b></div>`).join('')}</div>` : ''}
+    <p class="small muted rv-note">Es gibt keine feste Grenze, ab der Goonen ungesund ist. Entscheidend ist, ob es dir guttut. Die Bilanz ist ein Richtwert.</p>
+    <div class="actions"><button type="button" class="btn" id="rvClose">Schließen</button></div>
+  </div>`;
+}
+
 const shiftMonth = (m, by) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + by, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 function openDaySessions(day) {
   const list = S.goons.filter((g) => g.day === day);
@@ -2596,6 +2684,8 @@ function viewProfile() {
     </section>
     <section class="card stack"><div class="row between"><b>Verlauf</b><span class="muted small">${plural(activeDays, 'aktiver Tag', 'aktive Tage')}</span></div><div class="heat">${cells}</div>${monthCal(perDay, today)}</section>
 
+    ${reviewsSection(today)}
+
     <h2 class="section-title">Letzte Goon-Sessions</h2>
     <section class="card list">
       ${S.goons.slice(0, 8).map((g) => `<div class="item tap" data-sess="${g.id}"><div class="grow"><div class="name">${whenLabel(g.at)}</div>
@@ -2622,6 +2712,7 @@ function viewProfile() {
       ${toggle('ppBuddies', '💦 Goon-Sessions deiner Buddys', pushPrefs().buddies)}
       ${toggle('ppStreak', '🔥 Streak-Erinnerung um 22 Uhr', pushPrefs().streak)}
       ${toggle('ppDm', '💬 Privatnachrichten', pushPrefs().dm)}
+      ${toggle('ppReview', '📊 Rückblicke zum Monatsende', pushPrefs().review)}
       ${toggle('ppNews', '✨ Neues in CleverGoon', pushPrefs().news)}
     </div>` : ''}
     <p class="small muted" style="margin:-6px 6px 0">${isIos() && !isStandalone() ? 'Auf dem iPhone gehen Mitteilungen nur, wenn CleverGoon auf dem Home-Bildschirm liegt (Safari → Teilen → „Zum Home-Bildschirm“).' : 'Private Angaben und Fotos stehen nie in einer Mitteilung – deine Buddys erfahren nur, was du öffentlich stellst.'}</p>
@@ -2650,6 +2741,7 @@ function viewProfile() {
 
 bind.profile = () => {
   $('#editProfile').onclick = openProfileDialog;
+  $$('[data-review]', $app).forEach((el) => { el.onclick = () => openReview(el.dataset.review); });
   $$('[data-help]', $app).forEach((el) => el.onclick = () => openHelp(el.dataset.help));
   $('#shareApp')?.addEventListener('click', shareApp);
   $('#copyApp')?.addEventListener('click', copyAppLink);
@@ -2669,7 +2761,7 @@ bind.profile = () => {
     t.disabled = false; lastHtml = ''; render();
   };
   // Einzelne Mitteilungsarten: Einstellung merken und am Abo dieses Geräts speichern
-  for (const [id, key] of [['ppBuddies', 'buddies'], ['ppStreak', 'streak'], ['ppDm', 'dm'], ['ppNews', 'news']]) {
+  for (const [id, key] of [['ppBuddies', 'buddies'], ['ppStreak', 'streak'], ['ppDm', 'dm'], ['ppReview', 'review'], ['ppNews', 'news']]) {
     const el = $('#' + id); if (!el) continue;
     el.onchange = async () => {
       LS.set('pushPrefs', { ...pushPrefs(), [key]: el.checked });

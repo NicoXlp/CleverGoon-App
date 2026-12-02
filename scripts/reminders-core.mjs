@@ -1,6 +1,6 @@
 // Ablauf der geplanten Mitteilungen – unabhängig von Firebase, damit er sich mit Testdaten prüfen lässt.
 // Die echte Anbindung (Firestore, Versand) steckt in scripts/send-reminders.mjs.
-import { localNow, streakReminderDue, streakReminderText, freshNews, newsPushText, pushPrefs } from '../js/push-logic.js';
+import { localNow, streakReminderDue, streakReminderText, freshNews, newsPushText, pushPrefs, reviewDue, reviewPushText } from '../js/push-logic.js';
 
 /**
  * io = {
@@ -14,7 +14,8 @@ import { localNow, streakReminderDue, streakReminderText, freshNews, newsPushTex
  */
 export async function runReminders(io, { news, now = Date.now(), test = false, dry = false, log = () => {} }) {
   const fresh = test ? [] : freshNews(news, io.announced);
-  const sent = { news: 0, streak: 0, test: 0, removed: 0, failed: 0 };
+  const sent = { news: 0, streak: 0, review: 0, test: 0, removed: 0, failed: 0 };
+  const reviewNow = new Map(); // uid → Monat, für den jetzt die Rückblick-Mitteilung geht (alle Geräte der Person)
   const remindNow = new Map(); // uid → Tag, an dem jetzt erinnert wird (alle Geräte der Person)
   const statsCache = new Map();
   const stats = async (uid) => { if (!statsCache.has(uid)) statsCache.set(uid, await io.getStats(uid)); return statsCache.get(uid); };
@@ -46,10 +47,20 @@ export async function runReminders(io, { news, now = Date.now(), test = false, d
         await deliver(sub, streakReminderText(st), 'streak');
       }
     }
+    if (prefs.review && io.reviewed) {
+      const local = localNow(sub.tz, now);
+      const key = reviewNow.get(sub.uid) || reviewDue(local, io.reviewed[sub.uid]);
+      // nur, wer CleverGoon schon nutzt (es gibt mindestens eine Goon-Session)
+      if (key && (reviewNow.has(sub.uid) || (await stats(sub.uid))?.lastDay)) {
+        reviewNow.set(sub.uid, key);
+        await deliver(sub, reviewPushText(key), 'review');
+      }
+    }
   }
   if (!dry && !test) {
     if (fresh.length || !Array.isArray(io.announced)) await io.setAnnounced(news.map((n) => n.id));
     for (const [uid, day] of remindNow) await io.setReminded(uid, day);
+    for (const [uid, key] of reviewNow) await io.setReviewed?.(uid, key);
   }
   return { ...sent, freshNews: fresh.map((n) => n.id) };
 }

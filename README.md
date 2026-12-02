@@ -31,6 +31,9 @@ CleverGoon ist eine kleine Web-App für dich und deine Freunde:
   - Pflicht-Kategorie 🏳️‍🌈 Gay, 💜 Bi oder ❤️ Hetero. Der Feed filtert passend zur eigenen Sexualität (umstellbar), damit z. B. eine schwule Person keinen Hetero-Content bekommt.
   - Tags zum Inhalt (Solo Gooning, Sexstellungen, zu zweit), Herzen per Doppeltippen, Reaktionen mit versauten Emojis, Kommentare mit Antworten, Likes, Reaktionen und GIFs.
 - **🆘 Goon-Hilfe:** Im Privatchat kann man über den SOS-Knopf bei einem Buddy Goon-Hilfe anfragen. Der Buddy kann ein Dickpic oder ein Goon-Video schicken oder die Anfrage ablehnen. Goon-Hilfe lässt sich nur ein einziges Mal ansehen und wird sofort nach dem Schließen gelöscht (ohne Vorschaubild, nicht speicherbar). Bildschirmfotos lassen sich technisch allerdings nicht verhindern.
+- **📊 Monats- und Jahresrückblicke:** Am letzten Tag jedes Monats gibt es einen Monatsrückblick, am 31.12. zusätzlich den Jahresrückblick (beim nächsten Öffnen einmal von selbst und ab 20 Uhr als Mitteilung, abschaltbar unter Profil → Mitteilungen). Er fasst alle Zahlen des Zeitraums zusammen: Goon-Sessions, Schnitt pro Woche, Tage mit und ohne Session, längste Serie und Pause, Horny-Momente, Rekord an einem Tag, häufigstes Gefühl und häufigster Auslöser, Orgasmus-Anteil, Wochentag, Tageszeit, Vergleich mit dem Vormonat bzw. Vorjahr und im Jahresrückblick ein Diagramm pro Monat.
+  - **Bilanz:** 🟢 *Im gesunden Rahmen* (bis etwa 7× pro Woche und selten mehrmals am Tag), 🟡 *Eher viel* (bis etwa 14× pro Woche oder öfter mehrmals am Tag, auch wenn man sich danach oft schlecht fühlt) oder 🔴 *Zu viel* (darüber), dazu persönliche Hinweise. Die Grenzen sind Richtwerte, entscheidend ist, ob es einem guttut.
+  - Alle Rückblicke stehen im Profil unter „📊 Rückblicke“, getrennt in Jahresrückblicke und Monatsrückblicke. Sie werden beim Öffnen aus allen Einträgen des Zeitraums berechnet.
 - **🧹 Automatisches Aufräumen:** Fotos, Videos und eigene GIFs aus der ganzen App (Goon-Sessions, Chats und GoonHub samt Kommentaren) werden nach 4 Wochen automatisch gelöscht, damit der Speicher nicht vollläuft. Die Sessions mit allen übrigen Angaben bleiben, ebenso Profilbilder, das Körperbild, Sticker und Sprachnachrichten.
 - **App teilen:** Unter Profil lässt sich ein Link zur App verschicken. Wer ihn öffnet, findet einen nach der Anmeldung direkt in der Buddy-Suche.
 - **Extras:** Eigene Startanimation („Der Knopf erwacht“), mehrere Farbschemata und bis zum 26. Dezember Schnee, Weihnachtsmützen, das Farbschema „Weihnachten“ und eine kleine Überraschung im Goon-Knopf.
@@ -95,6 +98,7 @@ npm test    # testet die Streak- und Ziel-Logik
 | `js/app.js` | Oberfläche: Knopf, Buddys, Ziele, Profil |
 | `js/db.js` | Anmeldung und Datenbank (Firebase) |
 | `js/logic.js` | Streak- und Ziel-Berechnung ohne Firebase |
+| `js/review.js` | Monats- und Jahresrückblicke mit Bilanz (ohne Firebase, getestet in `test/review.test.mjs`) |
 | `js/chat.js`, `css/chat.css` | Privatchats mit Sprachnachrichten, Stickern, Fotos/Videos, GIFs, Treffen und Goon-Hilfe |
 | `js/hub.js`, `css/hub.css` | GoonHub: Feed, Posten, Markieren, Kategorien, Reaktionen und Kommentare |
 | `js/giphy.js` | GIF-Suche (über den Push-Dienst, der den GIPHY-Schlüssel geheim hält) |

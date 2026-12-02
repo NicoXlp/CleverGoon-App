@@ -579,7 +579,7 @@ export async function savePushSub(uid, sub, prefs = {}) {
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch { /* Standard */ }
   await fs.setDoc(subRef(uid, id), {
     endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, at: Date.now(), ua: navigator.userAgent.slice(0, 120),
-    tz: tz.slice(0, 64), prefs: { buddies: prefs.buddies !== false, news: prefs.news !== false, streak: prefs.streak !== false, dm: prefs.dm !== false },
+    tz: tz.slice(0, 64), prefs: { buddies: prefs.buddies !== false, news: prefs.news !== false, streak: prefs.streak !== false, dm: prefs.dm !== false, review: prefs.review !== false },
   });
   return id;
 }
@@ -787,4 +787,12 @@ export async function deleteBodyPhoto(uid) {
   b.delete(bodyRef(uid));
   b.update(userRef(uid), { bodyPub: fs.deleteField() });
   await b.commit();
+}
+
+// ─── Rückblicke: alle eigenen Einträge eines Zeitraums (unabhängig von der Begrenzung der Live-Liste) ───
+export async function loadMyRange(uid, from, to) {
+  await ready;
+  const q = (col) => fs.getDocs(fs.query(col, fs.where('day', '>=', from), fs.where('day', '<=', to)));
+  const [g, h] = await Promise.all([q(goonsCol(uid)), q(hornyCol(uid)).catch(() => ({ docs: [] }))]);
+  return { goons: g.docs.map((d) => ({ id: d.id, ...d.data() })), horny: h.docs.map((d) => ({ id: d.id, ...d.data() })) };
 }

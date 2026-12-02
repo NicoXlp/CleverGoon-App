@@ -12,6 +12,7 @@ export const NEWS = [
     date: '2026-12-02',
     label: '✨ Neue Funktionen',
     items: [
+      { icon: '📊', title: 'Monats- und Jahresrückblicke', text: 'Zum Ende jedes Monats bekommst du einen Rückblick mit Monatsbilanz, am 31. Dezember zusätzlich deinen Jahresrückblick. Er fasst alle Zahlen zusammen, von Goon-Sessions und Pausen über deine längste Serie bis zu den Horny-Momenten, und zieht Bilanz, ob du im gesunden Rahmen warst oder eher zu viel gegoont hast. Alle Rückblicke findest du jederzeit im Profil unter „Rückblicke“, getrennt nach Jahren und Monaten.', go: 'profile', btn: 'Zu den Rückblicken' },
       { icon: '🎞️', title: 'GIFs verschicken, posten und kommentieren', text: 'GIFs gehen jetzt an drei Stellen. Im Privatchat tippst du auf den Sticker-Knopf und dann auf „GIF suchen“, eigene GIFs schickst du über den Foto-Knopf. Im GoonHub kannst du GIFs als Beitrag posten, einfach beim Posten ein GIF aus deinen Bildern auswählen. In den Kommentaren im GoonHub tippst du auf „GIF“, suchst ein passendes aus oder wählst ein eigenes GIF vom Handy. Eigene GIFs bleiben überall animiert.', go: 'buddies', btn: 'Zu den Chats' },
       { icon: '🧊', title: 'Streak auf Eis', text: 'Deine Streak geht nicht mehr verloren. Verpasst du einen Tag, wird sie eingefroren und ist auf Eis, bis du die nächste Goon-Session anlegst. Dann läuft sie genau da weiter, wo sie aufgehört hat. Auf der Startseite und im Profil siehst du, seit wann sie auf Eis ist, und in der Monatsansicht sind die Tage auf Eis blau umrandet.', go: 'profile', btn: 'Zur Statistik' },
     ],
