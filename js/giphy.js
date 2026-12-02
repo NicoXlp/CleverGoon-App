@@ -61,7 +61,7 @@ export function openGiphy({ onPick, own = null } = {}) {
   wrap.innerHTML = `<div class="giphy-card" role="dialog" aria-label="GIF suchen">
     <div class="giphy-top"><b>🎞️ GIF suchen</b><button type="button" class="giphy-x" data-g="close" aria-label="Schließen">✕</button></div>
     <div class="giphy-search"><input type="search" enterkeyhint="search" placeholder="Auf GIPHY suchen …" autocomplete="off" maxlength="50"></div>
-    ${own ? `<button type="button" class="giphy-own" data-g="own">📁 ${esc(own.label || 'Eigenes GIF vom Handy')}</button>` : ''}
+    ${own ? `<label class="giphy-own">📁 ${esc(own.label || 'Eigenes GIF vom Handy')}<input type="file" accept="image/*" hidden data-g="ownfile"></label>` : ''}
     <div class="giphy-grid"><div class="giphy-msg">Lädt …</div></div>
     <div class="giphy-foot">Powered by <b>GIPHY</b></div>
   </div>`;
@@ -99,9 +99,16 @@ export function openGiphy({ onPick, own = null } = {}) {
   grid.addEventListener('scroll', () => { if (grid.scrollTop + grid.clientHeight > grid.scrollHeight - 300) load(true); });
   wrap.addEventListener('click', (e) => {
     if (e.target === wrap || e.target.closest('[data-g="close"]')) return close();
-    if (e.target.closest('[data-g="own"]')) { close(); return own?.onClick?.(); }
+
     const tile = e.target.closest('[data-i]');
     if (tile) { const g = items[+tile.dataset.i]; if (g) { close(); onPick?.(giphyRef(g)); } }
+  });
+  // Eigenes GIF: Dateiauswahl direkt über das Label (ein Umweg per Programm wird vom iPhone manchmal blockiert)
+  wrap.querySelector('[data-g="ownfile"]')?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    close();
+    if (f) own?.onFile?.(f);
   });
   load();
   setTimeout(() => input.focus({ preventScroll: true }), 250);

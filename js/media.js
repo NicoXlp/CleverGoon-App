@@ -8,8 +8,15 @@ import { prepareVideo, videoErrorText } from './video.js';
 
 export const MAX_ITEMS = 6;
 export const MAX_VIDEO_MB = 20;
-export const MAX_GIF_MB = 8;
+export const MAX_GIF_MB = 15;
 const isGif = (f) => f.type === 'image/gif' || /\.gif$/i.test(f.name || '');
+/** Ist die Datei ein GIF? Am Inhalt erkannt (das iPhone liefert Bilder aus der Mediathek oft ohne passenden Typ/Namen) */
+export async function sniffGif(file) {
+  try {
+    const b = new Uint8Array(await file.slice(0, 6).arrayBuffer());
+    return String.fromCharCode(...b).startsWith('GIF8');
+  } catch { return false; }
+}
 const CHUNK_BYTES = 675_000; // → ca. 900 KB als Base64
 const PHOTO_MAX = 1600;
 
@@ -35,7 +42,8 @@ function drawScaled(src, w, h, max) {
 /** Datei auswählen → vorbereitetes Medium {kind, blob, mime, w, h, dur, thumb, poster, preview} */
 export async function prepareFile(file, { maxGifMb = MAX_GIF_MB, prepared = false, onProgress } = {}) {
   // GIFs nicht umrechnen (sonst ist die Animation weg), nur Größe prüfen
-  if (isGif(file)) {
+  if (isGif(file) || await sniffGif(file)) {
+    if (file.type !== 'image/gif') file = new File([file], (file.name || 'bild').replace(/\.[a-z0-9]+$/i, '') + '.gif', { type: 'image/gif' });
     if (file.size > maxGifMb * 1024 * 1024) throw new Error(`Das GIF ist zu groß (${(file.size / 1048576).toFixed(1)} MB, max. ${maxGifMb} MB)`);
     const url = URL.createObjectURL(file);
     const img = await loadImage(url).catch(() => null);

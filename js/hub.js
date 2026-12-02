@@ -1,7 +1,7 @@
 // GoonHub (ab 18): Nacktfotos und Goon-Videos im Vollbild-Feed zum Durchwischen.
 // Jeder sieht nur, was er selbst und seine bestätigten Buddys posten (abgesichert durch die Regeln).
 // Beiträge werden wie alle Fotos und Videos nach 4 Wochen automatisch gelöscht (scripts/cleanup-media.mjs).
-import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia } from './media.js';
+import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia, sniffGif } from './media.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText } from './video.js';
 import { giphyOn, openGiphy, giphyImg } from './giphy.js';
 
@@ -374,7 +374,7 @@ function openComments(p, art) {
     <form class="hc-form" novalidate>
       <div class="hc-replying" hidden><span></span><button type="button" data-c="unreply" aria-label="Antwort abbrechen">✕</button></div>
       <div class="hc-gifprev" hidden></div>
-      <div class="hc-row">${giphyOn() ? '<button type="button" class="hc-gif" data-c="giphy" aria-label="GIF suchen" title="GIF suchen">GIF</button><input type="file" accept="image/gif" hidden data-c="gif">' : '<label class="hc-gif" aria-label="GIF anhängen" title="GIF anhängen">GIF<input type="file" accept="image/gif" hidden data-c="gif"></label>'}<input name="t" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Kommentieren …"><button type="submit" class="hc-send" aria-label="Senden">➤</button></div>
+      <div class="hc-row">${giphyOn() ? '<button type="button" class="hc-gif" data-c="giphy" aria-label="GIF suchen" title="GIF suchen">GIF</button>' : '<label class="hc-gif" aria-label="GIF anhängen" title="GIF anhängen">GIF<input type="file" accept="image/*" hidden data-c="gif"></label>'}<input name="t" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Kommentieren …"><button type="submit" class="hc-send" aria-label="Senden">➤</button></div>
     </form></div>`;
   hub.appendChild(s);
   const box = $('.hc-list', s), form = $('form', s), input = form.t;
@@ -479,18 +479,20 @@ function openComments(p, art) {
   const clearGif = () => { if (gifItem?.preview) URL.revokeObjectURL(gifItem.preview); gifItem = null; giphy = null; gifPrev.hidden = true; gifPrev.innerHTML = ''; };
   $('[data-c="giphy"]', s)?.addEventListener('click', () => openGiphy({
     onPick: (g) => { clearGif(); giphy = g; gifPrev.innerHTML = `${giphyImg(g)}<button type="button" data-c="gifx" aria-label="GIF entfernen">✕</button>`; gifPrev.hidden = false; input.focus({ preventScroll: true }); },
-    own: { label: 'Eigenes GIF vom Handy', onClick: () => $('[data-c="gif"]', s).click() },
+    own: { label: 'Eigenes GIF vom Handy', onFile: (f) => useGifFile(f) },
   }));
-  $('[data-c="gif"]', s).addEventListener('change', async (e) => {
-    const f = e.target.files?.[0]; e.target.value = '';
-    if (!f) return;
-    if (!(f.type === 'image/gif' || /\.gif$/i.test(f.name))) return C.toast('Bitte wähle ein GIF aus');
+  const useGifFile = async (f) => {
+    if (!(await sniffGif(f))) return C.toast('Das ist kein GIF. Wähle ein GIF aus deinen Bildern oder nutze die GIF-Suche.', 4500);
     try {
       clearGif();
-      gifItem = await prepareFile(f, { maxGifMb: 4 });
+      gifItem = await prepareFile(f, { maxGifMb: 8 });
       gifPrev.innerHTML = `<img src="${gifItem.preview}" alt="GIF"><button type="button" data-c="gifx" aria-label="GIF entfernen">✕</button>`;
       gifPrev.hidden = false;
     } catch (ex) { C.toast(`⚠️ ${ex.message}`); }
+  };
+  $('[data-c="gif"]', s)?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0]; e.target.value = '';
+    if (f) useGifFile(f);
   });
   gifPrev.addEventListener('click', (e) => { if (e.target.closest('[data-c="gifx"]')) { e.stopPropagation(); clearGif(); } });
   form.onsubmit = async (e) => {
@@ -566,7 +568,7 @@ function compose() {
   s.className = 'hub-sheet';
   s.innerHTML = `<form class="hub-card hub-compose" novalidate>
     <h3>Im GoonHub posten</h3>
-    <label class="hub-pick"><input type="file" accept="image/*,video/*" hidden><span class="hub-prev"><span class="big">📷 🎬</span><span>Foto, GIF oder Goon-Video auswählen</span><span class="small muted">Videos bis 60 Sekunden, GIFs bis 8 MB</span></span></label>
+    <label class="hub-pick"><input type="file" accept="image/*,video/*" hidden><span class="hub-prev"><span class="big">📷 🎬</span><span>Foto, GIF oder Goon-Video auswählen</span><span class="small muted">Videos bis 60 Sekunden, GIFs bis 15 MB</span></span></label>
     <textarea name="cap" maxlength="300" rows="2" placeholder="Beschreibung (freiwillig)"></textarea>
     <div class="hub-catsec">
       <div class="hub-q">Kategorie <span class="hub-q-sub">Pflicht</span></div>
