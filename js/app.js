@@ -2330,9 +2330,12 @@ function monthCal(perDay, today, o = {}) {
       <button type="button" class="cal-nav" data-${navAttr}="1" data-m="${m}" aria-label="Nächster Monat" ${m >= cur ? 'disabled' : ''}>›</button>
     </div>
     <div class="cal-grid">${WD_SHORT.map((d) => `<span class="cal-wd">${d}</span>`).join('')}${'<span></span>'.repeat(lead)}${days.join('')}</div>
-    <div class="cal-foot"><span class="cal-leg"><i class="s"></i>Goon-Session</span><span class="cal-leg"><i class="p"></i>Pause</span><span class="cal-leg"><i class="ice"></i>Streak auf Eis</span><span class="cal-leg"><i class="h"></i>Horny</span>
-      <span class="cal-best">🌿 Längste Pause: <b>${plural(bestRun, 'Tag', 'Tage')}</b></span>
-      <span class="cal-best">🧊 Streak auf Eis: <b>${plural(iceMonth, 'Tag', 'Tage')}</b> im Monat</span></div>
+    <div class="cal-foot">
+      <div class="cal-legend"><span class="cal-leg"><i class="s"></i>Goon-Session</span><span class="cal-leg"><i class="p"></i>Pause</span><span class="cal-leg"><i class="ice"></i>Streak auf Eis</span><span class="cal-leg"><i class="h"></i>Horny</span></div>
+      <div class="cal-sums">
+        <div class="cal-sum"><span class="cal-sum-ico">🌿</span><span class="cal-sum-txt"><b>${plural(bestRun, 'Tag', 'Tage')}</b><small>Längste Pause im Monat</small></span></div>
+        <div class="cal-sum"><span class="cal-sum-ico">🧊</span><span class="cal-sum-txt"><b>${plural(iceMonth, 'Tag', 'Tage')}</b><small>Streak auf Eis im Monat</small></span></div>
+      </div></div>
   </div>`;
 }
 /** Tage auf Eis insgesamt: verpasste Tage seit der ersten Goon-Session (ohne heute) */

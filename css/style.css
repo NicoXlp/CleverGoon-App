@@ -1193,3 +1193,21 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 .giphy-msg { column-span: all; text-align: center; color: rgba(255, 255, 255, .6); padding: 30px 10px; }
 .giphy-foot { text-align: center; font-size: 11px; letter-spacing: .06em; color: rgba(255, 255, 255, .55); }
 .giphy-foot b { color: #fff; letter-spacing: .1em; }
+
+/* Monatsansicht: Legende und Monatswerte einheitlich */
+.cal-foot { display: grid; gap: 12px; }
+.cal-legend { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px 10px; }
+.cal-legend .cal-leg { white-space: nowrap; }
+.cal-sums { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cal-sum { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--fill); min-width: 0; }
+.cal-sum-ico { font-size: 22px; line-height: 1; flex: none; }
+.cal-sum-txt { display: grid; min-width: 0; }
+.cal-sum-txt b { font-size: 16px; color: var(--text); line-height: 1.2; }
+.cal-sum-txt small { font-size: 11.5px; color: var(--text-2); line-height: 1.25; }
+@media (max-width: 380px) {
+  .cal-legend { grid-template-columns: repeat(2, auto); justify-content: start; column-gap: 18px; }
+}
+/* Ring für „Streak auf Eis“ auch im dunklen Design sichtbar (sonst überdeckt der Pausen-Rand ihn) */
+.cal-day.pause.iced, :root .cal-day.pause.iced { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ice) 80%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cal-day.pause.iced { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ice) 85%, transparent); } }
+:root[data-theme="dark"] .cal-day.pause.iced { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ice) 85%, transparent); }
