@@ -2461,7 +2461,7 @@ function reviewsSection(today) {
       ${r ? `<span class="rv-dot">${r.verdict.icon}</span>` : ''}<span class="chev">›</span></button>`;
   };
   const y = today.slice(0, 4), m = today.slice(0, 7);
-  return `<h2 class="section-title">📊 Rückblicke</h2>
+  return `<h2 class="section-title">Rückblicke</h2>
     <div class="rv-group"><div class="rv-h">🎆 Jahresrückblicke</div>
       <section class="card list">${a.years.length ? a.years.map(item).join('') : `<div class="empty small">Dein Jahresrückblick ${y} kommt am 31. Dezember.</div>`}</section></div>
     <div class="rv-group"><div class="rv-h">🗓️ Monatsrückblicke</div>

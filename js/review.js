@@ -71,7 +71,9 @@ export function computeReview(key, goons, horny = [], { today, firstDay = null, 
   const multiDays = Object.values(perDay).filter((n) => n > 1).length;
   const maxDay = Object.entries(perDay).sort((a, b) => b[1] - a[1])[0] || null;
   const total = g.length;
-  const perWeek = days ? (total / days) * 7 : 0;
+  // Für Durchschnitt und Bilanz mindestens eine Woche zugrunde legen (sonst wirken 2 Sessions am ersten Tag wie „zu viel“)
+  const rateDays = days ? Math.max(days, 7) : 0;
+  const perWeek = rateDays ? (total / rateDays) * 7 : 0;
   const det = g.map((x) => x.details || {});
   const feelings = tally(det.map((d) => d.feeling));
   const triggers = tally(det.map((d) => d.trigger));
@@ -88,7 +90,7 @@ export function computeReview(key, goons, horny = [], { today, firstDay = null, 
   const r = {
     key: p.key, kind: p.kind, label: p.label, short: p.short, start: p.start, end: p.end,
     days, total, activeDays, pauseDays: Math.max(0, days - activeDays), multiDays, maxDay,
-    perWeek: Math.round(perWeek * 10) / 10, perDayAvg: days ? Math.round((total / days) * 100) / 100 : 0,
+    perWeek: Math.round(perWeek * 10) / 10, perDayAvg: rateDays ? Math.round((total / rateDays) * 100) / 100 : 0, rateDays,
     bestStreak: days ? runs(perDay, from, to, (d) => !!perDay[d]) : 0,
     bestPause: days ? runs(perDay, from, to, (d) => !perDay[d]) : 0,
     horny: h.length,
@@ -107,7 +109,7 @@ export function computeReview(key, goons, horny = [], { today, firstDay = null, 
  */
 export function verdict(r) {
   if (!r.days) return { level: 'none', icon: '📭', title: 'Noch keine Daten', text: 'In diesem Zeitraum gibt es noch nichts auszuwerten.', tips: [] };
-  const multiShare = r.days ? r.multiDays / r.days : 0;
+  const multiShare = r.rateDays ? r.multiDays / r.rateDays : 0;
   let level = 'green';
   if (r.perWeek > 14 || multiShare > 0.35) level = 'red';
   else if (r.perWeek > 7 || multiShare > 0.15) level = 'yellow';

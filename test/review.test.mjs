@@ -68,3 +68,10 @@ test('Auswertung der Angaben', () => {
   assert.deepEqual(r.topPart, ['🌆 Abends', 2]);
   assert.ok(r.verdict.tips.some((t) => /Stress/.test(t)));
 });
+
+test('Kurzer Zeitraum (gerade erst angefangen): Bilanz rechnet mit mindestens einer Woche', () => {
+  const r = computeReview('2026-11', [g('2026-11-30', 9), g('2026-11-30', 22)], [], { today: '2026-11-30', firstDay: '2026-11-30' });
+  assert.equal(r.days, 1);
+  assert.equal(r.perWeek, 2);
+  assert.equal(r.verdict.level, 'green');
+});
