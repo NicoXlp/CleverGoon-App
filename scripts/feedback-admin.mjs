@@ -32,6 +32,14 @@ if (MODE === 'export') {
   const b64 = Buffer.from(enc).toString('base64'), size = 50000, n = Math.ceil(b64.length / size);
   for (let i = 0; i < n; i++) console.log(`::notice title=fbexport ${i + 1}/${n}::${b64.slice(i * size, (i + 1) * size)}`);
   console.log(`${items.length} offene Meldung(en) verschlüsselt exportiert.`);
+} else if (MODE === 'diag') {
+  // Einstellungen der Anmeldung prüfen (ohne Geheimnisse auszugeben)
+  const { access_token: token } = await admin.app().options.credential.getAccessToken();
+  const get = async (path) => { const r = await fetch(`https://identitytoolkit.googleapis.com/admin/v2/projects/${process.env.PROJECT || 'clevergoon'}/${path}`, { headers: { Authorization: `Bearer ${token}` } }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
+  const cfg = await get('config');
+  console.log('config:', cfg.status, 'authorizedDomains =', JSON.stringify(cfg.body.authorizedDomains || null));
+  const g = await get('defaultSupportedIdpConfigs/google.com');
+  console.log('google.com:', g.status, 'enabled =', g.body.enabled ?? null, 'clientId gesetzt =', !!g.body.clientId, g.body.error ? `Fehler ${g.body.error.status}` : '');
 } else if (MODE === 'done') {
   const ids = String(IDS || '').split(',').map((s) => s.trim()).filter((s) => /^[A-Za-z0-9]{1,64}$/.test(s));
   if (!ids.length) { console.log('Keine gültigen ids.'); process.exit(1); }
@@ -58,6 +66,6 @@ if (MODE === 'export') {
   }
   console.log(`${done} Meldung(en) auf erledigt gestellt, ${pushed} Mitteilung(en) verschickt.`);
 } else {
-  console.log('MODE muss export oder done sein.'); process.exit(1);
+  console.log('MODE muss export, done oder diag sein.'); process.exit(1);
 }
 process.exit(0);
