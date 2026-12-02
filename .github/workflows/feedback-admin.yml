@@ -1,0 +1,47 @@
+name: Wünsche & Anregungen verwalten
+
+# Nur von Hand startbar. „export“ gibt die offenen Meldungen verschlüsselt als Artefakt aus
+# (das Repository ist öffentlich, im Protokoll steht nur die Anzahl), „done“ stellt Meldungen auf erledigt.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'export oder done'
+        required: true
+        type: choice
+        options: [export, done]
+      pubkey:
+        description: 'Öffentlicher RSA-Schlüssel (Base64, PEM) für export'
+        required: false
+        default: ''
+      ids:
+        description: 'Kommagetrennte ids für done'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --omit=dev --no-audit --no-fund
+      - run: node scripts/feedback-admin.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          MODE: ${{ inputs.mode }}
+          PUBKEY: ${{ inputs.pubkey }}
+          IDS: ${{ inputs.ids }}
+      - if: ${{ inputs.mode == 'export' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: feedback-export
+          path: feedback.enc.json
+          retention-days: 1
