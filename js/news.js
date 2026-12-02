@@ -12,7 +12,7 @@ export const NEWS = [
     date: '2026-12-02',
     label: '✨ Neue Funktionen',
     items: [
-      { icon: '🎞️', title: 'GIFs im Privatchat', text: 'Im Privatchat kannst du jetzt GIFs verschicken. Tippe auf den Sticker-Knopf und dann auf „GIF suchen“, um passende GIFs zu finden. Eigene GIFs wählst du einfach wie Fotos aus deinen Bildern aus, sie bleiben dabei animiert.', go: 'buddies', btn: 'Zu den Chats' },
+      { icon: '🎞️', title: 'GIFs verschicken, posten und kommentieren', text: 'GIFs gehen jetzt an drei Stellen. Im Privatchat tippst du auf den Sticker-Knopf und dann auf „GIF suchen“, eigene GIFs schickst du über den Foto-Knopf. Im GoonHub kannst du GIFs als Beitrag posten, einfach beim Posten ein GIF aus deinen Bildern auswählen. In den Kommentaren im GoonHub tippst du auf „GIF“, suchst ein passendes aus oder wählst ein eigenes GIF vom Handy. Eigene GIFs bleiben überall animiert.', go: 'buddies', btn: 'Zu den Chats' },
       { icon: '🧊', title: 'Streak auf Eis', text: 'Deine Streak geht nicht mehr verloren. Verpasst du einen Tag, wird sie eingefroren und ist auf Eis, bis du die nächste Goon-Session anlegst. Dann läuft sie genau da weiter, wo sie aufgehört hat. Auf der Startseite und im Profil siehst du, seit wann sie auf Eis ist, und in der Monatsansicht sind die Tage auf Eis blau umrandet.', go: 'profile', btn: 'Zur Statistik' },
     ],
   },
