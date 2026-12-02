@@ -2408,7 +2408,8 @@ function monthCal(perDay, today, o = {}) {
     const n = perDay[key] || 0;
     const hz = perH[key] || 0;
     total += n; if (n) active++;
-    const hzTag = hz ? `<i class="cal-hz ${hz > 1 ? 'n' : ''}" title="${plural(hz, 'Horny-Moment', 'Horny-Momente')}">${hz > 1 ? hz : ''}</i>` : '';
+    // Horny: dezente orange Striche unten im Tag (1, 2 oder 3 – bei mehr bleibt es bei 3)
+    const hzTag = hz ? `<i class="cal-hz" title="${plural(hz, 'Horny-Moment', 'Horny-Momente')}">${'<span></span>'.repeat(Math.min(hz, 3))}</i>` : '';
     // Pausentag: kein Eintrag, nach der ersten Goon-Session und nicht in der Zukunft
     const pause = !n && firstDay && key > firstDay && key <= today;
     // Streak auf Eis: verpasster Tag (vor heute) – die Streak war an diesem Tag eingefroren

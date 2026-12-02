@@ -1234,3 +1234,14 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 .chip.on .torso .torso-fill { fill: var(--on-accent, #fff); }
 .chip.on .torso .torso-det { stroke: var(--accent); }
 .fact .body-tag .torso { width: 26px; height: 26px; }
+
+/* Horny im Kalender: schmale orange Striche unten im Tag statt Punkt in der Ecke */
+.cal-hz, .cal-hz.n {
+  position: absolute; left: 50%; right: auto; bottom: 4px; transform: translateX(-50%);
+  width: auto; min-width: 0; height: 3px; padding: 0; display: flex; gap: 2px;
+  background: none; box-shadow: none; border-radius: 0; font-size: 0;
+}
+.cal-hz span { display: block; width: 9px; height: 3px; border-radius: 2px; background: var(--horny); }
+.cal-hz span:only-child { width: 16px; }
+.cal-leg i.h { height: 4px; width: 14px; border-radius: 2px; }
+.cal-day:has(.cal-hz) { padding-bottom: 5px; }
