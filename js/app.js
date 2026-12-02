@@ -2058,7 +2058,7 @@ function factsHtml(d, own) {
     ['body', 'Körperform', d.body ? bodyLabel(d.body) : ''],
   ].filter(([, , v]) => v);
   if (!rows.length) return own ? '<p class="small muted ph-hint">Noch keine persönlichen Angaben – tipp auf „Profil bearbeiten“.</p>' : '';
-  return `<div class="facts">${rows.map(([k, l, v]) => `<div class="fact"><span class="fl">${l}</span><b>${v}</b>${own ? `<span class="fv ${d.vis?.[k] ? 'pub' : ''}">${d.vis?.[k] ? '🌍 öffentlich' : '🔒 privat'}</span>` : ''}</div>`).join('')}</div>`;
+  return `<div class="facts n${rows.length}">${rows.map(([k, l, v]) => `<div class="fact"><span class="fl">${l}</span><b>${v}</b>${own ? `<span class="fv ${d.vis?.[k] ? 'pub' : ''}">${d.vis?.[k] ? '🌍 öffentlich' : '🔒 privat'}</span>` : ''}</div>`).join('')}</div>`;
 }
 
 /** Körperbild verkleinern (längste Seite höchstens 1280 px, JPEG, unter 900 KB) → Data-URL */

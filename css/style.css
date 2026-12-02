@@ -1245,3 +1245,18 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 .cal-hz span:only-child { width: 16px; }
 .cal-leg i.h { height: 4px; width: 14px; border-radius: 2px; }
 .cal-day:has(.cal-hz) { padding-bottom: 5px; }
+
+/* Persönliche Angaben: festes Raster, alle Kacheln gleich groß und mittig */
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 400px; margin: 10px auto 0; }
+.facts.n1 { grid-template-columns: minmax(0, 200px); justify-content: center; }
+.facts.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fact { min-width: 0; align-content: center; justify-items: center; text-align: center; padding: 10px 8px; }
+.fact .fl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.fact b { display: flex; align-items: center; justify-content: center; min-height: 26px; max-width: 100%; overflow-wrap: anywhere; }
+.fact .body-tag { gap: 5px; }
+.fact .body-tag .torso { width: 22px; height: 22px; }
+@media (max-width: 380px) {
+  .facts.n3 .fact { padding: 10px 3px; }
+  .facts.n3 .fact .fl { font-size: 9.5px; letter-spacing: 0; }
+  .facts.n3 .fact .fv { font-size: 10.5px; }
+}
