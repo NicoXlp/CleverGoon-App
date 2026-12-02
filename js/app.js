@@ -11,6 +11,7 @@ import { initChat, stopChat, syncMembers, openChat, openChatList, unreadCount } 
 import { initHub, openHub, closeHub } from './hub.js';
 import { initGiphy } from './giphy.js';
 import { availableReviews, dueReview, computeReview, period } from './review.js';
+import { renderReviewCard } from './review-card.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText, VIDEO_MAX_SEC } from './video.js';
 import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, streakIce, validUsername, livePause, longestPause } from './logic.js';
 
@@ -2499,6 +2500,33 @@ async function openReview(key, { fresh = false } = {}) {
   const r = computeReview(key, data.goons, data.horny, { today, firstDay: first, prevGoons: data.goons });
   $dialog.innerHTML = reviewHtml(r, fresh);
   $('#rvClose', $dialog).onclick = () => closeDialog();
+  // Bild schon jetzt vorbereiten: Safari öffnet das Teilen-Menü nur direkt beim Antippen (ohne Wartezeit)
+  const btn = $('#rvShare', $dialog);
+  let file = null;
+  renderReviewCard(r).then((blob) => {
+    if (!blob || !btn.isConnected) return;
+    file = new File([blob], `CleverGoon-Rueckblick-${r.key}.png`, { type: 'image/png' });
+    btn.disabled = false; btn.textContent = '📸 Als Bild teilen';
+  }).catch((e) => { console.warn('Rückblick-Bild', e); btn.textContent = 'Bild nicht möglich'; });
+  btn.onclick = () => {
+    if (!file) return;
+    const title = r.kind === 'year' ? `Mein Jahresrückblick ${r.key}` : `Mein Monatsrückblick ${r.label}`;
+    if (navigator.canShare?.({ files: [file] })) {
+      navigator.share({ files: [file], title }).catch((e) => { if (e?.name !== 'AbortError') showCardPreview(file); });
+    } else showCardPreview(file);
+  };
+}
+/** Ohne Teilen-Menü: Bild zeigen, mit Knopf zum Speichern */
+function showCardPreview(file) {
+  const url = URL.createObjectURL(file);
+  const box = document.createElement('div');
+  box.className = 'rv-card-prev';
+  box.innerHTML = `<img src="${url}" alt="Rückblick als Bild">
+    <div class="actions"><button type="button" class="btn ghost" data-x>Zurück</button><a class="btn" href="${url}" download="${esc(file.name)}">📥 Bild speichern</a></div>
+    <p class="small muted">Auf dem iPhone kannst du das Bild auch lange drücken und „In Fotos sichern“ wählen.</p>`;
+  box.querySelector('[data-x]').onclick = () => { box.remove(); URL.revokeObjectURL(url); };
+  $('.dlg.review', $dialog)?.appendChild(box);
+  box.scrollIntoView({ block: 'nearest' });
 }
 function reviewHtml(r, fresh) {
   const v = r.verdict, year = r.kind === 'year';
@@ -2529,7 +2557,7 @@ function reviewHtml(r, fresh) {
     ${year ? `<div class="rv-chart" aria-label="Goon-Sessions pro Monat">${r.byMonth.map((n, i) => `<div class="rv-bar"><span class="n">${n || ''}</span><i style="height:${Math.round((n / maxM) * 100)}%"></i><span class="m">${MON[i]}</span></div>`).join('')}</div>` : ''}
     ${facts.length ? `<div class="card rv-facts">${facts.map(([l, x]) => `<div class="rv-fact"><span>${esc(l)}</span><b>${esc(x)}</b></div>`).join('')}</div>` : ''}
     <p class="small muted rv-note">Es gibt keine feste Grenze, ab der Goonen ungesund ist. Entscheidend ist, ob es dir guttut. Die Bilanz ist ein Richtwert.</p>
-    <div class="actions"><button type="button" class="btn" id="rvClose">Schließen</button></div>
+    <div class="actions"><button type="button" class="btn ghost" id="rvClose">Schließen</button><button type="button" class="btn" id="rvShare" disabled>📸 Bild wird vorbereitet …</button></div>
   </div>`;
 }
 

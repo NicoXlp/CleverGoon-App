@@ -1290,3 +1290,6 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 .rv-fact span { color: var(--text-2); }
 .rv-fact b { text-align: right; }
 .rv-note { margin: 0; text-align: center; }
+.rv-card-prev { position: sticky; bottom: 0; display: grid; gap: 10px; justify-items: center; padding: 12px; border-radius: 20px; background: var(--glass-bg-strong); box-shadow: 0 -8px 30px rgba(0, 0, 0, .25); }
+.rv-card-prev img { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 14px; }
+.rv-card-prev .actions { width: 100%; }
