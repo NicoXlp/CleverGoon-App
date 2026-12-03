@@ -1344,3 +1344,7 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 .rv-disc-view p { margin: 0; padding: 18px; color: #fff; text-align: center; }
 .rv-disc-cap { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; padding: 10px 12px; color: #fff; font-size: 13.5px; }
 .rv-disc-cap span { opacity: .8; }
+
+/* Lange Listen: „Mehr anzeigen“ und „Weniger anzeigen“ */
+.more-closed > [data-more-x] { display: none !important; }
+.btn.link.more-btn { display: block; width: 100%; margin: 4px 0 0; padding: 10px; font-weight: 700; color: var(--accent); text-align: center; }

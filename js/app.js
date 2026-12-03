@@ -1174,6 +1174,33 @@ async function logHornyMoment() {
   setTimeout(() => { hornyBusy = false; }, 700);
 }
 
+/* ─── Lange Listen: erst ein paar zeigen, Rest mit „Mehr anzeigen“ ─── */
+const MORE_OPEN = new Set(); // aufgeklappte Listen (bleiben beim Neuzeichnen offen)
+/** items = HTML je Eintrag, n = so viele sichtbar. Gibt Einträge, Klasse für den Behälter und den Knopf (direkt nach dem Behälter) */
+function more(items, n, key) {
+  const extra = items.length - n;
+  if (extra <= 0) return { html: items.join(''), cls: '', btn: '' };
+  const open = MORE_OPEN.has(key);
+  return {
+    html: items.map((h, i) => (i < n ? h : h.replace(/^\s*<([a-z]+)/i, '<$1 data-more-x'))).join(''),
+    cls: open ? 'more-open' : 'more-closed',
+    btn: `<button type="button" class="btn link more-btn" data-more="${esc(key)}" data-n="${extra}" aria-expanded="${open}">${open ? 'Weniger anzeigen' : `Mehr anzeigen (${extra})`}</button>`,
+  };
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-more]');
+  if (!b) return;
+  const box = b.previousElementSibling;
+  if (!box) return;
+  const open = !box.classList.contains('more-open');
+  box.classList.toggle('more-open', open); box.classList.toggle('more-closed', !open);
+  if (open) MORE_OPEN.add(b.dataset.more); else MORE_OPEN.delete(b.dataset.more);
+  b.textContent = open ? 'Weniger anzeigen' : `Mehr anzeigen (${b.dataset.n})`;
+  b.setAttribute('aria-expanded', String(open));
+  haptic(6);
+  if (!open) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
+
 /* ─── Direkt an einem Beitrag im GoonHub (Buddys oder Entdecken) ─── */
 /** Goon-Session anlegen und merken, bei welchem Beitrag es passiert ist */
 async function goonFromPost(src) {
@@ -1261,8 +1288,8 @@ function openHornyList() {
   closeDialog();
   $dialog.innerHTML = `<div class="dlg">
     <div><h3>🥵 Wo du horny geworden bist</h3><p class="small muted" style="margin-top:4px">${list.length ? plural(list.length, 'Horny-Moment', 'Horny-Momente') + ' an einem Beitrag' : 'Noch keine'}</p></div>
-    ${list.length ? `<div class="card list">${list.slice(0, 100).map((h) => `<div class="item"><div class="grow stack" style="gap:6px"><div class="name">${esc(whenLabel(h.at))}</div>${srcHtml(h.src)}</div>
-      <button type="button" class="btn sm ghost" data-delhorny="${h.id}" aria-label="Horny-Moment löschen">🗑️</button></div>`).join('')}</div>`
+    ${list.length ? (() => { const m = more(list.slice(0, 500).map((h) => `<div class="item"><div class="grow stack" style="gap:6px"><div class="name">${esc(whenLabel(h.at))}</div>${srcHtml(h.src)}</div>
+      <button type="button" class="btn sm ghost" data-delhorny="${h.id}" aria-label="Horny-Moment löschen">🗑️</button></div>`), 10, 'horny-list'); return `<div class="card list ${m.cls}">${m.html}</div>${m.btn}`; })()
       : '<p class="muted">Tipp im GoonHub bei einem Beitrag auf 💦 und dann auf „Horny“. Hier siehst du danach, bei welchem Beitrag es war.</p>'}
     <div class="actions"><button type="button" class="btn ghost" id="hlClose">Schließen</button></div>
   </div>`;
@@ -1815,7 +1842,7 @@ function openFeedbackList() {
         <button class="btn sm" type="button" data-fbnew="bug">🐞 Bug melden</button>
         <button class="btn sm" type="button" data-fbnew="wish">💡 Wunsch äußern</button>
       </div>
-      ${list.length ? `<div class="list fb-list">${list.map((f) => fbRow(f)).join('')}</div>`
+      ${list.length ? (() => { const m = more(list.map((f) => fbRow(f)), 10, `fb-${filter}`); return `<div class="list fb-list ${m.cls}">${m.html}</div>${m.btn}`; })()
         : `<div class="empty"><span class="big">💬</span>${owner ? 'Noch keine Meldungen.' : 'Du hast noch nichts gemeldet.'}</div>`}
       <p class="small muted" style="text-align:center;margin:0 6px">${owner ? 'Tippe auf einen Eintrag, um den Status zu ändern – die meldende Person bekommt Bescheid.' : '🔒 Nur du siehst deine Meldungen. Du bekommst Bescheid, sobald sich der Status ändert.'}</p>
       <div class="actions"><button type="button" class="btn ghost" id="fbClose">Schließen</button></div>
@@ -2456,14 +2483,17 @@ function openBuddyProfile(uid, obj) {
     bpSess = all; drawBpCal();
     const wk = $('#bpWeek', $dialog);
     if (wk) { const from = addDays(dayKey(), -6); wk.textContent = all.filter((x) => x.day >= from).length; }
-    const list = all.slice(0, 12);
+    const list = all.slice(0, 120);
     const box = $('#bpSessions', $dialog);
     if (!box) return;
-    box.innerHTML = list.length ? list.map((x) => `<div class="item"><div class="grow"><div class="name">${whenLabel(x.at)}</div>
+    const m = more(list.map((x) => `<div class="item"><div class="grow"><div class="name">${whenLabel(x.at)}</div>
         ${sessionChips(x.pub, { photo: x.pub?.photo, video: x.pub?.video }) || '<div class="sub">Keine öffentlichen Details</div>'}
         ${x.pub?.photo ? `<button type="button" class="btn sm ghost" data-photo="${x.id}" style="margin-top:8px">📷 Foto ansehen</button><div class="bp-photo" id="ph-${x.id}"></div>` : ''}
-        ${x.pub?.video ? `<button type="button" class="btn sm ghost" data-video="${x.id}" style="margin-top:8px">🎬 Video ansehen</button><div class="bp-photo" id="vid-${x.id}"></div>` : ''}</div></div>`).join('')
+        ${x.pub?.video ? `<button type="button" class="btn sm ghost" data-video="${x.id}" style="margin-top:8px">🎬 Video ansehen</button><div class="bp-photo" id="vid-${x.id}"></div>` : ''}</div></div>`), 6, 'bp-sess');
+    box.innerHTML = list.length ? m.html
       : '<p class="small muted" style="padding:12px 0">Noch keine Goon-Sessions.</p>';
+    box.classList.add(...(m.cls ? [m.cls] : []));
+    if (m.btn && !box.nextElementSibling?.matches('[data-more]')) box.insertAdjacentHTML('afterend', m.btn);
     $$('[data-video]', box).forEach((b) => b.onclick = async () => {
       b.disabled = true; b.textContent = 'Video wird geladen …';
       try {
@@ -2572,14 +2602,14 @@ function reviewsSection(today) {
       ${r ? `<span class="rv-dot">${r.verdict.icon}</span>` : ''}<span class="chev">›</span></button>`;
   };
   const y = today.slice(0, 4), m = today.slice(0, 7);
-  const weeks = (a.weeks || []).slice(0, 8);
+  const group = (list, n, key, empty) => { const x = more(list.map(item), n, key); return `<section class="card list ${x.cls}">${list.length ? x.html : `<div class="empty small">${empty}</div>`}</section>${x.btn}`; };
   return `<h2 class="section-title">Rückblicke</h2>
     <div class="rv-group"><div class="rv-h">🎆 Jahresrückblicke</div>
-      <section class="card list">${a.years.length ? a.years.map(item).join('') : `<div class="empty small">Dein Jahresrückblick ${y} kommt am 31. Dezember.</div>`}</section></div>
+      ${group(a.years, 3, 'rv-years', `Dein Jahresrückblick ${y} kommt am 31. Dezember.`)}</div>
     <div class="rv-group"><div class="rv-h">🗓️ Monatsrückblicke</div>
-      <section class="card list">${a.months.length ? a.months.map(item).join('') : `<div class="empty small">Dein erster Monatsrückblick kommt am ${esc(fmtDayLong(period(m).end))}.</div>`}</section></div>
+      ${group(a.months, 4, 'rv-months', `Dein erster Monatsrückblick kommt am ${esc(fmtDayLong(period(m).end))}.`)}</div>
     <div class="rv-group"><div class="rv-h">📆 Wochenrückblicke</div>
-      <section class="card list">${weeks.length ? weeks.map(item).join('') : '<div class="empty small">Dein erster Wochenrückblick kommt mit deiner ersten Goon-Session.</div>'}</section></div>`;
+      ${group(a.weeks || [], 4, 'rv-weeks', 'Dein erster Wochenrückblick kommt mit deiner ersten Goon-Session.')}</div>`;
 }
 /** Zum Monatsende (bzw. 31.12.) den neuen Rückblick einmal von selbst zeigen */
 let reviewChecked = false;
@@ -2643,16 +2673,15 @@ async function discoverInReview(p, data) {
 function reviewDiscHtml(d) {
   if (!d?.n) return '';
   const counts = [d.likes && `❤️ ${d.likes}`, d.reacts && `😈 ${d.reacts}`, d.goons && `💦 ${d.goons}`, d.horny && `🥵 ${d.horny}`].filter(Boolean).join(' · ');
-  const MAX = 60;
-  return `<div class="rv-disc">
-    <div class="row between"><b>🔥 Entdecken</b><span class="small muted">${plural(d.n, 'Beitrag', 'Beiträge')}</span></div>
-    <p class="small muted">${esc(counts)}</p>
-    <div class="rv-disc-grid">${d.items.slice(0, MAX).map((x, i) => {
+  const tiles = more(d.items.map((x, i) => {
       const u = /^https:\/\//.test(x.poster) ? x.poster : '';
       const badges = [x.liked && '❤️', x.emo, x.goons && (x.goons > 1 ? `💦${x.goons}` : '💦'), x.horny && (x.horny > 1 ? `🥵${x.horny}` : '🥵')].filter(Boolean).join('');
       return `<button type="button" class="rv-disc-t" data-rvdisc="${i}" aria-label="GIF${x.user ? ` von @${esc(x.user)}` : ''} ansehen">${u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : '<span>🔥</span>'}<i>${esc(badges)}</i></button>`;
-    }).join('')}</div>
-    ${d.n > MAX ? `<p class="small muted">und ${d.n - MAX} weitere</p>` : ''}
+    }), 8, 'rv-disc');
+  return `<div class="rv-disc">
+    <div class="row between"><b>🔥 Entdecken</b><span class="small muted">${plural(d.n, 'Beitrag', 'Beiträge')}</span></div>
+    <p class="small muted">${esc(counts)}</p>
+    <div class="rv-disc-grid ${tiles.cls}">${tiles.html}</div>${tiles.btn}
     <div class="rv-disc-view" hidden></div>
   </div>`;
 }
@@ -2926,11 +2955,9 @@ function viewProfile() {
     ${reviewsSection(today)}
 
     <h2 class="section-title">Letzte Goon-Sessions</h2>
-    <section class="card list">
-      ${S.goons.slice(0, 8).map((g) => `<div class="item tap" data-sess="${g.id}"><div class="grow"><div class="name">${whenLabel(g.at)}</div>
-        ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div>${srcMini(g.src)}<span class="chev">›</span></div>`).join('')
-        || '<div class="empty"><span class="big">💦</span>Noch keine Goon-Sessions.</div>'}
-    </section>
+    ${(() => { const m = more(S.goons.slice(0, 60).map((g) => `<div class="item tap" data-sess="${g.id}"><div class="grow"><div class="name">${whenLabel(g.at)}</div>
+        ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div>${srcMini(g.src)}<span class="chev">›</span></div>`), 8, 'prof-sess');
+      return `<section class="card list ${m.cls}">${m.html || '<div class="empty"><span class="big">💦</span>Noch keine Goon-Sessions.</div>'}</section>${m.btn}`; })()}
 
     <h2 class="section-title">CleverGoon teilen</h2>
     <section class="card share-card">
