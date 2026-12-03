@@ -15,13 +15,14 @@ export const TOPICS = {
   hairychest: 'Hairy Chest', hairy: 'Hairy', shredded: 'Ripped|Abs|Fitness', bigdick: 'Big Dick', sixpack: 'Abs',
   gangbang: 'Gangbang|Gang Bang', bukkake: 'Bukkake', facecum: 'Facial|Cum On Face', cum: 'Cum', mencum: 'Cumming|Male Orgasm',
   german: 'German', germanmuscle: 'German,Muscles|German,Muscle|German,Abs|German',
+  sauna: 'Sauna|Steam Room', gym: 'Gym|Locker Room', outdoor: 'Outdoor|Outside|Nature', mutualjerk: 'Mutual Masturbation|Circle Jerk|Jerking Together',
 };
 // Themen nur für bestimmte Kategorien (Rest für alle)
 // Seltene Themen: ohne Kategorie-Tag suchen (der Kategorie-Filter sortiert trotzdem streng aus) und nur Treffer mit passenden Tags behalten
 export const RAW = { germanmuscle: true };
 const MUSCLE_RE = /muscle|muscular|bodybuild|hunk|ripped|abs|six ?pack|beefy|jacked|buff|gym|fitness/i;
 export const MATCH = { germanmuscle: (g) => (g.tags || []).some((t) => MUSCLE_RE.test(t)) && (g.tags || []).some((t) => /german/i.test(t)) };
-export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], mencum: ['gay'], germanmuscle: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
+export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], mencum: ['gay'], germanmuscle: ['gay'], sauna: ['gay'], gym: ['gay'], outdoor: ['gay'], mutualjerk: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
 /** KI-erstellte GIFs erkennen (Tags, Nischen oder Beschreibung), die werden nie gezeigt */
 export const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|\bkünstliche intelligenz\b/i;
 // Ausgeblendet, wenn es ausdrücklich in den Hashtags steht: Transgender, Furry, Femboy, Asia
