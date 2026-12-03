@@ -65,13 +65,19 @@ const RG_CATS = {
   hetero: { tag: '', popular: 'Straight', keep: (s) => s.includes('straight') && !s.includes('gay') },
 };
 let rgToken = null;
+const rgLog = []; // letzte Statuscodes (für die Fehlersuche, ohne Inhalte)
+const RG_HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; CleverGoon/1.0)', Accept: 'application/json' };
 async function rgFetch(path, fetchImpl, tries = 4) {
   for (let i = 0; i < tries; i++) {
     if (!rgToken || i > 0) {
-      const t = await fetchImpl(`${RG}/auth/temporary`);
-      rgToken = (await t.json()).token;
+      const t = await fetchImpl(`${RG}/auth/temporary`, { headers: RG_HEADERS });
+      const tj = await t.json().catch(() => ({}));
+      rgLog.push(`token ${t.status}${tj.token ? '' : ' ohne'}`);
+      rgToken = tj.token;
+      if (!rgToken) continue;
     }
-    const r = await fetchImpl(`${RG}/${path}`, { headers: { Authorization: `Bearer ${rgToken}` } });
+    const r = await fetchImpl(`${RG}/${path}`, { headers: { ...RG_HEADERS, Authorization: `Bearer ${rgToken}` } });
+    rgLog.push(`suche ${r.status}`);
     if (r.status === 401) continue; // Schlüssel gehört zu einem anderen Gerät/IP → neu holen
     return r;
   }
@@ -103,7 +109,8 @@ export async function discover(url, cors, fetchImpl, { tries = 4 } = {}) {
     const wider = await search('top28');
     if (wider) { body = wider; order = 'top28'; }
   }
-  if (!body) return json({ error: 'redgifs', status: 502 }, 502, cors);
+  if (!body) return json({ error: 'redgifs', status: 502, log: rgLog.splice(0).slice(-12) }, 502, cors);
+  rgLog.length = 0;
   const okUrl = (u) => (typeof u === 'string' && /^https:\/\/media\.redgifs\.com\//.test(u) ? u : null);
   const items = (body.gifs || [])
     .filter((g) => g.type === 1 && c.keep(g.sexuality || []) && okUrl(g.urls?.sd))
