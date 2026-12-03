@@ -490,7 +490,7 @@ async function onClick(e) {
       if (!next.length) return C.toast('Mindestens eine Kategorie muss an sein');
       lsSet(CAT_KEY, JSON.stringify(CATS.map((c) => c.id).filter((x) => next.includes(x))));
       paintFilter();
-      if (mode === 'discover') showMode(); else if (mode === 'buddies') { renderFeed(); $('.hub-feed', hub).scrollTop = 0; }
+      if (mode === 'discover' || mode === 'new') { $('.hub-feed', hub).scrollTop = 0; showMode(); } else if (mode === 'buddies') { renderFeed(); $('.hub-feed', hub).scrollTop = 0; }
       return;
     }
     if (h === 'mode') {
