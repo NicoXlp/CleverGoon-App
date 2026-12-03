@@ -2895,6 +2895,16 @@ const newDay = () => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
 setInterval(newDay, 60000);
 
-if ('serviceWorker' in navigator && !EMU) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !EMU) {
+  // Neue Version kurz nach dem Start bereit: einmal neu laden, damit Updates sofort ankommen (später nicht mehr, um nicht zu stören)
+  const hadSW = !!navigator.serviceWorker.controller, bootAt = Date.now();
+  let swReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSW || swReloaded || Date.now() - bootAt > 15000) return;
+    swReloaded = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then((r) => r.update?.()).catch(() => {});
+}
 
 start();

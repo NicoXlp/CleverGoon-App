@@ -265,7 +265,7 @@ async function loadMore(s) {
 function itemHtml(s, it) {
   const t = thumb(it);
   const liked = s.api.liked().has(it.id);
-  return `${t ? `<img class="hub-bgimg" referrerpolicy="no-referrer" src="${esc(t)}" alt="" decoding="async">` : '<div class="hub-bg"></div>'}
+  return `${t ? `<img class="hub-bgimg" referrerpolicy="no-referrer" src="${esc(t)}" alt="" decoding="async" loading="lazy">` : '<div class="hub-bg"></div>'}
     <div class="hub-media">${posterHtml(it)}</div>
     <div class="hub-side">
       <button type="button" class="hub-act ${liked ? 'on' : ''}" data-d="like" aria-label="Herz"><span class="i">${liked ? '❤️' : '🤍'}</span><span class="n"></span></button>
@@ -280,7 +280,7 @@ function itemHtml(s, it) {
 }
 const posterHtml = (it) => {
   const t = thumb(it);
-  return `${t ? `<img class="disc-poster" referrerpolicy="no-referrer" src="${esc(t)}" alt="" draggable="false" decoding="async">` : ''}<div class="spinner"></div>`;
+  return `${t ? `<img class="disc-poster" referrerpolicy="no-referrer" src="${esc(t)}" alt="" draggable="false" decoding="async" loading="lazy">` : ''}<div class="spinner"></div>`;
 };
 /** Vorschaubilder der nächsten Beiträge schon laden (klein, macht das Wischen flüssig) */
 function thumbs(s, idx) {
@@ -303,7 +303,12 @@ function activate(s, el) {
   s.aheadT = setTimeout(ahead, 2500);
   (el._loading || Promise.resolve()).then(() => { const v = el.querySelector('video'); if (!v) return; if (!v.paused && v.readyState >= 3) ahead(); else v.addEventListener('playing', ahead, { once: true }); });
   thumbs(s, s.items.indexOf(el._it));
-  kids.forEach((x, i) => { if (Math.abs(i - idx) > KEEP) unload(s, x); });
+  kids.forEach((x, i) => {
+    const d = Math.abs(i - idx);
+    if (d > KEEP) unload(s, x);
+    // Vorschaubilder weit weg freigeben (sonst sammeln sich beim Wischen Hunderte im Speicher), nahe wieder laden
+    imgs(x, d <= IMG_NEAR);
+  });
   loadReacts(s, el);
   if (s.items.indexOf(el._it) >= s.items.length - 5) loadMore(s);
 }
@@ -335,6 +340,13 @@ function watchdog(s, el, v) {
     v.muted = !s.sound();
     v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
   }, STALL);
+}
+const IMG_NEAR = 6;
+function imgs(x, on) {
+  x.querySelectorAll('img.hub-bgimg, img.disc-poster').forEach((im) => {
+    if (on) { if (im.dataset.src && !im.getAttribute('src')) { im.src = im.dataset.src; delete im.dataset.src; } }
+    else if (im.getAttribute('src')) { im.dataset.src = im.getAttribute('src'); im.removeAttribute('src'); }
+  });
 }
 function unload(s, x) {
   if (!x._loading) return;

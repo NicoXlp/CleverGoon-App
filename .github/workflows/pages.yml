@@ -21,6 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # Jede Veröffentlichung bekommt ihren eigenen Offline-Speicher, damit Updates sicher ankommen
+      - name: Speichername der App-Version setzen
+        run: sed -i "s/^const CACHE = 'clevergoon-[^']*';/const CACHE = 'clevergoon-${GITHUB_SHA::12}';/" sw.js && grep -n "^const CACHE" sw.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .

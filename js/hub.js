@@ -407,6 +407,17 @@ function activate(el) {
   });
   const next = el.nextElementSibling;
   if (next) load(next);
+  // weiter entfernte Beiträge freigeben: jedes geladene Video belegt Speicher, zu viele bringen das iPhone zum Absturz
+  const kids = $$('.hub-post', el.parentElement || hub);
+  const idx = kids.indexOf(el);
+  kids.forEach((x, i) => { if (Math.abs(i - idx) > 2 && x._loading) unloadPost(x); });
+}
+function unloadPost(x) {
+  const v = $('video', x);
+  if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch { /* egal */ } }
+  x._loading = null;
+  const box = $('.hub-media', x);
+  if (box && !$('.hub-gone', box)) box.innerHTML = '<div class="spinner"></div>';
 }
 function load(el) {
   if (el._loading) return el._loading;

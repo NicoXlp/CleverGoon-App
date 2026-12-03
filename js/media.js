@@ -134,11 +134,31 @@ export async function uploadMedia(store, item, { id, author, onProgress } = {}) 
   };
 }
 
-const urlCache = new Map();
+const urlCache = new Map(); // id → Blob-URL, älteste zuerst (zuletzt benutzt steht hinten)
+const urlBytes = new Map();
 const pendingLoads = new Map();
+// Fotos und Videos liegen als Blob im Arbeitsspeicher. Ohne Grenze wächst das, bis das iPhone die App beendet.
+// Darum höchstens so viel behalten. Was gerade angezeigt wird, bleibt immer.
+const MAX_BYTES = 120 * 1024 * 1024;
+let totalBytes = 0;
+function touch(id) { const u = urlCache.get(id); if (u) { urlCache.delete(id); urlCache.set(id, u); } return u; }
+function inUse(url) {
+  try { return !!document.querySelector(`img[src="${CSS.escape(url)}"], video[src="${CSS.escape(url)}"], source[src="${CSS.escape(url)}"]`); } catch { return true; }
+}
+function trimUrls() {
+  if (totalBytes <= MAX_BYTES) return;
+  for (const [id, url] of [...urlCache]) {
+    if (totalBytes <= MAX_BYTES * 0.8) break;
+    if (inUse(url)) continue;
+    try { URL.revokeObjectURL(url); } catch { /* egal */ }
+    urlCache.delete(id);
+    totalBytes -= urlBytes.get(id) || 0;
+    urlBytes.delete(id);
+  }
+}
 /** Lädt ein Medium und liefert eine abspielbare URL (Blob-URL, gecacht) */
 export function loadMediaURL(store, meta) {
-  if (urlCache.has(meta.id)) return Promise.resolve(urlCache.get(meta.id));
+  if (urlCache.has(meta.id)) return Promise.resolve(touch(meta.id));
   if (pendingLoads.has(meta.id)) return pendingLoads.get(meta.id);
   const p = (async () => {
     const parts = await Promise.all(Array.from({ length: meta.chunks }, (_, i) => store.get('chunks', `${meta.id}_${i}`)));
@@ -146,12 +166,16 @@ export function loadMediaURL(store, meta) {
     const blob = new Blob(parts.map((x) => b64ToBytes(x.data)), { type: meta.mime });
     const url = URL.createObjectURL(blob);
     urlCache.set(meta.id, url);
+    urlBytes.set(meta.id, blob.size);
+    totalBytes += blob.size;
+    // erst aufräumen, wenn die neue Datei angezeigt wird (sonst könnte sie selbst gleich wieder rausfliegen)
+    setTimeout(trimUrls, 4000);
     return url;
   })().finally(() => pendingLoads.delete(meta.id));
   pendingLoads.set(meta.id, p);
   return p;
 }
-export const cachedURL = (id) => urlCache.get(id);
+export const cachedURL = (id) => touch(id);
 
 export async function removeMedia(store, meta) {
   await Promise.all(Array.from({ length: meta.chunks }, (_, i) => store.remove('chunks', `${meta.id}_${i}`).catch(() => {})));
@@ -162,4 +186,6 @@ export function forgetMedia(id) {
   const u = urlCache.get(id);
   if (u) { try { URL.revokeObjectURL(u); } catch { /* egal */ } }
   urlCache.delete(id);
+  totalBytes -= urlBytes.get(id) || 0;
+  urlBytes.delete(id);
 }

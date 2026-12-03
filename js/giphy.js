@@ -17,6 +17,16 @@ export async function initGiphy() {
 const API = 'https://api.giphy.com/v1/gifs';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const okUrl = (u) => typeof u === 'string' && /^https:\/\/(media\d*|i)\.giphy\.com\//.test(u);
+// Dasselbe GIF als WebP: meist 3 bis 5 Mal kleiner, lädt also viel schneller. Klappt WebP nicht, wird das GIF genommen.
+const webpOf = (u) => (okUrl(u) ? u.replace(/\.gif(\?|$)/, '.webp$1') : u);
+const imgSrc = (u) => { const w = webpOf(u); return w !== u ? `src="${esc(w)}" data-gif="${esc(u)}"` : `src="${esc(u)}"`; };
+if (typeof document !== 'undefined' && !window.__giphyFallback) {
+  window.__giphyFallback = true;
+  document.addEventListener('error', (e) => {
+    const t = e.target;
+    if (t?.tagName === 'IMG' && t.dataset.gif && t.getAttribute('src') !== t.dataset.gif) t.src = t.dataset.gif;
+  }, true);
+}
 
 /** Ein GIF aus der GIPHY-Antwort in das gespeicherte Format bringen */
 function pick(g) {
@@ -46,7 +56,7 @@ export const trendingGifs = (offset = 0) => query('trending', { offset });
 export function giphyImg(g, cls = '') {
   if (!g || !okUrl(g.url)) return '';
   const ar = `${Math.max(1, +g.w || 1)}/${Math.max(1, +g.h || 1)}`;
-  return `<img class="giphy-img ${cls}" src="${esc(g.url)}" alt="${esc(g.title || 'GIF')}" loading="lazy" style="aspect-ratio:${ar}">`;
+  return `<img class="giphy-img ${cls}" ${imgSrc(g.url)} alt="${esc(g.title || 'GIF')}" loading="lazy" decoding="async" style="aspect-ratio:${ar}">`;
 }
 /** Nur die Felder speichern, die wir brauchen */
 export const giphyRef = (g) => ({ id: g.id, url: g.url, w: g.w, h: g.h, title: g.title || '' });
@@ -74,7 +84,7 @@ export function openGiphy({ onPick, own = null } = {}) {
   document.addEventListener('keydown', onKey, true);
   const paint = () => {
     if (!items.length) { grid.innerHTML = `<div class="giphy-msg">${q ? 'Keine GIFs gefunden 😕' : 'Lädt …'}</div>`; return; }
-    grid.innerHTML = items.map((g, i) => `<button type="button" class="giphy-tile" data-i="${i}" aria-label="${esc(g.title || 'GIF')}"><img src="${esc(g.preview)}" alt="" loading="lazy" style="aspect-ratio:${g.w}/${g.h}"></button>`).join('');
+    grid.innerHTML = items.map((g, i) => `<button type="button" class="giphy-tile" data-i="${i}" aria-label="${esc(g.title || 'GIF')}"><img ${imgSrc(g.preview)} alt="" loading="lazy" decoding="async" style="aspect-ratio:${g.w}/${g.h}"></button>`).join('');
   };
   const load = async (more = false) => {
     if (loading || (more && done)) return;
