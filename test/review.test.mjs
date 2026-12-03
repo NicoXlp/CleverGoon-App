@@ -1,8 +1,9 @@
-// Tests für Monats- und Jahresrückblicke
+// Tests für Wochen-, Monats- und Jahresrückblicke
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { availableReviews, dueReview, computeReview, period } from '../js/review.js';
 
+const ym = ({ years, months }) => ({ years, months });
 const g = (day, hour = 21, details) => ({ day, at: new Date(`${day}T${String(hour).padStart(2, '0')}:00:00`).getTime(), ...(details ? { details } : {}) });
 
 test('Zeiträume', () => {
@@ -11,11 +12,11 @@ test('Zeiträume', () => {
 });
 
 test('Rückblicke gibt es erst ab dem Monatsletzten bzw. 31.12.', () => {
-  assert.deepEqual(availableReviews('2026-10-15', '2026-11-29'), { years: [], months: ['2026-10'] });
-  assert.deepEqual(availableReviews('2026-10-15', '2026-11-30'), { years: [], months: ['2026-11', '2026-10'] });
+  assert.deepEqual(ym(availableReviews('2026-10-15', '2026-11-29')), { years: [], months: ['2026-10'] });
+  assert.deepEqual(ym(availableReviews('2026-10-15', '2026-11-30')), { years: [], months: ['2026-11', '2026-10'] });
   assert.deepEqual(availableReviews('2026-10-15', '2026-12-31').years, ['2026']);
   assert.deepEqual(availableReviews('2025-12-20', '2027-01-05').years, ['2026', '2025']);
-  assert.deepEqual(availableReviews(null, '2026-12-31'), { years: [], months: [] });
+  assert.deepEqual(availableReviews(null, '2026-12-31'), { years: [], months: [], weeks: [] });
   assert.equal(dueReview('2026-10-15', '2026-11-30'), '2026-11');
   assert.equal(dueReview('2026-10-15', '2026-12-31'), '2026');
 });
@@ -74,4 +75,18 @@ test('Kurzer Zeitraum (gerade erst angefangen): Bilanz rechnet mit mindestens ei
   assert.equal(r.days, 1);
   assert.equal(r.perWeek, 2);
   assert.equal(r.verdict.level, 'green');
+});
+
+test('Wochenrückblick: sofort da, zeigt den Stand bis heute', () => {
+  const p = period('W2026-11-30');
+  assert.deepEqual([p.kind, p.start, p.end, p.short, p.range], ['week', '2026-11-30', '2026-12-06', 'KW 49', '30.11. bis 6.12.2026']);
+  assert.equal(period('W2025-12-29').short, 'KW 1');
+  assert.equal(period('W2026-12-28').short, 'KW 53');
+  assert.deepEqual(availableReviews('2026-11-20', '2026-12-03').weeks, ['W2026-11-30', 'W2026-11-23', 'W2026-11-16']);
+  const r = computeReview('W2026-11-30', [g('2026-11-30'), g('2026-12-02'), g('2026-12-02', 23), g('2026-11-25')], [], { today: '2026-12-03', firstDay: '2026-11-20', prevGoons: [g('2026-11-25'), g('2026-11-30')] });
+  assert.equal(r.days, 4); // Montag bis heute (Donnerstag)
+  assert.equal(r.total, 3);
+  assert.deepEqual(r.byDay, [1, 0, 2, 0, 0, 0, 0]);
+  assert.equal(r.prevTotal, 1);
+  assert.equal(r.running, true);
 });

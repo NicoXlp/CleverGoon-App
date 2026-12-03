@@ -11,7 +11,7 @@ import { initChat, stopChat, syncMembers, openChat, openChatList, unreadCount } 
 import { initHub, openHub, closeHub } from './hub.js';
 import { initGiphy } from './giphy.js';
 import { loadMediaURL } from './media.js';
-import { availableReviews, dueReview, computeReview, period } from './review.js';
+import { availableReviews, dueReview, computeReview, period, prevKey } from './review.js';
 import { renderReviewCard, CARD_THEMES, themeById } from './review-card.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText, VIDEO_MAX_SEC } from './video.js';
 import { addDays, dayKey, daysBetween, goalStatus, liveStreak, streakAtRisk, streakIce, validUsername, livePause, longestPause } from './logic.js';
@@ -2566,12 +2566,16 @@ function reviewsSection(today) {
   const item = (k) => {
     const p = period(k);
     const r = complete || p.start >= firstGoonDay() ? computeReview(k, S.goons, S.horny, { today, firstDay: firstGoonDay() }) : null;
-    return `<button type="button" class="item tap rv-item" data-review="${k}"><span class="rv-ico">${p.kind === 'year' ? '🎆' : '🗓️'}</span>
-      <div class="grow"><div class="name">${esc(p.kind === 'year' ? `Jahresrückblick ${p.y}` : p.label)}</div>${r ? `<div class="sub">${plural(r.total, 'Goon-Session', 'Goon-Sessions')} · ${esc(r.verdict.title)}</div>` : ''}</div>
+    const name = p.kind === 'year' ? `Jahresrückblick ${p.y}` : p.kind === 'week' && today <= p.end ? `Diese Woche (${p.short}, bis heute)` : p.label;
+    return `<button type="button" class="item tap rv-item" data-review="${k}"><span class="rv-ico">${p.kind === 'year' ? '🎆' : p.kind === 'week' ? '📆' : '🗓️'}</span>
+      <div class="grow"><div class="name">${esc(name)}</div>${r ? `<div class="sub">${plural(r.total, 'Goon-Session', 'Goon-Sessions')} · ${esc(r.verdict.title)}</div>` : ''}</div>
       ${r ? `<span class="rv-dot">${r.verdict.icon}</span>` : ''}<span class="chev">›</span></button>`;
   };
   const y = today.slice(0, 4), m = today.slice(0, 7);
+  const weeks = (a.weeks || []).slice(0, 8);
   return `<h2 class="section-title">Rückblicke</h2>
+    <div class="rv-group"><div class="rv-h">📆 Wochenrückblicke</div>
+      <section class="card list">${weeks.length ? weeks.map(item).join('') : '<div class="empty small">Dein erster Wochenrückblick kommt mit deiner ersten Goon-Session.</div>'}</section></div>
     <div class="rv-group"><div class="rv-h">🎆 Jahresrückblicke</div>
       <section class="card list">${a.years.length ? a.years.map(item).join('') : `<div class="empty small">Dein Jahresrückblick ${y} kommt am 31. Dezember.</div>`}</section></div>
     <div class="rv-group"><div class="rv-h">🗓️ Monatsrückblicke</div>
@@ -2595,13 +2599,13 @@ function maybeShowReview() {
 }
 async function openReview(key, { fresh = false } = {}) {
   const p = period(key);
-  if (!/^\d{4}(-\d{2})?$/.test(key)) return;
+  if (!/^(\d{4}(-\d{2})?|W\d{4}-\d{2}-\d{2})$/.test(key)) return;
   closeDialog();
   $dialog.innerHTML = `<div class="dlg review"><div class="rv-loading"><div class="spinner"></div><p class="muted">Rückblick wird erstellt …</p></div></div>`;
   $dialog.onclose = null;
   openDialog();
   const today = dayKey();
-  const prev = period(p.kind === 'year' ? String(p.y - 1) : (p.m === 1 ? `${p.y - 1}-12` : `${p.y}-${String(p.m - 1).padStart(2, '0')}`));
+  const prev = period(prevKey(p));
   let data;
   try { data = await db.loadMyRange(S.user.uid, prev.start, p.end); } catch (e) { console.warn('Rückblick', e); data = { goons: S.goons, horny: S.horny }; }
   if (!$dialog.open || !$('.dlg.review', $dialog)) return;
@@ -2654,7 +2658,7 @@ function openCardPicker(r) {
   });
   go.onclick = () => {
     if (!file) return;
-    const title = r.kind === 'year' ? `Mein Jahresrückblick ${r.key}` : `Mein Monatsrückblick ${r.label}`;
+    const title = r.kind === 'year' ? `Mein Jahresrückblick ${r.key}` : r.kind === 'week' ? `Mein Wochenrückblick ${r.label}` : `Mein Monatsrückblick ${r.label}`;
     if (navigator.canShare?.({ files: [file] })) {
       navigator.share({ files: [file], title }).catch((e) => { if (e?.name !== 'AbortError') downloadFile(file); });
     } else downloadFile(file);
@@ -2669,7 +2673,7 @@ function downloadFile(file) {
   toast('📥 Bild gespeichert');
 }
 function reviewHtml(r, fresh) {
-  const v = r.verdict, year = r.kind === 'year';
+  const v = r.verdict, year = r.kind === 'year', week = r.kind === 'week';
   const num = (n) => Number(n || 0).toLocaleString('de-DE', { maximumFractionDigits: 1 });
   const pct = (x) => (x === null ? '–' : `${Math.round(x * 100)} %`);
   const stats = [
@@ -2684,16 +2688,18 @@ function reviewHtml(r, fresh) {
     r.orgasmShare !== null && ['Mit Orgasmus', pct(r.orgasmShare)],
     r.topWeekday && ['Häufigster Wochentag', r.topWeekday[0]],
     r.topPart && ['Häufigste Tageszeit', r.topPart[0]],
-    r.prevTotal !== null && [year ? 'Im Vorjahr' : 'Im Vormonat', plural(r.prevTotal, 'Goon-Session', 'Goon-Sessions')],
+    r.prevTotal !== null && [year ? 'Im Vorjahr' : week ? 'In der Vorwoche' : 'Im Vormonat', plural(r.prevTotal, 'Goon-Session', 'Goon-Sessions')],
   ].filter(Boolean);
   const maxM = year ? Math.max(1, ...r.byMonth) : 1;
   const MON = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
   return `<div class="dlg review">
-    <div class="rv-head"><span class="eyebrow">${year ? '🎆 Jahresrückblick' : '🗓️ Monatsrückblick'}</span><h3>${esc(year ? `Dein Jahr ${r.key.slice(0, 4)}` : r.label)}</h3>
+    <div class="rv-head"><span class="eyebrow">${year ? '🎆 Jahresrückblick' : week ? '📆 Wochenrückblick' : '🗓️ Monatsrückblick'}</span><h3>${esc(year ? `Dein Jahr ${r.key.slice(0, 4)}` : week ? `${r.short}, ${r.range}` : r.label)}</h3>
+      ${r.running ? `<p class="small muted">Stand heute, ${esc(fmtDayLong(r.today))}. Die Woche läuft noch.</p>` : ''}
       ${fresh ? '<p class="small muted">Neu für dich. Du findest jeden Rückblick später im Profil unter „Rückblicke“.</p>' : ''}</div>
     <div class="rv-verdict lv-${v.level}"><span class="rv-vico">${v.icon}</span><div><b>${esc(v.title)}</b><p>${esc(v.text)}</p></div></div>
     ${v.tips.length ? `<ul class="rv-tips">${v.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     <div class="stats rv-stats">${stats.map(([i, n, l]) => `<div class="card stat"><b>${i} ${esc(String(n))}</b><span>${esc(l)}</span></div>`).join('')}</div>
+    ${week ? `<div class="rv-chart" aria-label="Goon-Sessions pro Tag">${r.byDay.map((n, i) => `<div class="rv-bar"><span class="n">${n || ''}</span><i style="height:${Math.round((n / Math.max(1, ...r.byDay)) * 100)}%"></i><span class="m">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][i]}</span></div>`).join('')}</div>` : ''}
     ${year ? `<div class="rv-chart" aria-label="Goon-Sessions pro Monat">${r.byMonth.map((n, i) => `<div class="rv-bar"><span class="n">${n || ''}</span><i style="height:${Math.round((n / maxM) * 100)}%"></i><span class="m">${MON[i]}</span></div>`).join('')}</div>` : ''}
     ${facts.length ? `<div class="card rv-facts">${facts.map(([l, x]) => `<div class="rv-fact"><span>${esc(l)}</span><b>${esc(x)}</b></div>`).join('')}</div>` : ''}
     <p class="small muted rv-note">Es gibt keine feste Grenze, ab der Goonen ungesund ist. Entscheidend ist, ob es dir guttut. Die Bilanz ist ein Richtwert.</p>

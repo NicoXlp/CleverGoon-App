@@ -1,5 +1,6 @@
-// Monats- und Jahresrückblicke mit Bilanz.
-// Ein Rückblick gibt es ab dem letzten Tag des Zeitraums (Monatsletzter bzw. 31.12.).
+// Wochen-, Monats- und Jahresrückblicke mit Bilanz.
+// Monat und Jahr gibt es ab dem letzten Tag des Zeitraums (Monatsletzter bzw. 31.12.).
+// Die Woche (Montag bis Sonntag) gibt es sofort, sie zeigt den Stand bis heute.
 // Reine Berechnung ohne Firebase und ohne Seite, damit sie sich mit Testdaten prüfen lässt.
 import { addDays, daysBetween } from './logic.js';
 
@@ -10,8 +11,27 @@ const NEGATIVE = ['😶 Leer', '😔 Schlechtes Gewissen', '😤 Nicht befriedig
 const pad = (n) => String(n).padStart(2, '0');
 const lastDayOfMonth = (y, m) => new Date(y, m, 0).getDate(); // m = 1…12
 
-/** Zeitraum aus Schlüssel: '2026-11' (Monat) oder '2026' (Jahr) */
+const dateOf = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const keyOf = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+/** Montag der Woche, in der der Tag liegt */
+export const mondayOf = (day) => { const dt = dateOf(day); dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7)); return keyOf(dt); };
+/** Kalenderwoche nach ISO (die Woche mit dem ersten Donnerstag ist KW 1) */
+function isoWeek(monday) {
+  const th = dateOf(monday); th.setDate(th.getDate() + 3);
+  const y = th.getFullYear(), jan4 = new Date(y, 0, 4);
+  const w1 = new Date(y, 0, 4 - ((jan4.getDay() + 6) % 7));
+  return { y, w: 1 + Math.round((th - w1) / 604800000) };
+}
+const shortDate = (k, year) => { const [y, m, d] = k.split('-').map(Number); return `${d}.${m}.${year ? y : ''}`; };
+export const weekKey = (day) => `W${mondayOf(day)}`;
+
+/** Zeitraum aus Schlüssel: 'W2026-11-30' (Woche ab Montag), '2026-11' (Monat) oder '2026' (Jahr) */
 export function period(key) {
+  if (/^W\d{4}-\d{2}-\d{2}$/.test(key)) {
+    const start = key.slice(1), end = addDays(start, 6), { y, w } = isoWeek(start);
+    const range = `${shortDate(start, start.slice(0, 4) !== end.slice(0, 4))} bis ${shortDate(end, true)}`;
+    return { kind: 'week', key, y, w, start, end, range, label: `KW ${w} (${range})`, short: `KW ${w}` };
+  }
   if (/^\d{4}-\d{2}$/.test(key)) {
     const [y, m] = key.split('-').map(Number);
     return { kind: 'month', key, y, m, start: `${key}-01`, end: `${key}-${pad(lastDayOfMonth(y, m))}`, label: `${MONTHS[m - 1]} ${y}`, short: MONTHS[m - 1] };
@@ -19,11 +39,16 @@ export function period(key) {
   const y = Number(key);
   return { kind: 'year', key: String(y), y, start: `${y}-01-01`, end: `${y}-12-31`, label: `Jahr ${y}`, short: String(y) };
 }
-const prevKey = (p) => (p.kind === 'year' ? String(p.y - 1) : p.m === 1 ? `${p.y - 1}-12` : `${p.y}-${pad(p.m - 1)}`);
+export const prevKey = (p) => (p.kind === 'week' ? `W${addDays(p.start, -7)}` : p.kind === 'year' ? String(p.y - 1) : p.m === 1 ? `${p.y - 1}-12` : `${p.y}-${pad(p.m - 1)}`);
+/** Vergleichszeitraum in Worten */
+export const prevName = (kind) => ({ week: 'der Vorwoche', month: 'dem Vormonat', year: 'dem Vorjahr' }[kind]);
 
 /** Welche Rückblicke gibt es schon? Ab dem Monat bzw. Jahr der ersten Goon-Session bis heute, neueste zuerst. */
 export function availableReviews(firstDay, today) {
-  if (!firstDay || firstDay > today) return { years: [], months: [] };
+  if (!firstDay || firstDay > today) return { years: [], months: [], weeks: [] };
+  // Wochen: von der Woche der ersten Goon-Session bis zur aktuellen (die läuft noch und zeigt den Stand bis heute)
+  const weeks = [];
+  for (let m = mondayOf(firstDay); m <= today; m = addDays(m, 7)) weeks.push(`W${m}`);
   const months = [], years = [];
   let [y, m] = firstDay.split('-').map(Number);
   for (;;) {
@@ -34,7 +59,7 @@ export function availableReviews(firstDay, today) {
   }
   const fy = Number(firstDay.slice(0, 4));
   for (let yy = fy; `${yy}-12-31` <= today; yy++) years.push(String(yy));
-  return { years: years.reverse(), months: months.reverse() };
+  return { years: years.reverse(), months: months.reverse(), weeks: weeks.reverse() };
 }
 
 /** Der neueste Rückblick, der heute fertig wird bzw. gerade fertig ist (für die Meldung zum Monatsende) */
@@ -86,6 +111,8 @@ export function computeReview(key, goons, horny = [], { today, firstDay = null, 
   const prevTotal = prevGoons ? prevGoons.filter((x) => { const q = period(prevKey(p)); return x.day >= q.start && x.day <= q.end; }).length : null;
   // Monate im Jahr (für das Balkendiagramm)
   const byMonth = p.kind === 'year' ? Array.from({ length: 12 }, (_, i) => g.filter((x) => Number(x.day.slice(5, 7)) === i + 1).length) : null;
+  // Wochentage in der Woche (Montag bis Sonntag)
+  const byDay = p.kind === 'week' ? Array.from({ length: 7 }, (_, i) => perDay[addDays(p.start, i)] || 0) : null;
 
   const r = {
     key: p.key, kind: p.kind, label: p.label, short: p.short, start: p.start, end: p.end,
@@ -97,7 +124,8 @@ export function computeReview(key, goons, horny = [], { today, firstDay = null, 
     topFeeling: feelings[0] || null, topTrigger: triggers[0] || null,
     negativeShare: withFeeling ? negative / withFeeling : null,
     orgasmShare: orgasmKnown ? orgasms / orgasmKnown : null,
-    topWeekday: weekday, topPart: part, prevTotal, byMonth,
+    topWeekday: weekday, topPart: part, prevTotal, byMonth, byDay,
+    range: p.range || '', running: !!(today && today < p.end), today: today || null,
   };
   r.verdict = verdict(r);
   return r;
@@ -128,11 +156,11 @@ export function verdict(r) {
   if (r.topTrigger && ['🥱 Langeweile', '😰 Stress', '⏰ Gewohnheit', '🫠 Einsamkeit'].includes(r.topTrigger[0])) tips.push(`🎯 Häufigster Auslöser war ${r.topTrigger[0]}. Überleg dir, was du stattdessen tun kannst.`);
   if (r.prevTotal !== null && r.prevTotal > 0) {
     const diff = r.total - r.prevTotal;
-    if (diff < 0) tips.push(`📉 ${-diff} weniger als im ${r.kind === 'year' ? 'Vorjahr' : 'Vormonat'}. Stark!`);
-    else if (diff > 0) tips.push(`📈 ${diff} mehr als im ${r.kind === 'year' ? 'Vorjahr' : 'Vormonat'}.`);
+    if (diff < 0) tips.push(`📉 ${-diff} weniger als in ${prevName(r.kind)}. Stark!`);
+    else if (diff > 0 && !r.running) tips.push(`📈 ${diff} mehr als in ${prevName(r.kind)}.`);
   }
   return { level, ...base, tips };
 }
 
 /** Zeitraum als lesbare Zeitspanne für Meldungen */
-export const reviewTitle = (key) => (period(key).kind === 'year' ? `🎆 Dein Jahresrückblick ${key}` : `📊 Dein Monatsrückblick ${period(key).label}`);
+export const reviewTitle = (key) => { const p = period(key); return p.kind === 'week' ? `📆 Dein Wochenrückblick ${p.label}` : p.kind === 'year' ? `🎆 Dein Jahresrückblick ${key}` : `📊 Dein Monatsrückblick ${p.label}`; };

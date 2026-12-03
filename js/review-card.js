@@ -41,8 +41,8 @@ function wrap(ctx, text, max) {
 export async function renderReviewCard(r, { theme = 'nacht', scale = 1, type = 'image/png' } = {}) {
   const T = themeById(theme);
   const ink = (a = 1) => `rgba(${T.ink},${a})`;
-  const year = r.kind === 'year';
-  const H = year ? 1720 : 1350;
+  const year = r.kind === 'year', week = r.kind === 'week';
+  const H = year || week ? 1720 : 1350;
   const c = document.createElement('canvas');
   c.width = Math.round(W * scale); c.height = Math.round(H * scale);
   const ctx = c.getContext('2d');
@@ -64,10 +64,11 @@ export async function renderReviewCard(r, { theme = 'nacht', scale = 1, type = '
   ctx.fillStyle = ink(0.75); ctx.font = `700 30px ${FONT}`;
   ctx.fillText('💦 CLEVERGOON', P, 112);
   ctx.fillStyle = ink(0.6);
-  ctx.fillText(year ? 'JAHRESRÜCKBLICK' : 'MONATSRÜCKBLICK', P, 196);
+  ctx.fillText(year ? 'JAHRESRÜCKBLICK' : week ? `WOCHENRÜCKBLICK · ${r.range.toUpperCase()}` : 'MONATSRÜCKBLICK', P, 196);
   glow(true);
   ctx.fillStyle = ink(1); ctx.font = `800 92px ${FONT}`;
-  ctx.fillText(year ? `Mein Jahr ${r.key.slice(0, 4)}` : r.label, P, 290);
+  ctx.fillText(year ? `Mein Jahr ${r.key.slice(0, 4)}` : week ? `Meine ${r.short}` : r.label, P, 290);
+  if (week && r.running) { glow(false); ctx.fillStyle = ink(0.6); ctx.font = `600 28px ${FONT}`; ctx.fillText('Stand heute, die Woche läuft noch', P + 4, 336); }
   glow(false);
 
   // Bilanz
@@ -102,12 +103,13 @@ export async function renderReviewCard(r, { theme = 'nacht', scale = 1, type = '
   });
   y += 3 * (th + gap) + 12;
 
-  // Jahr: Monate als Balken
-  if (year && r.byMonth) {
-    const ch = 230, max = Math.max(1, ...r.byMonth), bw = (W - 2 * P) / 12;
+  // Jahr: Monate als Balken, Woche: Tage als Balken
+  const bars = year ? r.byMonth : week ? r.byDay : null;
+  if (bars) {
+    const ch = 230, max = Math.max(1, ...bars), bw = (W - 2 * P) / bars.length;
     rr(ctx, P, y, W - 2 * P, ch + 70, 30); ctx.fillStyle = tile; ctx.fill();
-    const MON = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-    r.byMonth.forEach((n, i) => {
+    const MON = year ? ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'] : ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    bars.forEach((n, i) => {
       const bh = Math.max(4, (n / max) * (ch - 60)), x = P + i * bw + bw * 0.22, by = y + ch - bh;
       if (T.glow) { ctx.shadowColor = T.bar; ctx.shadowBlur = 18; }
       rr(ctx, x, by, bw * 0.56, bh, 8); ctx.fillStyle = T.bar; ctx.fill();
