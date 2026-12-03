@@ -56,6 +56,9 @@ let dataStarted = false;
 
 // ─── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
+// Datumsformate einmal anlegen und wiederverwenden (toLocaleDateString baut jedes Mal ein neues, das kostet beim Start spürbar Zeit)
+const DTF = new Map();
+const dfmt = (d, opts) => { const k = JSON.stringify(opts); let f = DTF.get(k); if (!f) DTF.set(k, (f = new Intl.DateTimeFormat('de-DE', opts))); return f.format(d); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const haptic = (ms = 8) => { try { navigator.vibrate?.(ms); } catch { /* egal */ } };
 // Persönliche Farbe und Emoji – dieselbe Auswahl wie im Vermietertagebuch
@@ -138,11 +141,11 @@ function lastSeenLabel(ts) {
   const diff = Date.now() - ts;
   if (diff < 60e3) return 'gerade eben';
   if (diff < 3600e3) return `vor ${Math.floor(diff / 60e3)} Min.`;
-  const t = new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const t = dfmt(new Date(ts), { hour: '2-digit', minute: '2-digit' });
   const n = daysBetween(dayKey(ts), dayKey());
   if (n === 0) return `heute um ${t}`;
   if (n === 1) return `gestern um ${t}`;
-  return `am ${new Date(ts).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`;
+  return `am ${dfmt(new Date(ts), { day: 'numeric', month: 'short' })}`;
 }
 function presenceText(uid) {
   if (uid === S.user?.uid) return presenceHidden() ? '<span class="presence off">Status verborgen</span>' : '<span class="presence on">Online</span>';
@@ -173,7 +176,7 @@ function ago(ts) {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const weekday = (key) => { const [y, m, d] = key.split('-').map(Number); return WD[new Date(y, m - 1, d).getDay()]; };
-const fmtDate = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }); };
+const fmtDate = (key) => { const [y, m, d] = key.split('-').map(Number); return dfmt(new Date(y, m - 1, d), { day: 'numeric', month: 'short' }); };
 /** Begrüßung wie im Vermietertagebuch: morgens 5–11 Uhr, tagsüber 11–18 Uhr, abends 18–5 Uhr */
 function greeting() {
   const h = new Date().getHours();
@@ -182,7 +185,7 @@ function greeting() {
   return 'Guten Abend';
 }
 /** Datum lang, z. B. „Montag, 30. November“ */
-const fmtLong = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }); };
+const fmtLong = (key) => { const [y, m, d] = key.split('-').map(Number); return dfmt(new Date(y, m - 1, d), { weekday: 'long', day: 'numeric', month: 'long' }); };
 const header = (eyebrow, title, right = '') => `<header class="top"><div class="top-text"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1></div>${right}</header>`;
 
 let toastTimer;
@@ -546,8 +549,17 @@ function hideSplash(now = false) {
 document.getElementById('splash')?.addEventListener('click', () => { const el = document.getElementById('splash'); if (el) delete el.dataset.hiding; hideSplash(true); });
 setTimeout(() => hideSplash(true), 7000); // Sicherheitsnetz
 
+/** Während sich Ring und Tropfen der Startanimation zeichnen, nichts Schweres tun (sonst ruckelt sie).
+    Die App wird danach gezeichnet, solange der Knopf gedrückt wird und hineinzoomt (das läuft auf dem Grafikchip). */
+const SPLASH_DRAWN = 1500;
+const splashDrawn = () => new Promise((r) => {
+  const left = document.getElementById('splash') ? SPLASH_DRAWN - performance.now() : 0;
+  if (left > 0) setTimeout(r, left); else r();
+});
+
 async function start() {
   if (!CONFIG) return renderSetup();
+  await splashDrawn();
   // Sofort etwas zeigen – nicht erst auf Firebase warten. Firebase startet erst, wenn das erste Bild in Ruhe steht.
   if (restoreSnapshot()) { renderNow(); await afterFirstPaint(); }
   try {
@@ -1052,7 +1064,7 @@ function newsCard() {
     <div class="news-scroll ${NEWS.length > 1 ? 'more' : ''}" tabindex="0" aria-label="Neuigkeiten">${NEWS.map(entry).join('')}</div>
   </section>`;
 }
-const fmtLongDate = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }); };
+const fmtLongDate = (key) => { const [y, m, d] = key.split('-').map(Number); return dfmt(new Date(y, m - 1, d), { day: 'numeric', month: 'long' }); };
 // Scroll-Position der Neuigkeiten über ein Neuzeichnen hinweg behalten; Schatten unten weg, wenn man unten ist
 let newsScrollTop = 0;
 document.addEventListener('scroll', (e) => {
@@ -1386,11 +1398,11 @@ const SESS_VIS_DEFAULT = { feeling: false, trigger: false, orgasm: false, amount
 
 /** Zeitpunkt kurz: „Heute, 14:32“, „Gestern, 22:10“, „28. Nov., 09:15“ */
 function whenLabel(at) {
-  const d = new Date(at), t = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const d = new Date(at), t = dfmt(d, { hour: '2-digit', minute: '2-digit' });
   const n = daysBetween(dayKey(at), dayKey());
   if (n === 0) return `Heute, ${t}`;
   if (n === 1) return `Gestern, ${t}`;
-  return `${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}, ${t}`;
+  return `${dfmt(d, { day: 'numeric', month: 'short' })}, ${t}`;
 }
 /** Angaben als kleine Chips. withVis: eigene Ansicht mit 🔒/🌍 je Angabe */
 function sessionChips(d, { withVis = false, photo = false, video = false } = {}) {
@@ -2542,7 +2554,7 @@ function monthCal(perDay, today, o = {}) {
   const [y, mo] = m.split('-').map(Number);
   const daysIn = new Date(y, mo, 0).getDate();
   const lead = (new Date(y, mo - 1, 1).getDay() + 6) % 7;
-  const label = new Date(y, mo - 1, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  const label = dfmt(new Date(y, mo - 1, 1), { month: 'long', year: 'numeric' });
   let total = 0, active = 0, run = 0, bestRun = 0, iceMonth = 0;
   const firstDay = firstAll;
   const days = Array.from({ length: daysIn }, (_, i) => {
@@ -2589,7 +2601,7 @@ function iceDaysTotal(days, today = dayKey()) {
 }
 // ── Rückblicke (Monat und Jahr) mit Bilanz ──
 const firstGoonDay = () => (S.goons.length ? S.goons[S.goons.length - 1].day : null);
-const fmtDayLong = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }); };
+const fmtDayLong = (k) => { const [y, m, d] = k.split('-').map(Number); return dfmt(new Date(y, m - 1, d), { day: 'numeric', month: 'long', year: 'numeric' }); };
 function reviewsSection(today) {
   const a = availableReviews(firstGoonDay(), today);
   const complete = S.goons.length < 400; // sonst sind ältere Einträge nicht geladen → Bilanz erst beim Öffnen
@@ -2805,9 +2817,9 @@ function openDaySessions(day) {
   const list = S.goons.filter((g) => g.day === day);
   const hl = S.horny.filter((h) => h.day === day).sort((a, b) => a.at - b.at);
   if (!list.length && !hl.length) return;
-  const tm = (at) => new Date(at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const tm = (at) => dfmt(new Date(at), { hour: '2-digit', minute: '2-digit' });
   const [y, m, d] = day.split('-').map(Number);
-  const title = new Date(y, m - 1, d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  const title = dfmt(new Date(y, m - 1, d), { weekday: 'long', day: 'numeric', month: 'long' });
   closeDialog();
   $dialog.innerHTML = `<div class="dlg">
     <div><h3>${esc(title)}</h3><p class="small muted" style="margin-top:4px">${[list.length ? plural(list.length, 'Goon-Session', 'Goon-Sessions') : 'Keine Goon-Session', hl.length ? plural(hl.length, 'Horny-Moment', 'Horny-Momente') : ''].filter(Boolean).join(' · ')}</p></div>
