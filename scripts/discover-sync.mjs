@@ -31,7 +31,6 @@ export const MATCH = {
   americancum: (g) => has(g, /cum|jizz|load|orgasm/i) && has(g, /american|usa/i),
   canadianmuscle: (g) => has(g, MUSCLE_RE) && has(g, /canad/i),
   canadiancum: (g) => has(g, /cum|jizz|load|orgasm/i) && has(g, /canad/i),
-  fireman: (g) => has(g, /fire ?(fighter|man|men)|feuerwehr/i),
 };
 export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], mencum: ['gay'], germanmuscle: ['gay'], sauna: ['gay'], gym: ['gay'], outdoor: ['gay'], mutualjerk: ['gay'], americanmuscle: ['gay'], canadianmuscle: ['gay'], police: ['gay'], fireman: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
 /** KI-erstellte GIFs erkennen (Tags, Nischen oder Beschreibung), die werden nie gezeigt */
