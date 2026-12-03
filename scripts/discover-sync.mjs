@@ -15,6 +15,7 @@ export const TOPICS = {
   hairychest: 'Hairy Chest', hairy: 'Hairy', shredded: 'Ripped|Abs|Fitness', bigdick: 'Big Dick', sixpack: 'Abs',
   gangbang: 'Gangbang|Gang Bang', bukkake: 'Bukkake', facecum: 'Facial|Cum On Face', cum: 'Cum', mencum: 'Cumming|Male Orgasm',
   german: 'German', germanmuscle: 'German,Muscles|German,Muscle|German,Abs|German',
+  uniform: 'Uniform|Military|Police',
   sauna: 'Sauna|Steam Room', gym: 'Gym|Locker Room', outdoor: 'Outdoor|Outside|Nature', mutualjerk: 'Mutual Masturbation|Circle Jerk|Jerking Together',
 };
 // Themen nur für bestimmte Kategorien (Rest für alle)

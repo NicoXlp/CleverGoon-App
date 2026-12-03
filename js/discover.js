@@ -9,9 +9,10 @@ import { PUSH_WORKER_URL } from './config.js';
 const PAGE = 15;
 const AHEAD = 1;      // so viele Videos im Voraus laden (erst, wenn das aktuelle läuft, damit es die volle Leitung hat)
 const KEEP = 3;       // weiter entfernte Videos wieder freigeben (Speicher)
-const TIMEOUT = 8000;
+const TIMEOUT = 6000;
+const STALL = 6000; // läuft das aktuelle Video so lange nicht an, über den anderen Weg neu laden
 // Ladeweg je Gerät: 'direct' (direkt von RedGIFs), 'proxy' (über den Push-Dienst, ohne Referer) oder 'blob' (ganz herunterladen)
-const MODE_KEY = 'cg.discMode';
+const MODE_KEY = 'cg.discMode2'; // neu: alte Geräte hingen durch einen iPhone-Fehler oft auf dem langsamen Weg fest
 const LIST_KEY = 'cg.discLists3'; // Nummer erhöhen, wenn alte gespeicherte Listen nicht mehr gezeigt werden sollen
 const RG_PROXY = `${PUSH_WORKER_URL}/rg/`;
 const viaProxy = (u) => RG_PROXY + u.replace(/^https:\/\/media\.redgifs\.com\//, '');
@@ -24,7 +25,7 @@ export const TOPICS = [
   ['shredded', '⚡ Shredded', ['gay']], ['sixpack', '🍫 Sixpack', ['gay']], ['bigdick', '🍆 Big Dick', ['gay']],
   ['hairychest', '🐻 Hairy Chest', ['gay', 'bi']], ['hairy', '🧔 Hairy', ['gay', 'bi']],
   ['blowjob', '👄 Blowjob'], ['jerkoff', '✊ Wichsen'], ['anal', '🍑 Anal'], ['solo', '🙋 Solo'],
-  ['gangbang', '👥 Gang Bang'], ['bukkake', '🌊 Bukkake'], ['facecum', '😮 Facecum'], ['cum', '💧 Cum'], ['mencum', '👨 Men Cum', ['gay']],
+  ['gangbang', '👥 Gang Bang'], ['bukkake', '🌊 Bukkake'], ['facecum', '😮 Facecum'], ['cum', '💧 Cum'], ['mencum', '👨 Men Cum', ['gay']], ['uniform', '🎖️ Uniform'],
   ['german', '🇩🇪 German'], ['germanmuscle', '🇩🇪 German Muscle', ['gay']],
   ['sauna', '🧖 Sauna', ['gay']], ['gym', '🏋️ Gym', ['gay']], ['outdoor', '🌳 Outdoor', ['gay']], ['mutualjerk', '🤝 Gemeinsames Wichsen', ['gay']],
 ];
@@ -125,7 +126,7 @@ export function stopDiscover() {
   st = null;
   s.dead = true;
   s.io?.disconnect();
-  clearTimeout(s.tapTimer);
+  clearTimeout(s.tapTimer); clearTimeout(s.wdT); clearTimeout(s.aheadT);
   document.removeEventListener('visibilitychange', s.onVis);
   s.feed.querySelectorAll('video').forEach((v) => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch { /* egal */ } });
   s.urls.forEach((u) => URL.revokeObjectURL(u));
@@ -301,14 +302,33 @@ function play(s, el) {
     if (!v) return;
     v.muted = !s.sound();
     v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+    watchdog(s, el, v);
   });
+}
+/** Hängt das aktuelle Video (lädt nicht an), einmal über den anderen Weg neu laden */
+function watchdog(s, el, v) {
+  clearTimeout(s.wdT);
+  if (el._retried) return;
+  s.wdT = setTimeout(() => {
+    if (s.dead || s.current !== el || !v.isConnected || v.readyState >= 3 || document.hidden) return;
+    const cur = v.currentSrc || v.src || '';
+    if (cur.startsWith('blob:')) return;
+    el._retried = true;
+    const src = cur.startsWith(RG_PROXY) ? okUrl(el._it.sd) : viaProxy(el._it.sd);
+    if (!src) return;
+    const t = v.currentTime;
+    v.src = src;
+    try { if (t) v.currentTime = t; } catch { /* egal */ }
+    v.muted = !s.sound();
+    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  }, STALL);
 }
 function unload(s, x) {
   if (!x._loading) return;
   const v = x.querySelector('video');
   if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch { /* egal */ } }
   if (x._url) { URL.revokeObjectURL(x._url); s.urls.delete(x.dataset.id); x._url = null; }
-  x._loading = null;
+  x._loading = null; x._retried = false;
   const box = x.querySelector('.hub-media');
   if (box && x._it) box.innerHTML = posterHtml(x._it);
 }
@@ -351,6 +371,7 @@ function mountVideo(el, src) {
   box.appendChild(v);
   return v;
 }
+const OK_EVENTS = ['loadedmetadata', 'loadeddata', 'canplay', 'playing'];
 function viaStream(s, el, it, src) {
   return new Promise((resolve, reject) => {
     const v = mountVideo(el, src);
@@ -358,16 +379,18 @@ function viaStream(s, el, it, src) {
     const end = (ok) => {
       if (done) return;
       done = true; clearTimeout(t);
-      v.removeEventListener('loadeddata', onOk); v.removeEventListener('error', onErr);
-      if (ok) { el.classList.add('ready'); resolve(); } else { v.remove(); reject(new Error('Stream')); }
+      OK_EVENTS.forEach((e) => v.removeEventListener(e, onOk)); v.removeEventListener('error', onErr);
+      if (ok) resolve(); else { v.remove(); reject(new Error('Stream')); }
     };
+    // Erfolg, sobald die Datei antwortet (Kopfdaten da). Die Dateien sind fürs Streaming vorbereitet, das geht in Bruchteilen einer Sekunde.
     const onOk = () => end(true), onErr = () => end(false);
-    const t = setTimeout(() => end(v.readyState >= 1 || v.networkState === 2), TIMEOUT);
-    v.addEventListener('loadeddata', onOk);
+    const t = setTimeout(() => end(v.readyState >= 1), TIMEOUT);
+    OK_EVENTS.forEach((e) => v.addEventListener(e, onOk));
     v.addEventListener('error', onErr);
-    if (v.readyState >= 2) end(true);
-    // iPhones laden ohne Abspielen nichts vor: kurz stumm anspielen, dann (falls nicht dran) wieder anhalten
-    if (s.current !== el) v.play().then(() => { if (s.current !== el) v.pause(); }).catch(() => {});
+    if (v.readyState >= 1) end(true);
+    // iPhones laden erst, wenn abgespielt wird. Deshalb sofort stumm starten (nicht erst warten),
+    // und wenn das Video gerade nicht dran ist (vorladen), gleich wieder anhalten.
+    v.play().then(() => { if (s.current !== el || s.dead) v.pause(); }).catch(() => {});
   });
 }
 async function viaBlob(s, el, it) {
