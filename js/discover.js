@@ -32,10 +32,10 @@ export const TOPICS = [
   ['sauna', '🧖 Sauna', ['gay']], ['gym', '🏋️ Gym', ['gay']], ['outdoor', '🌳 Outdoor', ['gay']], ['mutualjerk', '🤝 Gemeinsames Wichsen', ['gay']],
 ];
 // KI-erstellte GIFs nie zeigen (die Listen sind schon gefiltert, das hier fängt ältere Listen und „Gefällt mir“ ab)
-const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b/i;
+const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|ai ?(art|porn|girls?|boys?|guys?|men|model|hunks?|muscle|gay|nsfw|video|animation|creat\w*)|(^|[^a-z])(aiart|aiporn|aigenerated|aigen|aigay|nsfwai|unstable ?diffusion|sdxl|comfyui|dall-?e|novelai|faceswap|face ?swap|synthetic|hentai|anime|cartoons?|animated|animation|3d|cgi|rendered|render|sfm|blender|rule ?34|koikatsu|daz ?3d|virt-?a-?mate|vam|honey ?select|digital ?art|fake)([^a-z]|$)/i;
 // Transgender, Furry, Femboy und Asia ausblenden, wenn es ausdrücklich in den Hashtags steht
 const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?|girl ?dick|girl ?cock|futa|futanari|asians?|asia|japan|japanese|jav|chinese|china|korean?s?|thai|thailand|filipin[ao]s?|pinay|pinoy|vietnam(ese)?|indonesian?|malaysian?|cambodian|taiwan(ese)?|hong ?kong)([^a-z]|$)/i;
-const FEMALE_RE = /(^|[^a-z])(pussy|tits|titties|boobs?|girls?|girlfriends?|wom[ae]n|milfs?|wife|wives|hotwife|lesbians?|straight|str8|hetero|females?|ffm|mmf|latinas?|babes?|stepmom|stepsis(ter)?|schoolgirls?|cougars?|bbw|futa|futanari)([^a-z]|$)/i;
+const FEMALE_RE = /(^|[^a-z])(pussy|tits|titties|boobs?|girls?|girlfriends?|wom[ae]n|milfs?|wife|wives|hotwife|lesbians?|straight|str8|hetero|females?|ffm|mmf|latinas?|babes?|stepmom|stepsis(ter)?|schoolgirls?|cougars?|bbw|futa|futanari|busty|curvy|petite|pawg|thicc|cowgirl|squirt(s|ing)?|booty|blondes?|brunettes?|redheads?|her|she|gf|wifey|camgirls?|e-?girls?|goddess|mistress|dominatrix|femdom|pegging|strap ?on|tribbing|scissoring|cuckqueen|hotwifing|vixen|bimbo|nympho|slutwife|creampie ?pussy)([^a-z]|$)/i;
 const hasFemale = (it) => (it?.tags || []).some((t) => FEMALE_RE.test(String(t).replace(/boy[ -]?pussy|man[ -]?tits|moobs/gi, '')));
 const isAi = (it) => (it?.tags || []).some((t) => AI_RE.test(String(t)) || BLOCK_RE.test(String(t)));
 export const LIKED = ['liked', '❤️ Gefällt mir'];
