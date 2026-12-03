@@ -255,3 +255,22 @@ html.hub-lock, html.hub-lock body { overflow: hidden; }
 .hub-comments { overflow-x: hidden; }
 .hc-form { grid-template-columns: minmax(0, 1fr); }
 .hc-row input { width: 0; }
+/* Reiter Buddys / Entdecken, Kategorien und Themen oben im GoonHub */
+.hub-tops { position: absolute; z-index: 3; left: 0; right: 0; top: calc(var(--safe-t, 0px) + 58px); display: grid; justify-items: center; gap: 6px; padding: 0 12px; pointer-events: none; }
+.hub-tops[hidden] { display: none; }
+.hub-tops > * { pointer-events: auto; }
+.hub-tops .hub-filter { position: static; transform: none; left: auto; top: auto; }
+.hub-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(0, 0, 0, .4); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.hub-tabs button { border: 0; font: inherit; font-size: 14px; font-weight: 800; padding: 7px 14px; border-radius: 999px; background: none; color: rgba(255, 255, 255, .65); cursor: pointer; }
+.hub-tabs button.on { background: #fff; color: #111; }
+.hub-topics { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.hub-topics::-webkit-scrollbar { display: none; }
+.hub-topics[hidden] { display: none; }
+.hub-topics button { flex: none; border: 0; font: inherit; font-size: 12.5px; font-weight: 700; padding: 6px 11px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  background: rgba(0, 0, 0, .35); color: rgba(255, 255, 255, .75); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.hub-topics button.on { background: #ff3b5c; color: #fff; }
+/* Entdecken: Hintergrund und Vorschaubild als <img> (ohne Referer) */
+.hub-bgimg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(30px) brightness(.5); }
+.hub-post.disc .hub-media { position: relative; }
+.disc-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.hub-post.disc .hub-media .spinner { position: relative; z-index: 1; }

@@ -52,6 +52,57 @@ function uidFromToken(token) {
 }
 
 /** GIPHY-Suche weiterreichen: type = status | trending | search, q, offset */
+// ─── Entdecken: RedGIFs ──────────────────────────────────────────────────────
+// Die Suche braucht einen Zugangsschlüssel im Header; die Vorab-Anfrage des Browsers erlaubt RedGIFs nur für die
+// eigene Seite. Deshalb sucht der Push-Dienst und gibt eine schlanke Liste zurück. Videos und Vorschaubilder lädt
+// das Handy selbst (ohne Referer, das erlaubt RedGIFs für die App).
+const RG = 'https://api.redgifs.com/v2';
+const RG_TOPICS = { popular: '', cumshot: 'Cumshot', blowjob: 'Blowjob', jerkoff: 'Jerk Off', anal: 'Anal', solo: 'Solo Male', muscle: 'Muscle', suit: 'Suit|Office|Business' };
+const RG_GAY_ONLY = ['muscle', 'suit']; // nur bei Gay (z. B. Anzüge gibt es kaum, „Office“ kommt dem am nächsten)
+const RG_CATS = {
+  gay: { tag: 'Gay', popular: 'Gay', keep: (s) => s.includes('gay') },
+  bi: { tag: 'Bisexual', popular: 'Bisexual', keep: (s) => s.includes('bisexual') },
+  hetero: { tag: '', popular: 'Straight', keep: (s) => s.includes('straight') && !s.includes('gay') },
+};
+let rgToken = null;
+async function rgFetch(path, fetchImpl, tries = 4) {
+  for (let i = 0; i < tries; i++) {
+    if (!rgToken || i > 0) {
+      const t = await fetchImpl(`${RG}/auth/temporary`);
+      rgToken = (await t.json()).token;
+    }
+    const r = await fetchImpl(`${RG}/${path}`, { headers: { Authorization: `Bearer ${rgToken}` } });
+    if (r.status === 401) continue; // Schlüssel gehört zu einem anderen Gerät/IP → neu holen
+    return r;
+  }
+  return null;
+}
+export async function discover(url, cors, fetchImpl, { tries = 4 } = {}) {
+  if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden' }, 403, cors);
+  const cat = RG_CATS[url.searchParams.get('cat')] ? url.searchParams.get('cat') : 'gay';
+  const topic = url.searchParams.get('topic') in RG_TOPICS ? url.searchParams.get('topic') : 'cumshot';
+  const page = Math.max(1, Math.min(100, parseInt(url.searchParams.get('page') || '1', 10) || 1));
+  const c = RG_CATS[cat];
+  if (RG_GAY_ONLY.includes(topic) && cat !== 'gay') return json({ items: [], page, more: false }, 200, cors);
+  // ein Thema kann mehrere Tags haben (z. B. Anzüge: Suit, Office, Business) → nacheinander abfragen und mischen
+  const variants = topic === 'popular' ? [c.popular] : RG_TOPICS[topic].split('|').map((t) => [c.tag, t].filter(Boolean).join(','));
+  const bodies = [];
+  for (const tags of variants) {
+    const r = await rgFetch(`gifs/search?tags=${encodeURIComponent(tags)}&order=trending&count=40&page=${page}`, fetchImpl, tries);
+    if (r?.ok) bodies.push(await r.json());
+  }
+  if (!bodies.length) return json({ error: 'redgifs', status: 502 }, 502, cors);
+  const body = { gifs: bodies.flatMap((b) => b.gifs || []), pages: Math.max(...bodies.map((b) => b.pages || 1)) };
+  const okUrl = (u) => (typeof u === 'string' && /^https:\/\/media\.redgifs\.com\//.test(u) ? u : null);
+  const items = (body.gifs || [])
+    .filter((g) => g.type === 1 && c.keep(g.sexuality || []) && okUrl(g.urls?.sd))
+    .map((g) => ({
+      id: String(g.id), w: g.width || 9, h: g.height || 16, dur: g.duration || 0, audio: !!g.hasAudio,
+      sd: okUrl(g.urls.sd), poster: okUrl(g.urls.poster) || okUrl(g.urls.thumbnail), tags: (g.tags || []).slice(0, 5), user: String(g.userName || ''),
+    }));
+  return new Response(JSON.stringify({ items, page, more: page < (body.pages || 1) }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=600', ...cors } });
+}
+
 async function gifs(url, env, cors, fetchImpl) {
   if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden' }, 403, cors);
   const type = url.searchParams.get('type') || 'trending';
@@ -80,6 +131,8 @@ export default {
     if (request.method === 'GET' && url.pathname === '/') return json({ ok: true, service: 'clevergoon-push' }, 200, cors);
     // GIF-Suche: Der GIPHY-Schlüssel bleibt geheim (Secret GIPHY_API_KEY), nur Anfragen von der App
     if (request.method === 'GET' && url.pathname === '/gifs') return gifs(url, env, cors, fetchImpl);
+    // Entdecken im GoonHub: Erwachsenen-GIFs von RedGIFs (nur für die App)
+    if (request.method === 'GET' && url.pathname === '/discover') return discover(url, cors, fetchImpl);
     if (request.method !== 'POST' || !['/notify', '/feedback', '/dm'].includes(url.pathname)) return json({ error: 'not found' }, 404, cors);
 
     const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');

@@ -4,6 +4,7 @@
 import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia, sniffGif } from './media.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText } from './video.js';
 import { giphyOn, openGiphy, giphyImg } from './giphy.js';
+import { renderDiscover, stopDiscover, TOPICS, topicsFor } from './discover.js';
 
 let C = null; // Verbindung zur App: me(), buddies(), nameFor, avatarFor, ago, toast, store, loadFeed, addPost, deletePost, like, setAdult
 export function initHub(ctx) { C = ctx; }
@@ -70,7 +71,11 @@ export function openHub() {
       <b class="hub-title">GoonHub <span class="hub-18">18+</span></b>
       <button type="button" class="hub-btn off" data-h="add" aria-label="Posten">＋</button>
     </header>
-    <div class="hub-filter" role="group" aria-label="Kategorien" hidden></div>
+    <div class="hub-tops" hidden>
+      <div class="hub-tabs" role="tablist"><button type="button" role="tab" data-h="mode" data-mode="buddies">👥 Buddys</button><button type="button" role="tab" data-h="mode" data-mode="discover">🔥 Entdecken</button></div>
+      <div class="hub-filter" role="group" aria-label="Kategorien" hidden></div>
+      <div class="hub-topics" role="group" aria-label="Themen" hidden></div>
+    </div>
     <div class="hub-feed" tabindex="-1"></div>`;
   document.body.appendChild(hub);
   document.documentElement.classList.add('hub-lock');
@@ -87,6 +92,7 @@ export function closeHub() {
   $$('[data-c="close"]', hub).forEach((x) => x.click());
   const el = hub; hub = null;
   io?.disconnect(); io = null;
+  stopDiscover();
   $$('video', el).forEach((v) => { try { v.pause(); } catch { /* egal */ } });
   el.classList.remove('open');
   document.documentElement.classList.remove('hub-lock');
@@ -133,14 +139,39 @@ function gate() {
 }
 
 /* ── Feed ── */
+/* ── Reiter: Buddys (Beiträge der Buddys) und Entdecken (RedGIFs) ── */
+const MODE_KEY = 'cg.hubMode', TOPIC_KEY = 'cg.hubTopic';
+let mode = 'buddies', postsLoaded = false;
+const topic = () => { const t = lsGet(TOPIC_KEY); return topicsFor(catFilter()).some((x) => x[0] === t) ? t : 'cumshot'; };
+const DISC_CAT = { gay: 'gay', bi: 'bi', hetero: 'hetero' };
 async function start() {
   if (!hub) return;
-  $('[data-h="add"]', hub).classList.remove('off');
+  $('.hub-tops', hub).hidden = false;
   paintFilter();
+  mode = lsGet(MODE_KEY) === 'discover' ? 'discover' : 'buddies';
+  showMode();
+}
+async function showMode() {
+  if (!hub) return;
+  $$('[data-h="mode"]', hub).forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+  $('[data-h="add"]', hub).classList.toggle('off', mode !== 'buddies');
+  const tp = $('.hub-topics', hub);
+  tp.hidden = mode !== 'discover';
   const feed = $('.hub-feed', hub);
-  feed.innerHTML = '<div class="hub-load"><div class="spinner"></div></div>';
-  try { posts = await C.loadFeed([C.me().uid, ...C.buddies()]); } catch (e) { console.error(e); posts = []; }
-  if (hub) renderFeed();
+  if (mode === 'discover') {
+    io?.disconnect();
+    tp.innerHTML = topicsFor(catFilter()).map(([id, l]) => `<button type="button" data-h="topic" data-topic="${id}" class="${id === topic() ? 'on' : ''}" aria-pressed="${id === topic()}">${l}</button>`).join('');
+    renderDiscover(feed, { cats: catFilter().map((c) => DISC_CAT[c]).filter(Boolean), topic: topic(), sound: () => soundOn });
+    return;
+  }
+  stopDiscover();
+  if (!postsLoaded) {
+    feed.innerHTML = '<div class="hub-load"><div class="spinner"></div></div>';
+    try { posts = await C.loadFeed([C.me().uid, ...C.buddies()]); } catch (e) { console.error(e); posts = []; }
+    postsLoaded = true;
+    if (!hub || mode !== 'buddies') return;
+  }
+  renderFeed();
 }
 
 function renderFeed() {
@@ -255,9 +286,20 @@ async function onClick(e) {
       const next = f.includes(id) ? f.filter((x) => x !== id) : [...f, id];
       if (!next.length) return C.toast('Mindestens eine Kategorie muss an sein');
       lsSet(CAT_KEY, JSON.stringify(CATS.map((c) => c.id).filter((x) => next.includes(x))));
-      paintFilter(); renderFeed();
-      $('.hub-feed', hub).scrollTop = 0;
+      paintFilter();
+      if (mode === 'discover') showMode(); else { renderFeed(); $('.hub-feed', hub).scrollTop = 0; }
       return;
+    }
+    if (h === 'mode') {
+      if (b.dataset.mode === mode) return;
+      mode = b.dataset.mode === 'discover' ? 'discover' : 'buddies';
+      lsSet(MODE_KEY, mode);
+      return showMode();
+    }
+    if (h === 'topic') {
+      if (b.dataset.topic === topic()) return;
+      lsSet(TOPIC_KEY, b.dataset.topic);
+      return showMode();
     }
     if (h === 'react' && art) return $('.hub-emo', art) ? closePicker() : openPicker(art);
     if (h === 'emo' && art) { closePicker(); return setReaction(art, b.dataset.emo); }
@@ -705,6 +747,7 @@ function compose() {
       const post = await C.addPost({ caption: form.cap.value.trim().slice(0, 300), media, people, tags, cat });
       tagList.forEach((t) => C.notify?.(t.uid, '🔞 hat dich in einem GoonHub-Beitrag markiert'));
       posts = [post, ...posts.filter((x) => x.id !== post.id)];
+      if (mode !== 'buddies') { mode = 'buddies'; lsSet(MODE_KEY, mode); stopDiscover(); $$('[data-h="mode"]', hub).forEach((x) => x.classList.toggle('on', x.dataset.mode === 'buddies')); $('.hub-topics', hub).hidden = true; }
       busy = false; close();
       renderFeed();
       $('.hub-feed', hub).scrollTop = 0;
