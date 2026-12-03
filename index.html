@@ -12,6 +12,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CleverGoon">
   <link rel="manifest" href="manifest.webmanifest">
+  <!-- Sofort in der Hintergrundfarbe der App, noch bevor die Styles geladen sind (kein schwarzes oder weißes Aufblitzen) -->
+  <style>html,body{background:#eef5f6}@media (prefers-color-scheme:dark){html:not([data-theme=light]),html:not([data-theme=light]) body{background:#060b0e}}html[data-theme=dark],html[data-theme=dark] body{background:#060b0e}</style>
   <script>
     // Handys (iPhone, Android-Handys) erkennen: Navigationsleiste bleibt unten.
     // Android-Tablets schicken kein „Mobile“ mit und bekommen die Leiste rechts.
@@ -43,10 +45,39 @@
   <link rel="icon" href="icons/favicon-48.png?v=4" type="image/png" sizes="48x48">
   <link rel="mask-icon" href="icons/mask-icon.svg?v=4" color="#22d3dc">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=4">
+  <!-- Startbild für iPhones (vom Home-Bildschirm): statt Schwarz gleich die Hintergrundfarbe der App -->
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: dark) and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/dark-440x956@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: dark) and (device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/dark-420x912@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: dark) and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/dark-402x874@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: dark) and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/dark-430x932@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: dark) and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/dark-393x852@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: dark) and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/dark-428x926@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: dark) and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/dark-390x844@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: dark) and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/dark-375x812@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: dark) and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/dark-414x896@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: dark) and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/startup/dark-414x896@2.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: dark) and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/startup/dark-375x667@2.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: light) and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/light-440x956@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: light) and (device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/light-420x912@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: light) and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/light-402x874@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: light) and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/light-430x932@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: light) and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/light-393x852@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: light) and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/light-428x926@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: light) and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/light-390x844@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: light) and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/light-375x812@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: light) and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/startup/light-414x896@3.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: light) and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/startup/light-414x896@2.png">
+  <link rel="apple-touch-startup-image" media="(prefers-color-scheme: light) and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/startup/light-375x667@2.png">
   <!-- Firebase schon beim Öffnen parallel laden und vorbereiten – der eigentliche Start kommt danach ohne Wartezeit -->
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin>
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin>
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin>
+  <!-- App-Dateien gleichzeitig laden statt eine nach der anderen -->
+  <link rel="modulepreload" href="js/db.js"><link rel="modulepreload" href="js/logic.js"><link rel="modulepreload" href="js/config.js">
+  <link rel="modulepreload" href="js/compat.js"><link rel="modulepreload" href="js/news.js"><link rel="modulepreload" href="js/chat.js">
+  <link rel="modulepreload" href="js/hub.js"><link rel="modulepreload" href="js/discover.js"><link rel="modulepreload" href="js/media.js">
+  <link rel="modulepreload" href="js/review.js"><link rel="modulepreload" href="js/review-card.js"><link rel="modulepreload" href="js/video.js">
+  <link rel="modulepreload" href="js/giphy.js"><link rel="modulepreload" href="js/hublens.js">
   <link rel="stylesheet" href="css/chat.css?v=5">
   <link rel="stylesheet" href="css/hub.css?v=19">
   <link rel="stylesheet" href="css/style.css?v=89">
@@ -124,6 +155,6 @@
     <div class="sheet-backdrop"></div>
     <div class="sheet" id="dialog" role="dialog" aria-modal="true"></div>
   </div>
-  <script type="module" src="js/app.js?v=135"></script>
+  <script type="module" src="js/app.js?v=136"></script>
 </body>
 </html>

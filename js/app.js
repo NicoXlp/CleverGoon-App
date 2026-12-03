@@ -3040,7 +3040,11 @@ if ('serviceWorker' in navigator && !EMU) {
     swReloaded = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js').then((r) => r.update?.()).catch(() => {});
+  navigator.serviceWorker.register('sw.js').then((r) => {
+    r.update?.();
+    // Auch beim Zurückholen aus dem Hintergrund nach einer neuen Version schauen (greift dann beim nächsten Start)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update?.().catch(() => {}); });
+  }).catch(() => {});
 }
 
 start();

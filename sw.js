@@ -1,5 +1,5 @@
 // Service Worker: Offline-Cache, damit CleverGoon auch ohne Netz startet
-const CACHE = 'clevergoon-v135';
+const CACHE = 'clevergoon-v136';
 const ASSETS = [
   './', './index.html', './css/style.css', './js/app.js', './js/db.js', './js/logic.js', './js/config.js', './js/compat.js', './js/news.js', './js/chat.js', './js/media.js', './css/chat.css', './js/hub.js', './css/hub.css', './js/giphy.js', './js/video.js', './js/review.js', './js/review-card.js', './js/discover.js', './js/hublens.js',
   './manifest.webmanifest', './icons/logo.png', './icons/favicon.png', './icons/favicon-32.png', './icons/favicon-16.png', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
@@ -18,10 +18,10 @@ self.addEventListener('activate', (e) => {
 });
 
 // Schneller Start:
-// - Die Startseite kommt vom Server (Updates kommen an), aber höchstens 3 Sekunden warten, sonst aus dem Speicher.
+// - Die Startseite kommt sofort aus dem Speicher dieser Version, ohne aufs Netz zu warten (kein schwarzer Bildschirm).
+//   Updates kommen über einen neuen Service Worker: er lädt die neue Version, übernimmt, und die App lädt kurz nach dem Start neu.
 // - Alle anderen App-Dateien sofort aus dem Speicher dieser Version (jede neue Version bringt ihren eigenen Speicher mit,
 //   dadurch passen die Dateien immer zusammen). Was nicht im Speicher ist, kommt vom Server und wird gemerkt.
-const NAV_WAIT = 3000;
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -29,14 +29,9 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
-      const net = fetch(req, { cache: 'no-cache' }).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); }
-        return res;
-      });
-      const cached = await caches.match('./index.html', { cacheName: CACHE }) || await caches.match('./index.html');
-      if (!cached) return net.catch(() => new Response('Offline', { status: 503 }));
-      const timeout = new Promise((r) => setTimeout(() => r(null), NAV_WAIT));
-      return (await Promise.race([net.catch(() => null), timeout])) || cached;
+      const cached = await caches.match('./index.html', { cacheName: CACHE });
+      if (cached) return cached;
+      try { return await fetch(req, { cache: 'no-cache' }); } catch { return (await caches.match('./index.html')) || new Response('Offline', { status: 503 }); }
     })());
     return;
   }
