@@ -32,7 +32,7 @@ export const MATCH = {
   canadianmuscle: (g) => has(g, MUSCLE_RE) && has(g, /canad/i),
   canadiancum: (g) => has(g, /cum|jizz|load|orgasm/i) && has(g, /canad/i),
 };
-export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], mencum: ['gay'], germanmuscle: ['gay'], sauna: ['gay'], gym: ['gay'], outdoor: ['gay'], mutualjerk: ['gay'], americanmuscle: ['gay'], canadianmuscle: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
+export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], mencum: ['gay'], germanmuscle: ['gay'], sauna: ['gay'], gym: ['gay'], outdoor: ['gay'], mutualjerk: ['gay'], americanmuscle: ['gay'], canadianmuscle: ['gay'], police: ['gay'], fireman: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
 /** KI-erstellte GIFs erkennen (Tags, Nischen oder Beschreibung), die werden nie gezeigt */
 export const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|\bkünstliche intelligenz\b/i;
 // Ausgeblendet, wenn es ausdrücklich in den Hashtags steht: Transgender, Furry, Femboy, Asia
