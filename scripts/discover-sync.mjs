@@ -34,7 +34,8 @@ export const CATS = {
   bi: { tag: 'Bisexual', popular: 'Bisexual', keep: (s) => s.includes('bisexual') },
   hetero: { tag: '', popular: 'Straight', keep: (s) => s.includes('straight') && !s.includes('gay') },
 };
-const MAX_ITEMS = 120;
+const MAX_ITEMS = 200;
+const MIN_FRESH = 80; // weniger als das aus den letzten 7 Tagen → mit den besten der letzten 28 Tage auffüllen
 const okUrl = (u) => (typeof u === 'string' && /^https:\/\/media\.redgifs\.com\//.test(u) ? u : null);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -90,8 +91,13 @@ export async function collect(rg, cat, topic) {
     return items.slice(0, MAX_ITEMS);
   };
   let order = 'top7';
-  let items = await run(order, 3);
-  if (items.length < 12) { const wider = await run('top28', 3); if (wider.length > items.length) { items = wider; order = 'top28'; } }
+  let items = await run(order, 5);
+  if (items.length < MIN_FRESH) {
+    // die frischen zuerst, dann mit älteren (bis 28 Tage) auffüllen
+    const have = new Set(items.map((x) => x.id));
+    const wider = (await run('top28', 5)).filter((x) => !have.has(x.id));
+    if (wider.length) { items = [...items, ...wider].slice(0, MAX_ITEMS); order = items.length && have.size ? 'top7+28' : 'top28'; }
+  }
   return { items, order };
 }
 
