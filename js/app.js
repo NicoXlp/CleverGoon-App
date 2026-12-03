@@ -10,6 +10,7 @@ import { NEWS } from './news.js';
 import { initChat, stopChat, syncMembers, openChat, openChatList, unreadCount } from './chat.js';
 import { initHub, openHub, closeHub } from './hub.js';
 import { initGiphy } from './giphy.js';
+import { loadMediaURL } from './media.js';
 import { availableReviews, dueReview, computeReview, period } from './review.js';
 import { renderReviewCard, CARD_THEMES, themeById } from './review-card.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText, VIDEO_MAX_SEC } from './video.js';
@@ -607,6 +608,7 @@ function startData() {
     watchComments: (pid, cb) => db.watchHubComments(pid, cb), addComment: (pid, c) => db.addHubComment(pid, c),
     deleteComment: (pid, cid) => db.deleteHubComment(pid, cid), likeComment: (pid, cid, on) => db.likeHubComment(pid, cid, uid, on),
     reactComment: (pid, cid, emo) => db.reactHubComment(pid, cid, uid, emo),
+    goonFrom: (src) => goonFromPost(src), hornyFrom: (src) => hornyFromPost(src),
     notify: (to, body) => sendDmPush({ to, title: `🔞 ${S.me?.displayName || '@' + (S.me?.username || '')}`, body, tag: `hub-${uid}` }),
   });
   setTimeout(() => openPending(), 500);
@@ -1121,7 +1123,7 @@ function homeSessions() {
   const list = S.goons.slice(0, 4);
   return `${sectionTitle('Deine Goon-Sessions', list.length ? 'profile' : '', 'Alle')}
     <section class="card list">${list.map((g) => `<div class="item tap" data-sess="${g.id}"><div class="grow"><div class="name">${whenLabel(g.at)}</div>
-      ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div><span class="chev">›</span></div>`).join('')
+      ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div>${srcMini(g.src)}<span class="chev">›</span></div>`).join('')
       || '<div class="empty"><span class="big">💦</span>Noch keine Goon-Sessions. Drück oben auf den Knopf!</div>'}</section>`;
 }
 
@@ -1170,6 +1172,108 @@ async function logHornyMoment() {
     toast(`🥵 Horny-Moment gezählt. Stark geblieben!${pause ? ` 🌿 ${plural(pause, 'Tag', 'Tage')} Pause` : ' 💪'}`, { label: 'Rückgängig', ms: 6000, run: () => db.deleteHorny(S.user.uid, id).then(() => toast('Horny-Moment zurückgenommen')).catch(() => toast('Das hat nicht geklappt.')) });
   } catch (e) { console.error(e); toast('Das hat nicht geklappt. Versuch es gleich noch mal.'); }
   setTimeout(() => { hornyBusy = false; }, 700);
+}
+
+/* ─── Direkt an einem Beitrag im GoonHub (Buddys oder Entdecken) ─── */
+/** Goon-Session anlegen und merken, bei welchem Beitrag es passiert ist */
+async function goonFromPost(src) {
+  if (S.busy) return;
+  S.busy = true;
+  haptic(30);
+  try {
+    const before = liveStreak(S.me.stats);
+    const wasIce = streakIce(S.me.stats) > 0;
+    const { id, stats, at, day } = await db.logGoon(S.me, S.goals, src);
+    const streakUp = stats.current > before;
+    const msg = wasIce && streakUp ? `🧊 Deine Streak ist aufgetaut! 🔥 ${plural(stats.current, 'Tag', 'Tage')} Streak`
+      : streakUp ? `Goon-Session angelegt! 🔥 ${plural(stats.current, 'Tag', 'Tage')} Streak` : 'Goon-Session angelegt! 💦';
+    if (stats.current > 1 && stats.current % 7 === 0 && streakUp) confetti();
+    const after = stats.total > 0 && stats.total % 5 === 0 ? () => showPauseHint(stats.total) : null;
+    openSessionDetails({ id, at, day, hasPhoto: false, details: null, src: db.cleanSrc(src) }, { isNew: true, msg, after });
+  } catch (e) {
+    console.error(e);
+    toast('Das hat nicht geklappt. Versuch es gleich noch mal.');
+  } finally {
+    setTimeout(() => { S.busy = false; lastHtml = ''; render(); }, 1200);
+  }
+}
+/** Horny-Moment merken, mit dem Beitrag, bei dem es passiert ist */
+async function hornyFromPost(src) {
+  if (hornyBusy) return;
+  hornyBusy = true;
+  haptic(18);
+  try {
+    const id = await db.logHorny(S.user.uid, hornyPublic(), src);
+    toast('🥵 Horny-Moment gemerkt, mit diesem Beitrag', { label: 'Rückgängig', ms: 6000, run: () => db.deleteHorny(S.user.uid, id).then(() => toast('Horny-Moment zurückgenommen')).catch(() => toast('Das hat nicht geklappt.')) });
+  } catch (e) { console.error(e); toast('Das hat nicht geklappt. Versuch es gleich noch mal.'); }
+  setTimeout(() => { hornyBusy = false; }, 700);
+}
+const SRC = new Map(); // Schlüssel → Beitrag (zum Aufklappen)
+const srcImg = (src) => { const u = src?.k === 'disc' ? src.poster : src?.thumb; return typeof u === 'string' && /^(https:\/\/|data:image\/)/.test(u) ? u : ''; };
+const srcWho = (src) => (src.k === 'disc'
+  ? { where: 'Entdecken', what: src.user ? `GIF von @${src.user}` : 'GIF aus Entdecken' }
+  : { where: 'Buddys', what: src.by === S.user?.uid ? 'Dein eigener Beitrag' : `Beitrag von ${dn(profile(src.by))}` });
+const srcThumb = (src) => { const u = srcImg(src); return u ? `<img class="src-th" src="${esc(u)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `<span class="src-th none">${src.k === 'disc' ? '🔥' : '👥'}</span>`; };
+/** Karte mit dem Beitrag, tippen klappt ihn auf */
+function srcHtml(src) {
+  if (!src?.id) return '';
+  const key = `${src.k}:${src.id}:${src.at || 0}`;
+  SRC.set(key, src);
+  const w = srcWho(src);
+  return `<button type="button" class="src-card" data-srckey="${esc(key)}" aria-label="Beitrag ansehen">${srcThumb(src)}
+    <span class="src-t"><b>${src.k === 'disc' ? '🔥' : '👥'} ${esc(w.where)}</b><span>${esc(w.what)}</span><span>Tippen zum Ansehen</span></span></button>`;
+}
+/** Kleines Vorschaubild in Listen (nur Hinweis, kein eigener Knopf) */
+const srcMini = (src) => (src?.id ? `<span class="src-card mini" aria-label="bei einem Beitrag">${srcThumb(src)}</span>` : '');
+function toggleSrcView(card, src) {
+  const open = card.nextElementSibling?.classList.contains('src-view') ? card.nextElementSibling : null;
+  if (open) { open.querySelector('video')?.pause(); open.remove(); return; }
+  const box = document.createElement('div');
+  box.className = 'src-view';
+  card.after(box);
+  const gone = (what) => { if (box.isConnected) box.innerHTML = `<p>${what} ist nicht mehr verfügbar 😕</p>`; };
+  if (src.k === 'disc') {
+    if (!src.sd) return gone('Dieses GIF');
+    const poster = srcImg(src);
+    box.innerHTML = `<video src="${esc(src.sd)}" ${poster ? `poster="${esc(poster)}"` : ''} autoplay loop muted playsinline webkit-playsinline controls disablepictureinpicture controlslist="nodownload"></video>`;
+    box.querySelector('video').onerror = () => gone('Dieses GIF');
+    return;
+  }
+  if (!src.media?.id) return gone('Dieser Beitrag');
+  box.innerHTML = '<p>Wird geladen …</p>';
+  loadMediaURL(db.hubStore(S.user.uid), src.media).then((url) => {
+    if (!box.isConnected) return;
+    box.innerHTML = src.media.kind === 'video'
+      ? `<video src="${url}" autoplay loop muted playsinline webkit-playsinline controls disablepictureinpicture controlslist="nodownload"></video>`
+      : `<img src="${url}" alt="">`;
+  }).catch(() => gone('Dieser Beitrag'));
+}
+document.addEventListener('click', (e) => {
+  const c = e.target.closest?.('[data-srckey]');
+  if (!c) return;
+  e.preventDefault(); e.stopPropagation();
+  const src = SRC.get(c.dataset.srckey);
+  if (src) toggleSrcView(c, src);
+}, true);
+/** Alle Horny-Momente, die an einem Beitrag gemerkt wurden */
+function openHornyList() {
+  const list = S.horny.filter((h) => h.src?.id);
+  closeDialog();
+  $dialog.innerHTML = `<div class="dlg">
+    <div><h3>🥵 Wo du horny geworden bist</h3><p class="small muted" style="margin-top:4px">${list.length ? plural(list.length, 'Horny-Moment', 'Horny-Momente') + ' an einem Beitrag' : 'Noch keine'}</p></div>
+    ${list.length ? `<div class="card list">${list.slice(0, 100).map((h) => `<div class="item"><div class="grow stack" style="gap:6px"><div class="name">${esc(whenLabel(h.at))}</div>${srcHtml(h.src)}</div>
+      <button type="button" class="btn sm ghost" data-delhorny="${h.id}" aria-label="Horny-Moment löschen">🗑️</button></div>`).join('')}</div>`
+      : '<p class="muted">Tipp im GoonHub bei einem Beitrag auf 💦 und dann auf „Horny“. Hier siehst du danach, bei welchem Beitrag es war.</p>'}
+    <div class="actions"><button type="button" class="btn ghost" id="hlClose">Schließen</button></div>
+  </div>`;
+  $$('[data-delhorny]', $dialog).forEach((el) => el.onclick = async () => {
+    el.disabled = true;
+    try { await db.deleteHorny(S.user.uid, el.dataset.delhorny); toast('Horny-Moment gelöscht'); el.closest('.item')?.remove(); }
+    catch (e) { console.error(e); el.disabled = false; toast('Das hat nicht geklappt.'); }
+  });
+  $('#hlClose', $dialog).onclick = () => closeDialog();
+  $dialog.onclose = null;
+  openDialog();
 }
 
 function splash(stage) {
@@ -1368,6 +1472,7 @@ function openSessionDetails(goon, { isNew = false, msg = '', after = null } = {}
     $dialog.innerHTML = `<form class="dlg" id="sessForm" novalidate>
       <div><h3>${isNew ? 'Goon-Session 💦' : 'Goon-Session bearbeiten'}</h3>
         <p class="small muted" style="margin-top:4px">${esc(isNew && msg ? msg : whenLabel(goon.at))} · Alles freiwillig – du kannst auch einfach überspringen.</p></div>
+      ${goon.src?.id ? `<div class="pf-field"><span class="field-label">📍 Hier ist es passiert</span>${srcHtml(goon.src)}</div>` : ''}
 
       <div class="pf-field"><div class="row between"><span class="field-label">Wie fühlst du dich danach?</span>${visBtn('feeling')}</div>
         ${chipRow(FEELINGS, v.feeling, 'feel')}
@@ -2608,8 +2713,8 @@ function openDaySessions(day) {
   $dialog.innerHTML = `<div class="dlg">
     <div><h3>${esc(title)}</h3><p class="small muted" style="margin-top:4px">${[list.length ? plural(list.length, 'Goon-Session', 'Goon-Sessions') : 'Keine Goon-Session', hl.length ? plural(hl.length, 'Horny-Moment', 'Horny-Momente') : ''].filter(Boolean).join(' · ')}</p></div>
     ${list.length ? `<div class="card list">${list.map((g) => `<div class="item tap" data-daysess="${g.id}"><div class="grow"><div class="name">${tm(g.at)} Uhr</div>
-      ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div><span class="chev">›</span></div>`).join('')}</div>` : ''}
-    ${hl.length ? `<span class="field-label">🥵 Horny, aber nicht gegoont</span><div class="card list">${hl.map((h) => `<div class="item"><div class="grow"><div class="name">${tm(h.at)} Uhr</div><div class="sub">Stark geblieben 💪</div></div>
+      ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div>${srcMini(g.src)}<span class="chev">›</span></div>`).join('')}</div>` : ''}
+    ${hl.length ? `<span class="field-label">🥵 Horny, aber nicht gegoont</span><div class="card list">${hl.map((h) => `<div class="item"><div class="grow stack" style="gap:6px"><div><div class="name">${tm(h.at)} Uhr</div><div class="sub">${h.src?.id ? 'Bei diesem Beitrag' : 'Stark geblieben 💪'}</div></div>${srcHtml(h.src)}</div>
       <button type="button" class="btn sm ghost" data-delhorny="${h.id}" aria-label="Horny-Moment löschen">🗑️</button></div>`).join('')}</div>` : ''}
     <div class="actions"><button type="button" class="btn ghost" id="dayClose">Schließen</button></div>
   </div>`;
@@ -2743,7 +2848,7 @@ function viewProfile() {
       <div class="card stat"><b>📅 ${thisWeek}</b><span>Letzte 7 Tage</span></div>
       <div class="card stat"><b>🌿 ${livePause(st, today)}</b><span>Aktuelle Pause (Tage)</span></div>
       <div class="card stat"><b>🌱 ${myBestPause(st, today)}</b><span>Längste Pause (Tage)</span></div>
-      <div class="card stat"><b>🥵 ${S.horny.length}</b><span>Horny, aber nicht gegoont</span></div>
+      <div class="card stat tap" id="hornyList" role="button" tabindex="0" aria-label="Horny-Momente an Beiträgen ansehen"><b>🥵 ${S.horny.length}</b><span>Horny, aber nicht gegoont ›</span></div>
       <div class="card stat"><b>🥵 ${S.horny.filter((h) => h.day >= weekStart).length}</b><span>Horny-Momente (7 Tage)</span></div>
     </section>
     <section class="card stack"><div class="row between"><b>Verlauf</b><span class="muted small">${plural(activeDays, 'aktiver Tag', 'aktive Tage')}</span></div><div class="heat">${cells}</div>${monthCal(perDay, today)}</section>
@@ -2753,7 +2858,7 @@ function viewProfile() {
     <h2 class="section-title">Letzte Goon-Sessions</h2>
     <section class="card list">
       ${S.goons.slice(0, 8).map((g) => `<div class="item tap" data-sess="${g.id}"><div class="grow"><div class="name">${whenLabel(g.at)}</div>
-        ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div><span class="chev">›</span></div>`).join('')
+        ${sessionChips(g.details, { withVis: true, photo: g.hasPhoto, video: g.hasVideo }) || '<div class="sub">Keine Details – tippen zum Ergänzen</div>'}</div>${srcMini(g.src)}<span class="chev">›</span></div>`).join('')
         || '<div class="empty"><span class="big">💦</span>Noch keine Goon-Sessions.</div>'}
     </section>
 
@@ -2808,6 +2913,8 @@ function viewProfile() {
 }
 
 bind.profile = () => {
+  $('#hornyList', $app)?.addEventListener('click', openHornyList);
+  $('#hornyList', $app)?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHornyList(); } });
   $('#editProfile').onclick = openProfileDialog;
   $$('[data-review]', $app).forEach((el) => { el.onclick = () => openReview(el.dataset.review); });
   $$('[data-help]', $app).forEach((el) => el.onclick = () => openHelp(el.dataset.help));

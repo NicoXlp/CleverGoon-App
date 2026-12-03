@@ -247,7 +247,25 @@ const goonsCol = (uid) => fs.collection(db, 'users', uid, 'goons');
  * Eintrag speichern. Als Batch statt Transaktion, damit es auch offline sofort klappt.
  * `me` = aktuelles Profil, `goals` = meine Ziele (für den gemeinsamen Fortschritt).
  */
-export async function logGoon(me, goals) {
+/** Beitrag, bei dem eine Goon-Session oder ein Horny-Moment passiert ist (Buddys oder Entdecken), klein und sauber */
+const str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
+const img = (x, n) => (typeof x === 'string' && x.length <= n && /^(https:\/\/|data:image\/)/.test(x) ? x : '');
+export function cleanSrc(s) {
+  if (!s || typeof s !== 'object') return null;
+  const k = s.k === 'buddy' ? 'buddy' : 'disc';
+  const out = { k, id: str(s.id, 80), at: Date.now() };
+  if (!out.id) return null;
+  if (k === 'disc') {
+    Object.assign(out, { user: str(s.user, 60), poster: img(s.poster, 600), sd: /^https:\/\/media\.redgifs\.com\//.test(s.sd || '') ? str(s.sd, 600) : '', w: Number(s.w) || 9, h: Number(s.h) || 16 });
+  } else {
+    Object.assign(out, { by: str(s.by, 80), thumb: img(s.thumb, 120000), kind: s.kind === 'video' ? 'video' : 'image' });
+    const m = s.media;
+    if (m && typeof m === 'object' && m.id) out.media = { id: str(m.id, 80), mime: str(m.mime, 40), chunks: Math.min(Number(m.chunks) || 0, 200), kind: m.kind === 'video' ? 'video' : 'image' };
+  }
+  return out;
+}
+
+export async function logGoon(me, goals, src = null) {
   await ready;
   const now = Date.now();
   const today = dayKey(now);
@@ -258,7 +276,8 @@ export async function logGoon(me, goals) {
 
   const batch = fs.writeBatch(db);
   const ref = fs.doc(goonsCol(me.uid));
-  batch.set(ref, { at: now, day: today, prev, goals: affected.map((g) => ({ id: g.id, type: g.type, newDay })) });
+  const from = cleanSrc(src);
+  batch.set(ref, { at: now, day: today, prev, goals: affected.map((g) => ({ id: g.id, type: g.type, newDay })), ...(from ? { src: from } : {}) });
   putStats(batch, me, next);
   for (const g of affected) {
     const gRef = fs.doc(db, 'goals', g.id);
@@ -487,11 +506,12 @@ export async function deleteGoon(me, goonId, rest, full, goals = []) {
 
 // ─── Horny-Momente: horny, aber nicht gegoont (nur für einen selbst) ─────────
 const hornyCol = (uid) => fs.collection(db, 'users', uid, 'horny');
-export async function logHorny(uid, pub = true) {
+export async function logHorny(uid, pub = true, src = null) {
   await ready;
   const now = Date.now();
   const ref = fs.doc(hornyCol(uid));
-  const done = fs.setDoc(ref, { at: now, day: dayKey(now), pub: !!pub });
+  const from = cleanSrc(src);
+  const done = fs.setDoc(ref, { at: now, day: dayKey(now), pub: !!pub, ...(from ? { src: from } : {}) });
   // Offline wartet setDoc() bis zur Verbindung – lokal ist der Eintrag aber schon sichtbar
   await Promise.race([done, new Promise((r) => setTimeout(r, 1500))]);
   done.catch((e) => console.error('Horny-Moment nicht gespeichert', e));

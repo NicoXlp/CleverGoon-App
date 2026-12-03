@@ -273,6 +273,7 @@ function itemHtml(s, it) {
     <div class="hub-side">
       <button type="button" class="hub-act ${liked ? 'on' : ''}" data-d="like" aria-label="Herz"><span class="i">${liked ? '❤️' : '🤍'}</span><span class="n"></span></button>
       <button type="button" class="hub-act" data-d="react" aria-label="Reagieren"><span class="i">😈</span><span class="n"></span></button>
+      <button type="button" class="hub-act" data-h="goon" aria-label="Goon-Session oder Horny bei diesem Beitrag" aria-haspopup="menu"><span class="i">💦</span></button>
       ${it.audio ? `<button type="button" class="hub-act" data-h="sound" aria-label="Ton"><span class="i">${s.sound() ? '🔊' : '🔇'}</span></button>` : ''}
     </div>
     <div class="hub-info">

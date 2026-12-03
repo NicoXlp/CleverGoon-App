@@ -361,6 +361,7 @@ function postHtml(p) {
       <button type="button" class="hub-act ${liked ? 'on' : ''}" data-h="like" aria-label="Herz"><span class="i">${liked ? '❤️' : '🤍'}</span><span class="n">${likes || ''}</span></button>
       <button type="button" class="hub-act ${myR ? 'on' : ''}" data-h="react" aria-label="Reagieren"><span class="i">${myR || '😈'}</span><span class="n">${nR || ''}</span></button>
       <button type="button" class="hub-act" data-h="comments" aria-label="Kommentare"><span class="i">💬</span><span class="n">${p.nComments || ''}</span></button>
+      <button type="button" class="hub-act" data-h="goon" aria-label="Goon-Session oder Horny bei diesem Beitrag" aria-haspopup="menu"><span class="i">💦</span></button>
       ${p.media?.kind === 'video' ? `<button type="button" class="hub-act" data-h="sound" aria-label="Ton"><span class="i">${soundOn ? '🔊' : '🔇'}</span></button>` : ''}
       ${mine ? '<button type="button" class="hub-act" data-h="del" aria-label="Löschen"><span class="i">🗑️</span></button>' : ''}
       ${!mine && p.people?.uids?.includes(me) ? '<button type="button" class="hub-act" data-h="untag" aria-label="Ich bin markiert und nicht einverstanden"><span class="i">🚫</span><span class="n">Markiert</span></button>' : ''}
@@ -445,11 +446,36 @@ function onLensMove(e) {
   if (isDisc()) showMode(); else { renderFeed(); $('.hub-feed', hub).scrollTop = 0; }
 }
 
+/* ── Goon-Session oder Horny direkt am Beitrag ── */
+function closeGoonMenu() { hub?.querySelectorAll('.hub-gmenu').forEach((x) => x.remove()); }
+function openGoonMenu(art) {
+  closeGoonMenu(); closePicker();
+  const m = document.createElement('div');
+  m.className = 'hub-gmenu';
+  m.setAttribute('role', 'menu');
+  m.innerHTML = `<button type="button" role="menuitem" data-h="gsess"><span>💦</span>Goon-Session</button>
+    <button type="button" role="menuitem" data-h="ghorny"><span>🥵</span>Horny</button>`;
+  art.appendChild(m);
+  navigator.vibrate?.(8);
+}
+/** Was über den Beitrag gespeichert wird, damit man später sieht, wo es passiert ist */
+function srcOf(art) {
+  if (art.classList.contains('disc')) {
+    const it = art._it;
+    return it ? { k: 'disc', id: it.id, user: it.user || '', poster: it.poster || '', sd: it.sd || '', w: it.w, h: it.h } : null;
+  }
+  const p = posts.find((x) => x.id === art.dataset.id);
+  if (!p) return null;
+  const big = p.media?.poster && p.media.poster.length < 120000 ? p.media.poster : '';
+  return { k: 'buddy', id: p.id, by: p.uid, thumb: big || p.media?.thumb || '', kind: p.media?.kind || 'image', media: p.media ? { id: p.media.id, mime: p.media.mime, chunks: p.media.chunks, kind: p.media.kind } : null };
+}
+
 /* ── Antippen ── */
 let lastTap = { t: 0, id: '' };
 async function onClick(e) {
   // Themenliste offen und daneben getippt: Auswahl übernehmen
   if (draft && !e.target.closest('.hub-topics')) { applyTopics(); return; }
+  if (!e.target.closest('.hub-gmenu') && e.target.closest('[data-h]')?.dataset.h !== 'goon') closeGoonMenu();
   if (isDisc() && discoverTap(e)) return;
   const b = e.target.closest('[data-h]');
   const art = e.target.closest('.hub-post');
@@ -487,6 +513,15 @@ async function onClick(e) {
     if (h === 'react' && art) return $('.hub-emo', art) ? closePicker() : openPicker(art);
     if (h === 'emo' && art) { closePicker(); return setReaction(art, b.dataset.emo); }
     if (h === 'comments' && art) { const p = posts.find((x) => x.id === art.dataset.id); return p && openComments(p, art); }
+    if (h === 'goon' && art) return $('.hub-gmenu', art) ? closeGoonMenu() : openGoonMenu(art);
+    if ((h === 'gsess' || h === 'ghorny') && art) {
+      closeGoonMenu();
+      const src = srcOf(art);
+      if (!src) return C.toast('Dieser Beitrag lässt sich gerade nicht verknüpfen');
+      const v = $('video', art);
+      if (h === 'gsess') { if (v && !v.paused) v.pause(); return C.goonFrom(src); }
+      return C.hornyFrom(src);
+    }
     if (h === 'close') return closeHub();
     if (h === 'add') return compose();
     if (h === 'like' && art) return toggleLike(art);

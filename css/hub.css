@@ -356,3 +356,20 @@ html.hub-lock, html.hub-lock body { overflow: hidden; }
 .hub-topicrows button.on { background: rgba(255, 59, 92, .28); }
 .hub-topicrows button.on .ck { background: #ff3b5c; box-shadow: none; }
 .hub-topicdone { border: 0; border-radius: 14px; padding: 12px; font: inherit; font-weight: 800; font-size: 15px; background: #ff3b5c; color: #fff; cursor: pointer; }
+
+/* Goon-Session oder Horny direkt am Beitrag */
+.hub-gmenu {
+  position: absolute; z-index: 4; right: 68px; bottom: calc(var(--safe-b, 0px) + 150px);
+  display: grid; gap: 4px; padding: 6px; border-radius: 20px; min-width: 170px;
+  background: rgba(20, 20, 24, .9); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45); animation: hub-pop .18s var(--spring, ease); transform-origin: right bottom;
+}
+.hub-gmenu button {
+  display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; border: 0; border-radius: 14px;
+  background: none; color: #fff; font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer;
+}
+.hub-gmenu button span { font-size: 22px; line-height: 1; }
+.hub-gmenu button:active { background: rgba(255, 255, 255, .12); }
+/* Fenster und Hinweise auch über dem GoonHub zeigen */
+html.hub-lock .sheet-wrap { z-index: 300; }
+html.hub-lock .toast { z-index: 320; }
