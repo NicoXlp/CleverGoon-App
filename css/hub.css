@@ -296,3 +296,18 @@ html.hub-lock, html.hub-lock body { overflow: hidden; }
 .hub.idle .hub-bar, .hub.idle .hub-tops, .hub.idle .hub-side, .hub.idle .hub-info { opacity: 0; }
 .hub.idle .hub-bar, .hub.idle .hub-bar *, .hub.idle .hub-tops, .hub.idle .hub-tops *, .hub.idle .hub-side, .hub.idle .hub-side * { pointer-events: none !important; }
 @media (prefers-reduced-motion: reduce) { .hub-bar, .hub-tops, .hub-side, .hub-info { transition: none; } }
+/* Glas-Optik: durchsichtiger und unauffälliger, wie die Kacheln auf der Startseite */
+.hub { --hub-glass: rgba(255, 255, 255, .1); --hub-rim: rgba(255, 255, 255, .2); --hub-on: rgba(255, 255, 255, .3); }
+.hub-btn, .hub-tabs, .hub-tops .hub-filter, .hub-act .i, .hub-topicbtn {
+  background: var(--hub-glass); box-shadow: inset 0 0 0 1px var(--hub-rim), 0 4px 18px rgba(0, 0, 0, .12);
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+}
+.hub-tabs button, .hub-tops .hub-filter button { color: rgba(255, 255, 255, .72); text-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+.hub-tabs button.on, .hub-tops .hub-filter button.on { background: var(--hub-on); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
+.hub-topicbtn { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+.hub-act.on .i { background: rgba(255, 59, 92, .32); }
+.hub-bar { background: linear-gradient(rgba(0, 0, 0, .3), transparent); }
+.hub-info { background: linear-gradient(transparent, rgba(0, 0, 0, .4)); }
+.hub-topicgrid { background: rgba(20, 20, 24, .55); box-shadow: inset 0 0 0 1px var(--hub-rim), 0 10px 30px rgba(0, 0, 0, .3); }
+.hub-topicgrid button { background: rgba(255, 255, 255, .1); }
+.hub-topicgrid button.on { background: rgba(255, 59, 92, .7); }

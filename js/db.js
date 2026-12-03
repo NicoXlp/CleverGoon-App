@@ -824,11 +824,19 @@ export async function setDiscoverReact(id, uid, { like, emo }) {
   if (emo !== undefined) data.reactions = { [uid]: emo || fs.deleteField() };
   await fs.setDoc(fs.doc(db, 'discoverReacts', id), data, { merge: true });
 }
+// Gelikte GIFs: users/{uid}/discoverLikes/{id}, bleiben für immer (werden nie automatisch gelöscht).
+// Ältere Herzen lagen in users/{uid}/private/discover und werden beim Laden mit übernommen.
 const discLikesRef = (uid) => fs.doc(db, 'users', uid, 'private', 'discover');
+const discLikeCol = (uid) => fs.collection(db, 'users', uid, 'discoverLikes');
 export async function loadDiscoverLikes(uid) {
   await ready;
-  const s = await fs.getDoc(discLikesRef(uid));
-  return s.exists() ? (s.data().likes || {}) : {};
+  const [old, list] = await Promise.all([
+    fs.getDoc(discLikesRef(uid)).catch(() => null),
+    fs.getDocs(discLikeCol(uid)),
+  ]);
+  const out = { ...(old?.exists() ? (old.data().likes || {}) : {}) };
+  list.docs.forEach((d) => { out[d.id] = d.data(); });
+  return out;
 }
 export async function saveDiscoverLike(uid, item, on) {
   await ready;
@@ -836,5 +844,8 @@ export async function saveDiscoverLike(uid, item, on) {
     id: String(item.id), w: item.w || 9, h: item.h || 16, dur: item.dur || 0, audio: !!item.audio, sd: item.sd, poster: item.poster || '',
     tags: (item.tags || []).slice(0, 5), user: item.user || '', at: item.at || 0, liked: Date.now(),
   } : fs.deleteField();
-  await fs.setDoc(discLikesRef(uid), { likes: { [String(item.id)]: keep } }, { merge: true });
+  const id = String(item.id);
+  if (on) { await fs.setDoc(fs.doc(discLikeCol(uid), id), keep); return; }
+  await fs.deleteDoc(fs.doc(discLikeCol(uid), id));
+  await fs.updateDoc(discLikesRef(uid), { [`likes.${id}`]: fs.deleteField() }).catch(() => {});
 }

@@ -10,8 +10,16 @@ import admin from 'firebase-admin';
 
 const RG = 'https://api.redgifs.com/v2';
 const UA = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', Accept: 'application/json' };
-export const TOPICS = { popular: '', cumshot: 'Cumshot', blowjob: 'Blowjob', jerkoff: 'Jerk Off', anal: 'Anal', solo: 'Solo Male', muscle: 'Muscle', suit: 'Suit|Office|Business' };
-export const GAY_ONLY = ['muscle', 'suit'];
+export const TOPICS = {
+  popular: '', cumshot: 'Cumshot', blowjob: 'Blowjob', jerkoff: 'Jerk Off', anal: 'Anal', solo: 'Solo Male', muscle: 'Muscle', suit: 'Suit|Office|Business',
+  hairychest: 'Hairy Chest', hairy: 'Hairy', shredded: 'Ripped|Abs|Fitness', bigdick: 'Big Dick', sixpack: 'Abs',
+};
+// Themen nur für bestimmte Kategorien (Rest für alle)
+export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
+/** KI-erstellte GIFs erkennen (Tags, Nischen oder Beschreibung), die werden nie gezeigt */
+export const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|\bkünstliche intelligenz\b/i;
+export const isAi = (g) => [...(g?.tags || []), ...(g?.niches || []), g?.description || '', g?.contentType || ''].some((t) => AI_RE.test(String(t)));
+
 export const CATS = {
   gay: { tag: 'Gay', popular: 'Gay', keep: (s) => s.includes('gay') },
   bi: { tag: 'Bisexual', popular: 'Bisexual', keep: (s) => s.includes('bisexual') },
@@ -59,11 +67,11 @@ export async function collect(rg, cat, topic) {
         const b = await rg.search(tags, order, page);
         for (const g of b?.gifs || []) {
           any = true;
-          if (g.type !== 1 || seen.has(g.id) || !c.keep(g.sexuality || []) || !okUrl(g.urls?.sd)) continue;
+          if (g.type !== 1 || seen.has(g.id) || !c.keep(g.sexuality || []) || !okUrl(g.urls?.sd) || isAi(g)) continue;
           seen.add(g.id);
           items.push({
             id: String(g.id), w: g.width || 9, h: g.height || 16, dur: g.duration || 0, audio: !!g.hasAudio,
-            sd: okUrl(g.urls.sd), poster: okUrl(g.urls.poster) || okUrl(g.urls.thumbnail), tags: (g.tags || []).slice(0, 5).map(String),
+            sd: okUrl(g.urls.sd), poster: okUrl(g.urls.poster) || okUrl(g.urls.thumbnail), tags: (g.tags || []).filter((t) => !/^r\//.test(t)).slice(0, 5).map(String),
             user: String(g.userName || ''), at: Number(g.createDate) || 0,
           });
         }
@@ -88,7 +96,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   let failed = 0;
   for (const cat of Object.keys(CATS)) {
     for (const topic of Object.keys(TOPICS)) {
-      if (GAY_ONLY.includes(topic) && cat !== 'gay') continue;
+      if (ONLY[topic] && !ONLY[topic].includes(cat)) continue;
       const { items, order } = await collect(rg, cat, topic);
       if (!items.length) { failed++; console.log(`${cat}/${topic}: keine Treffer (alte Liste bleibt)`); continue; }
       await db.doc(`discover/${cat}_${topic}`).set({ items, order, at: Date.now() });

@@ -4,7 +4,7 @@
 // Videos werden direkt gestreamt (startet sofort, ohne erst alles herunterzuladen). RedGIFs sperrt Anfragen mit
 // fremdem Referer, deshalb sendet die Seite keinen, solange Entdecken offen ist. Klappt das Streamen auf einem Gerät
 // nicht, lädt das Handy die Videos ohne Referer selbst herunter (wie vorher) und merkt sich das.
-// Herz und Reaktionen: discoverReacts/{id} (für alle sichtbar), gelikte GIFs privat in users/{uid}/private/discover.
+// Herz und Reaktionen: discoverReacts/{id} (für alle sichtbar), gelikte GIFs privat und dauerhaft in users/{uid}/discoverLikes.
 const PAGE = 15;
 const AHEAD = 2;      // so viele Videos im Voraus laden
 const KEEP = 3;       // weiter entfernte Videos wieder freigeben (Speicher)
@@ -13,13 +13,19 @@ const BLOB_KEY = 'cg.discBlob';
 const DEFAULT_REF = 'strict-origin-when-cross-origin';
 const EMOS = ['🍆', '💦', '🍑', '👅', '🥵', '😈', '🤤', '🔥'];
 
+// [id, Beschriftung, nur für diese Kategorien]
 export const TOPICS = [
-  ['cumshot', '💦 Cumshot'], ['popular', '🔥 Beliebt'], ['muscle', '💪 Muscle', 'gay'], ['suit', '👔 Anzüge', 'gay'],
+  ['cumshot', '💦 Cumshot'], ['popular', '🔥 Beliebt'], ['muscle', '💪 Muscle', ['gay']], ['suit', '👔 Anzüge', ['gay']],
+  ['shredded', '⚡ Shredded', ['gay']], ['sixpack', '🍫 Sixpack', ['gay']], ['bigdick', '🍆 Big Dick', ['gay']],
+  ['hairychest', '🐻 Hairy Chest', ['gay', 'bi']], ['hairy', '🧔 Hairy', ['gay', 'bi']],
   ['blowjob', '👄 Blowjob'], ['jerkoff', '✊ Wichsen'], ['anal', '🍑 Anal'], ['solo', '🙋 Solo'],
 ];
+// KI-erstellte GIFs nie zeigen (die Listen sind schon gefiltert, das hier fängt ältere Listen und Gelikt ab)
+const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b/i;
+const isAi = (it) => (it?.tags || []).some((t) => AI_RE.test(String(t)));
 export const LIKED = ['liked', '❤️ Gelikt'];
 /** Themen, die zu den gewählten Kategorien passen (Muscle und Anzüge nur bei Gay), dazu „Gelikt“ */
-export const topicsFor = (cats) => [...TOPICS.filter((t) => !t[2] || cats.includes(t[2])), LIKED];
+export const topicsFor = (cats) => [...TOPICS.filter((t) => !t[2] || t[2].some((c) => cats.includes(c))), LIKED];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const okUrl = (u) => (typeof u === 'string' && /^https:\/\/media\.redgifs\.com\//.test(u) ? u : '');
 /** kleines Vorschaubild (rund 60 KB statt 190 KB beim großen Poster) */
@@ -89,7 +95,7 @@ export function stopDiscover() {
 export function renderDiscover(feed, { cats, topic, sound = () => false, api }) {
   stopDiscover();
   const only = TOPICS.find((t) => t[0] === topic)?.[2];
-  if (only) cats = cats.filter((c) => c === only); // Gay-Themen nur bei Gay abfragen
+  if (only) cats = cats.filter((c) => only.includes(c)); // z. B. Muscle nur bei Gay abfragen
   const s = st = {
     feed, cats, topic, sound, api, lists: null, items: [], seen: new Set(), urls: new Map(), dead: false, loading: false,
     page: Object.fromEntries(cats.map((c) => [c, 1])), more: Object.fromEntries(cats.map((c) => [c, true])),
@@ -157,7 +163,7 @@ async function loadMore(s) {
       const it = l?.[i];
       if (!it) continue;
       any = true;
-      if (!s.seen.has(it.id) && okUrl(it.sd)) { s.seen.add(it.id); add.push(it); }
+      if (!s.seen.has(it.id) && okUrl(it.sd) && !isAi(it)) { s.seen.add(it.id); add.push(it); }
     }
     if (!any) break;
   }
@@ -264,7 +270,7 @@ function load(s, el) {
     console.warn('Entdecken Video', e);
     el._loading = null;
     const box = el.querySelector('.hub-media');
-    if (box) box.innerHTML = '<div class="hub-gone"><p>Dieses GIF konnte nicht geladen werden 😕</p><button type="button" class="btn ghost" data-d="retry">Nochmal versuchen</button></div>';
+    if (box) box.innerHTML = `<div class="hub-gone"><p>Dieses GIF konnte nicht geladen werden 😕</p>${s.topic === 'liked' ? '<p class="small">Vielleicht wurde es bei RedGIFs gelöscht.</p>' : ''}<button type="button" class="btn ghost" data-d="retry">Nochmal versuchen</button></div>`;
   });
   el._loading = p;
   return p;
