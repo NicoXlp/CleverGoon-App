@@ -82,25 +82,37 @@ export async function discover(url, cors, fetchImpl, { tries = 4 } = {}) {
   const cat = RG_CATS[url.searchParams.get('cat')] ? url.searchParams.get('cat') : 'gay';
   const topic = url.searchParams.get('topic') in RG_TOPICS ? url.searchParams.get('topic') : 'cumshot';
   const page = Math.max(1, Math.min(100, parseInt(url.searchParams.get('page') || '1', 10) || 1));
+  // Täglich frisch: die besten GIFs der letzten 7 Tage (ältere fallen jeden Tag heraus).
+  // Seltene Themen liefern in 7 Tagen zu wenig → dann die letzten 28 Tage.
+  const asked = url.searchParams.get('order');
   const c = RG_CATS[cat];
   if (RG_GAY_ONLY.includes(topic) && cat !== 'gay') return json({ items: [], page, more: false }, 200, cors);
   // ein Thema kann mehrere Tags haben (z. B. Anzüge: Suit, Office, Business) → nacheinander abfragen und mischen
   const variants = topic === 'popular' ? [c.popular] : RG_TOPICS[topic].split('|').map((t) => [c.tag, t].filter(Boolean).join(','));
-  const bodies = [];
-  for (const tags of variants) {
-    const r = await rgFetch(`gifs/search?tags=${encodeURIComponent(tags)}&order=trending&count=40&page=${page}`, fetchImpl, tries);
-    if (r?.ok) bodies.push(await r.json());
+  const search = async (order) => {
+    const bodies = [];
+    for (const tags of variants) {
+      const r = await rgFetch(`gifs/search?tags=${encodeURIComponent(tags)}&order=${order}&count=40&page=${page}`, fetchImpl, tries);
+      if (r?.ok) bodies.push(await r.json());
+    }
+    return bodies.length ? { gifs: bodies.flatMap((b) => b.gifs || []), pages: Math.max(...bodies.map((b) => b.pages || 1)) } : null;
+  };
+  let order = asked === 'top28' ? 'top28' : 'top7';
+  let body = await search(order);
+  if (order === 'top7' && page === 1 && body && body.gifs.filter((g) => c.keep(g.sexuality || [])).length < 8) {
+    const wider = await search('top28');
+    if (wider) { body = wider; order = 'top28'; }
   }
-  if (!bodies.length) return json({ error: 'redgifs', status: 502 }, 502, cors);
-  const body = { gifs: bodies.flatMap((b) => b.gifs || []), pages: Math.max(...bodies.map((b) => b.pages || 1)) };
+  if (!body) return json({ error: 'redgifs', status: 502 }, 502, cors);
   const okUrl = (u) => (typeof u === 'string' && /^https:\/\/media\.redgifs\.com\//.test(u) ? u : null);
   const items = (body.gifs || [])
     .filter((g) => g.type === 1 && c.keep(g.sexuality || []) && okUrl(g.urls?.sd))
     .map((g) => ({
       id: String(g.id), w: g.width || 9, h: g.height || 16, dur: g.duration || 0, audio: !!g.hasAudio,
       sd: okUrl(g.urls.sd), poster: okUrl(g.urls.poster) || okUrl(g.urls.thumbnail), tags: (g.tags || []).slice(0, 5), user: String(g.userName || ''),
+      at: Number(g.createDate) || 0,
     }));
-  return new Response(JSON.stringify({ items, page, more: page < (body.pages || 1) }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=600', ...cors } });
+  return new Response(JSON.stringify({ items, page, order, more: page < (body.pages || 1) }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=600', ...cors } });
 }
 
 async function gifs(url, env, cors, fetchImpl) {

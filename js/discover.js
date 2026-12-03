@@ -12,6 +12,15 @@ export const topicsFor = (cats) => TOPICS.filter((t) => !t[2] || cats.includes(t
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const okUrl = (u) => (typeof u === 'string' && /^https:\/\/media\.redgifs\.com\//.test(u) ? u : '');
 
+/** „vor 3 Std.“, „vor 2 Tagen“ */
+function ageText(sec) {
+  const h = Math.max(0, (Date.now() / 1000 - sec) / 3600);
+  if (h < 1) return 'gerade neu';
+  if (h < 24) return `vor ${Math.round(h)} Std.`;
+  const d = Math.round(h / 24);
+  return d === 1 ? 'vor 1 Tag' : `vor ${d} Tagen`;
+}
+
 let st = null;
 export const discoverActive = () => !!st;
 
@@ -32,6 +41,7 @@ export function renderDiscover(feed, { cats, topic, sound = () => false }) {
   const s = st = {
     feed, cats, topic, sound, items: [], seen: new Set(), urls: new Map(), dead: false, loading: false,
     page: Object.fromEntries(cats.map((c) => [c, 1])), more: Object.fromEntries(cats.map((c) => [c, true])),
+    order: {}, // je Kategorie: top7 (letzte 7 Tage) oder top28 (bei seltenen Themen), vom Push-Dienst festgelegt
   };
   feed.scrollTop = 0;
   feed.innerHTML = '<div class="hub-load"><div class="spinner"></div></div>';
@@ -49,9 +59,10 @@ async function loadMore(s) {
   s.loading = true;
   const lists = await Promise.all(cs.map(async (c) => {
     try {
-      const r = await fetch(`${PUSH_WORKER_URL}/discover?cat=${c}&topic=${encodeURIComponent(s.topic)}&page=${s.page[c]}`);
+      const r = await fetch(`${PUSH_WORKER_URL}/discover?cat=${c}&topic=${encodeURIComponent(s.topic)}&page=${s.page[c]}${s.order[c] ? `&order=${s.order[c]}` : ''}`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const j = await r.json();
+      if (j.order) s.order[c] = j.order;
       s.page[c]++;
       s.more[c] = !!j.more && (j.items || []).length > 0;
       return j.items || [];
@@ -98,7 +109,7 @@ function itemHtml(it, soundOn) {
     <div class="hub-media">${poster ? `<img class="disc-poster" referrerpolicy="no-referrer" src="${esc(poster)}" alt="" draggable="false">` : ''}<div class="spinner"></div></div>
     <div class="hub-side">${it.audio ? `<button type="button" class="hub-act" data-h="sound" aria-label="Ton"><span class="i">${soundOn ? '🔊' : '🔇'}</span></button>` : ''}</div>
     <div class="hub-info">
-      <div class="hub-who"><b>@${esc(it.user || 'redgifs')}</b><span>RedGIFs</span></div>
+      <div class="hub-who">${it.at && Date.now() / 1000 - it.at < 86400 ? '<span class="disc-new">🆕 Neu</span>' : ''}<b>@${esc(it.user || 'redgifs')}</b><span>${it.at ? esc(ageText(it.at)) : 'RedGIFs'}</span></div>
       ${(it.tags || []).length ? `<div class="hub-hts">${it.tags.slice(0, 4).map((t) => `<span>#${esc(String(t).replace(/\s+/g, ''))}</span>`).join('')}</div>` : ''}
     </div>`;
 }

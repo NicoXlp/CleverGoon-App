@@ -274,3 +274,4 @@ html.hub-lock, html.hub-lock body { overflow: hidden; }
 .hub-post.disc .hub-media { position: relative; }
 .disc-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .hub-post.disc .hub-media .spinner { position: relative; z-index: 1; }
+.disc-new { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: #ff3b5c; color: #fff; }
