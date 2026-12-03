@@ -15,7 +15,7 @@ export const TOPICS = {
   hairychest: 'Hairy Chest', hairy: 'Hairy', shredded: 'Ripped|Abs|Fitness', bigdick: 'Big Dick', sixpack: 'Abs',
   gangbang: 'Gangbang|Gang Bang', bukkake: 'Bukkake', facecum: 'Facial|Cum On Face', cum: 'Cum', mencum: 'Cumming|Male Orgasm',
   german: 'German', germanmuscle: 'German,Muscles|German,Muscle|German,Abs|German',
-  incar: 'Car|Car Sex|Backseat', carsolo: 'Car,Solo Male|Car,Solo|Car,Jerk Off|Car,Masturbation|Car',driving: 'Driving|Jerking While Driving|Car,Driving|Truck',
+  incar: 'Car|Car Sex|Backseat', carsolo: 'Car,Solo Male|Car,Solo|Car,Jerk Off|Car,Masturbation|Car',driving: 'Driving|Jerking While Driving',
   uniform: 'Uniform|Military|Police', police: 'Police|Cop|Policeman', fireman: 'Gay,Firefighter|Gay,Fireman|Firefighter|Fireman',
   americanmuscle: 'American,Muscles|American,Muscle|American,Abs|American', americancum: 'American,Cum|American,Cumshot|American',
   canadianmuscle: 'Canadian,Muscles|Canadian,Muscle|Canadian,Abs|Canadian', canadiancum: 'Canadian,Cum|Canadian,Cumshot|Canadian',
@@ -23,14 +23,13 @@ export const TOPICS = {
 };
 // Themen nur für bestimmte Kategorien (Rest für alle)
 // Seltene Themen: ohne Kategorie-Tag suchen (der Kategorie-Filter sortiert trotzdem streng aus) und nur Treffer mit passenden Tags behalten
-export const RAW = { germanmuscle: true, americanmuscle: true, americancum: true, canadianmuscle: true, canadiancum: true, fireman: true, carsolo: true, driving: true };
+export const RAW = { germanmuscle: true, americanmuscle: true, americancum: true, canadianmuscle: true, canadiancum: true, fireman: true, carsolo: true };
 const MUSCLE_RE = /muscle|muscular|bodybuild|hunk|ripped|abs|six ?pack|beefy|jacked|buff|gym|fitness/i;
 const has = (g, re) => (g.tags || []).some((t) => re.test(t));
 export const MATCH = {
   germanmuscle: (g) => has(g, MUSCLE_RE) && has(g, /german/i),
   americanmuscle: (g) => has(g, MUSCLE_RE) && has(g, /american|usa/i),
   americancum: (g) => has(g, /cum|jizz|load|orgasm/i) && has(g, /american|usa/i),
-  driving: (g) => has(g, /driv|truck/i),
   carsolo: (g) => has(g, /\bcar\b|in car|backseat|vehicle/i) && has(g, /solo|jerk|masturbat|stroking|wank/i) && !has(g, /couple|threesome|group|blowjob|fuck/i),
   canadianmuscle: (g) => has(g, MUSCLE_RE) && has(g, /canad/i),
   canadiancum: (g) => has(g, /cum|jizz|load|orgasm/i) && has(g, /canad/i),
