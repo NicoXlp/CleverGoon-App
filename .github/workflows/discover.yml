@@ -23,9 +23,9 @@ jobs:
       matrix:
         include:
           - cat: gay
-            topics: popular,cumshot,blowjob,jerkoff,anal,solo,muscle,suit,hairychest,german
+            topics: popular,cumshot,blowjob,jerkoff,anal,solo,muscle,suit,hairychest,german,germanmuscle
           - cat: gay
-            topics: hairy,shredded,bigdick,sixpack,gangbang,bukkake,facecum,cum,mencum,germanmuscle
+            topics: hairy,shredded,bigdick,sixpack,gangbang,bukkake,facecum,cum,mencum
           - cat: bi
           - cat: hetero
     steps:
