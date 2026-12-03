@@ -204,8 +204,8 @@ function itemHtml(s, it) {
       ${it.audio ? `<button type="button" class="hub-act" data-h="sound" aria-label="Ton"><span class="i">${s.sound() ? '🔊' : '🔇'}</span></button>` : ''}
     </div>
     <div class="hub-info">
-      <div class="hub-who">${it.at && Date.now() / 1000 - it.at < 86400 ? '<span class="disc-new">🆕 Neu</span>' : ''}<b>@${esc(it.user || 'redgifs')}</b><span>${it.at ? esc(ageText(it.at)) : 'RedGIFs'}</span></div>
-      ${(it.tags || []).length ? `<div class="hub-hts">${it.tags.slice(0, 4).map((t) => `<span>#${esc(String(t).replace(/\s+/g, ''))}</span>`).join('')}</div>` : ''}
+      <div class="hub-who">${it.at && Date.now() / 1000 - it.at < 86400 ? '<span class="disc-new">🆕 Neu</span>' : ''}${it.user ? `<button type="button" class="disc-user" data-d="user" aria-label="Profil von ${esc(it.user)} bei RedGIFs öffnen">@${esc(it.user)}</button>` : '<b>@redgifs</b>'}<span>${it.at ? esc(ageText(it.at)) : 'RedGIFs'}</span></div>
+      ${(it.tags || []).length ? `<div class="hub-hts">${it.tags.slice(0, 4).map((t) => `<button type="button" class="disc-tag" data-d="tag" data-tag="${esc(t)}">#${esc(String(t).replace(/\s+/g, ''))}</button>`).join('')}</div>` : ''}
       <div class="hub-reacts"></div>
     </div>`;
 }
@@ -415,6 +415,12 @@ export function discoverTap(e) {
     const d = b.dataset.d;
     if (d === 'reload') { listCache.clear(); renderDiscover(s.feed, { cats: s.cats, topic: s.topic, sound: s.sound, api: s.api }); return true; }
     if (!el) return true;
+    if (d === 'user') {
+      // Profil des Creators bei RedGIFs (neuer Tab, ohne Referer)
+      window.open(`https://www.redgifs.com/users/${encodeURIComponent(el._it.user)}`, '_blank', 'noopener,noreferrer');
+      return true;
+    }
+    if (d === 'tag') { s.api.onTag?.(b.dataset.tag); return true; }
     if (d === 'like') { toggleLike(s, el); if (!b.classList.contains('on')) burst(el, '❤️'); return true; }
     if (d === 'react') { if (el.querySelector('.hub-emo')) closeEmo(); else openEmo(s, el); return true; }
     if (d === 'emo') { closeEmo(); setReaction(s, el, b.dataset.emo); return true; }

@@ -8,6 +8,18 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-03-fix',
+    date: '2026-12-03',
+    label: '🛠️ Bug-Fixes',
+    items: [
+      { icon: '🐻', title: 'Neue Themen in Entdecken', text: 'Bei Gay und Bi gibt es jetzt Hairy Chest und Hairy, nur bei Gay zusätzlich Shredded, Sixpack und Big Dick.', hub: true, btn: 'Zum GoonHub' },
+      { icon: '🤖', title: 'Keine KI GIFs mehr', text: 'GIFs, die mit künstlicher Intelligenz erstellt wurden, werden in Entdecken nicht mehr angezeigt.' },
+      { icon: '❤️', title: 'Gelikt bleibt für immer', text: 'Alles, was du in Entdecken likst, bleibt dauerhaft unter „❤️ Gelikt“ gespeichert und wird nie automatisch gelöscht.' },
+      { icon: '#️⃣', title: 'Hashtags und Creator antippen', text: 'Tippe auf einen Hashtag, um alle passenden GIFs zu sehen. Mit einem Tipp auf den Namen des Creators kommst du zu seinem Profil.' },
+      { icon: '🫧', title: 'Unauffälligere Knöpfe im GoonHub', text: 'Knöpfe und Leisten im GoonHub sind jetzt durchsichtiger, wie die Kacheln auf der Startseite. So stören sie weniger und sind trotzdem da.' },
+    ],
+  },
+  {
     id: '2026-12-03-neu',
     date: '2026-12-03',
     label: '✨ Neue Funktionen',

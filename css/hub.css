@@ -311,3 +311,10 @@ html.hub-lock, html.hub-lock body { overflow: hidden; }
 .hub-topicgrid { background: rgba(20, 20, 24, .55); box-shadow: inset 0 0 0 1px var(--hub-rim), 0 10px 30px rgba(0, 0, 0, .3); }
 .hub-topicgrid button { background: rgba(255, 255, 255, .1); }
 .hub-topicgrid button.on { background: rgba(255, 59, 92, .7); }
+/* Entdecken: Creator und Hashtags antippbar */
+.hub-post.disc .hub-who, .hub-post.disc .hub-hts { pointer-events: auto; }
+.disc-user, .disc-tag { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-shadow: inherit; }
+.disc-user { font-weight: 800; }
+.disc-tag { font-weight: 700; color: #ffd1da; }
+.disc-user:active, .disc-tag:active { opacity: .6; }
+.hub.idle .hub-post.disc .hub-who, .hub.idle .hub-post.disc .hub-hts { pointer-events: none; }

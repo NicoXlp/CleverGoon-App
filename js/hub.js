@@ -169,6 +169,7 @@ const DISC_CAT = { gay: 'gay', bi: 'bi', hetero: 'hetero' };
 let discLiked = null; // Map id → GIF (gelikte Inhalte aus Entdecken)
 async function start() {
   if (!hub) return;
+  tagView = null;
   discLiked = null;
   $('.hub-tops', hub).hidden = false;
   paintFilter();
@@ -190,14 +191,15 @@ async function showMode() {
       try { discLiked = new Map(Object.entries((await C.discLikes()) || {})); } catch (e) { console.warn('Gelikt', e); discLiked = new Map(); }
       if (!hub || mode !== 'discover') return;
     }
-    const t = topic();
+    const t = tagView ? `tag:${tagView}` : topic();
     renderDiscover(feed, {
       cats: t === 'liked' ? ['liked'] : catFilter().map((c) => DISC_CAT[c]).filter(Boolean), topic: t, sound: () => soundOn,
       api: {
         me: () => C.me().uid, toast: C.toast, liked: () => discLiked, reacts: C.discReacts, react: C.discReact, setLike: C.discSetLike,
+        onTag: (tag) => { tagView = tag; $('.hub-feed', hub).scrollTop = 0; showMode(); },
         load: (cat, tp2) => (tp2 === 'liked'
           ? { items: [...discLiked.values()].sort((a, b) => (b.liked || 0) - (a.liked || 0)) }
-          : C.loadDiscover(cat, tp2)),
+          : tp2.startsWith('tag:') ? loadTag(cat, tp2.slice(4)) : C.loadDiscover(cat, tp2)),
       },
     });
     return;
@@ -213,8 +215,28 @@ async function showMode() {
 }
 
 /** Thema: ein Knopf mit dem aktuellen Thema, darunter klappt die Auswahl auf (nichts wird am Rand abgeschnitten) */
+/** Hashtag angetippt: alle Listen der Kategorie nach diesem Tag durchsuchen */
+let tagView = null;
+const normTag = (t) => String(t).toLowerCase().replace(/\s+/g, '');
+async function loadTag(cat, tag) {
+  const want = normTag(tag);
+  const ids = topicsFor([cat]).map((x) => x[0]).filter((id) => id !== 'liked');
+  const lists = await Promise.all(ids.map((id) => C.loadDiscover(cat, id).catch(() => null)));
+  const seen = new Set(), items = [];
+  lists.forEach((d) => (d?.items || []).forEach((it) => {
+    if (seen.has(it.id) || !(it.tags || []).some((x) => normTag(x) === want)) return;
+    seen.add(it.id); items.push(it);
+  }));
+  items.sort((a, b) => (b.at || 0) - (a.at || 0));
+  return { items };
+}
 function paintTopics(open = false) {
-  const tp = $('.hub-topics', hub), list = topicsFor(catFilter()), cur = topic();
+  const tp = $('.hub-topics', hub);
+  if (tagView) {
+    tp.innerHTML = `<button type="button" class="hub-topicbtn tag" data-h="untag" aria-label="Hashtag-Filter beenden">#${esc(tagView.replace(/\s+/g, ''))}<span class="chev">✕</span></button>`;
+    return;
+  }
+  const list = topicsFor(catFilter()), cur = topic();
   const label = list.find((x) => x[0] === cur)?.[1] || '';
   tp.innerHTML = `<button type="button" class="hub-topicbtn ${open ? 'open' : ''}" data-h="topics" aria-expanded="${open}">${label}<span class="chev">▾</span></button>
     <div class="hub-topicgrid" role="group" aria-label="Themen" ${open ? '' : 'hidden'}>${list.map(([id, l]) => `<button type="button" data-h="topic" data-topic="${id}" class="${id === cur ? 'on' : ''}" aria-pressed="${id === cur}">${l}</button>`).join('')}</div>`;
@@ -344,8 +366,10 @@ async function onClick(e) {
       lsSet(MODE_KEY, mode);
       return showMode();
     }
+    if (h === 'untag') { tagView = null; return showMode(); }
     if (h === 'topics') return paintTopics(!b.classList.contains('open'));
     if (h === 'topic') {
+      tagView = null;
       if (b.dataset.topic === topic()) return paintTopics(false);
       lsSet(TOPIC_KEY, b.dataset.topic);
       return showMode();
