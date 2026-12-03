@@ -2574,12 +2574,12 @@ function reviewsSection(today) {
   const y = today.slice(0, 4), m = today.slice(0, 7);
   const weeks = (a.weeks || []).slice(0, 8);
   return `<h2 class="section-title">Rückblicke</h2>
-    <div class="rv-group"><div class="rv-h">📆 Wochenrückblicke</div>
-      <section class="card list">${weeks.length ? weeks.map(item).join('') : '<div class="empty small">Dein erster Wochenrückblick kommt mit deiner ersten Goon-Session.</div>'}</section></div>
     <div class="rv-group"><div class="rv-h">🎆 Jahresrückblicke</div>
       <section class="card list">${a.years.length ? a.years.map(item).join('') : `<div class="empty small">Dein Jahresrückblick ${y} kommt am 31. Dezember.</div>`}</section></div>
     <div class="rv-group"><div class="rv-h">🗓️ Monatsrückblicke</div>
-      <section class="card list">${a.months.length ? a.months.map(item).join('') : `<div class="empty small">Dein erster Monatsrückblick kommt am ${esc(fmtDayLong(period(m).end))}.</div>`}</section></div>`;
+      <section class="card list">${a.months.length ? a.months.map(item).join('') : `<div class="empty small">Dein erster Monatsrückblick kommt am ${esc(fmtDayLong(period(m).end))}.</div>`}</section></div>
+    <div class="rv-group"><div class="rv-h">📆 Wochenrückblicke</div>
+      <section class="card list">${weeks.length ? weeks.map(item).join('') : '<div class="empty small">Dein erster Wochenrückblick kommt mit deiner ersten Goon-Session.</div>'}</section></div>`;
 }
 /** Zum Monatsende (bzw. 31.12.) den neuen Rückblick einmal von selbst zeigen */
 let reviewChecked = false;
