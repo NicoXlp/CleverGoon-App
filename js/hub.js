@@ -167,17 +167,20 @@ function gate() {
 
 /* ── Feed ── */
 /* ── Reiter: Buddys (Beiträge der Buddys), Entdecken (RedGIFs) und Gefällt mir (eigene Herzen aus Entdecken) ── */
-const MODE_KEY = 'cg.hubMode', TOPIC_KEY = 'cg.hubTopic';
+const MODE_KEY = 'cg.hubMode', TOPIC_KEY = 'cg.hubTopic', NEW_TOPIC_KEY = 'cg.hubNewTopic';
 let mode = 'buddies', postsLoaded = false;
 const MODES = ['buddies', 'discover', 'new', 'liked'];
 const asMode = (m) => (MODES.includes(m) ? m : 'buddies');
 const isDisc = () => mode === 'discover' || mode === 'new' || mode === 'liked'; // laufen alle über den Entdecken-Player
 // Mehrere Themen gleichzeitig: es werden nur GIFs gezeigt, die zu allen gewählten passen (genauere Suche)
 const MAX_TOPICS = 4;
+// „Neu“ hat eine eigene Auswahl, leer heißt alle Themen
+const isNew = () => mode === 'new';
+const topicStore = () => (isNew() ? NEW_TOPIC_KEY : TOPIC_KEY);
 const topics = () => {
   const ok = new Set(topicsFor(catFilter()).map((x) => x[0]));
-  const ids = [...new Set(String(lsGet(TOPIC_KEY) || '').split(','))].filter((t) => ok.has(t)).slice(0, MAX_TOPICS);
-  return ids.length ? ids : ['cumshot'];
+  const ids = [...new Set(String(lsGet(topicStore()) || '').split(','))].filter((t) => ok.has(t)).slice(0, MAX_TOPICS);
+  return ids.length ? ids : isNew() ? [] : ['cumshot'];
 };
 const topicKey = (ids) => (ids.length === 1 ? ids[0] : `multi:${ids.join(',')}`);
 const topic = () => topicKey(topics());
@@ -210,20 +213,20 @@ async function start() {
 }
 async function showMode() {
   if (!hub) return;
-  if (mode !== 'discover') draft = null;
+  if (mode !== 'discover' && !isNew()) draft = null;
   $$('[data-h="mode"]', hub).forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
   $('[data-h="add"]', hub).classList.toggle('off', mode !== 'buddies');
   const tp = $('.hub-topics', hub);
-  tp.hidden = mode !== 'discover';
+  tp.hidden = mode !== 'discover' && !isNew();
   // „Gefällt mir“ zeigt alles, was man gelikt hat, ohne Kategorien
   $('.hub-filter', hub).hidden = mode === 'liked';
   const feed = $('.hub-feed', hub);
   if (isDisc()) {
     io?.disconnect();
-    if (mode === 'discover') paintTopics();
+    if (mode === 'discover' || isNew()) paintTopics();
     loadLiked();
-    // „Neu“: die neuesten Videos je Kategorie, ohne Thema
-    const t = mode === 'liked' ? 'liked' : mode === 'new' ? 'newest' : tagView ? `tag:${tagView}` : topic();
+    // „Neu“: die neuesten Videos je Kategorie, mit Thema die neuesten Videos dieses Themas
+    const t = mode === 'liked' ? 'liked' : isNew() ? (topics().length ? `new:${topics().join(',')}` : 'newest') : tagView ? `tag:${tagView}` : topic();
     // nur „Gefällt mir“ muss auf die eigenen Herzen warten, alles andere startet sofort
     if (t === 'liked' && !likedReady) {
       stopDiscover();
@@ -231,7 +234,7 @@ async function showMode() {
       await likedP;
       if (!hub || mode !== 'liked') return;
     }
-    const cats = t === 'liked' ? ['liked'] : t.startsWith('multi:') ? catsFor(t.slice(6).split(',')) : catFilter().map((c) => DISC_CAT[c]).filter(Boolean);
+    const cats = t === 'liked' ? ['liked'] : t.startsWith('multi:') ? catsFor(t.slice(6).split(',')) : t.startsWith('new:') ? catsFor(t.slice(4).split(',')) : catFilter().map((c) => DISC_CAT[c]).filter(Boolean);
     if (!cats.length) {
       stopDiscover();
       feed.innerHTML = '<div class="hub-gate"><span class="big">🔎</span><h3>Passt nicht zusammen</h3><p>Diese Themen gibt es nicht gemeinsam in deinen Kategorien. Wähl ein Thema ab oder eine weitere Kategorie dazu.</p></div>';
@@ -246,6 +249,7 @@ async function showMode() {
         load: (cat, tp2) => (tp2 === 'liked'
           ? { items: [...discLiked.values()].sort((a, b) => (b.liked || 0) - (a.liked || 0)) }
           : tp2.startsWith('tag:') ? loadTag(cat, tp2.slice(4))
+            : tp2.startsWith('new:') ? loadNew(cat, tp2.slice(4).split(','))
             : tp2.startsWith('multi:') ? loadMulti(cat, tp2.slice(6).split(',')) : C.loadDiscover(cat, tp2)),
       },
     });
@@ -293,17 +297,34 @@ async function loadMulti(cat, ids) {
   items.sort((a, b) => b.n - a.n || (b.it.at || 0) - (a.it.at || 0));
   return { items: items.map((x) => x.it) };
 }
+/** „Neu“ mit Thema: die Themenliste und passende Videos aus den neuesten der Kategorie, neueste zuerst */
+const NEW_NO_MIX = new Set(['popular', 'heteromensolo', 'heterocarsolo']); // hier reicht ein Hashtag nicht, um sicher zu passen
+async function loadNew(cat, ids) {
+  const [base, fresh] = await Promise.all([
+    ids.length === 1 ? C.loadDiscover(cat, ids[0]) : loadMulti(cat, ids),
+    C.loadDiscover(cat, 'newest').catch(() => null),
+  ]);
+  const seen = new Set(), items = [];
+  const add = (it) => { if (it?.id && !seen.has(it.id)) { seen.add(it.id); items.push(it); } };
+  (base?.items || []).forEach(add);
+  if (!ids.some((t) => NEW_NO_MIX.has(t) || !TOPIC_TAGS[t])) {
+    (fresh?.items || []).filter((it) => ids.every((t) => (it.tags || []).some((x) => TOPIC_TAGS[t].test(x)))).forEach(add);
+  }
+  items.sort((a, b) => (b.at || 0) - (a.at || 0));
+  return { items };
+}
 /** Themen: ein Knopf mit der Auswahl, darunter klappt eine Liste mit Häkchen auf (gleich große Zeilen, scrollbar) */
 let draft = null; // Auswahl, solange die Liste offen ist
 function topicLabel(ids) {
   const all = new Map(topicsFor(['gay', 'bi', 'hetero']).map((x) => [x[0], x[1]]));
+  if (!ids.length) return '🆕 Alle Themen';
   if (ids.length === 1) return esc(all.get(ids[0]) || '');
   const emo = ids.map((t) => String(all.get(t) || '').split(' ')[0]).join('');
   return `${emo} ${ids.length} Themen`;
 }
 function paintTopics() {
   const tp = $('.hub-topics', hub);
-  if (tagView) {
+  if (tagView && !isNew()) {
     draft = null;
     tp.innerHTML = `<button type="button" class="hub-topicbtn tag" data-h="untag" aria-label="Hashtag-Filter beenden">#${esc(tagView.replace(/\s+/g, ''))}<span class="chev">✕</span></button>`;
     return;
@@ -313,7 +334,7 @@ function paintTopics() {
   tp.innerHTML = `<button type="button" class="hub-topicbtn ${open ? 'open' : ''}" data-h="topics" aria-expanded="${open}" aria-haspopup="listbox">${topicLabel(topics())}<span class="chev">▾</span></button>
     ${open ? `<div class="hub-topiclist" role="listbox" aria-multiselectable="true" aria-label="Themen">
       <p class="hub-topichint">Mehrere wählen grenzt die Suche ein (bis ${MAX_TOPICS})</p>
-      <div class="hub-topicrows">${list.map(([id, l]) => { const on = sel.includes(id); return `<button type="button" role="option" aria-selected="${on}" class="${on ? 'on' : ''}" data-h="tpick" data-topic="${id}"><span class="l">${esc(l)}</span><span class="ck">${on ? '✓' : ''}</span></button>`; }).join('')}</div>
+      <div class="hub-topicrows">${isNew() ? `<button type="button" role="option" aria-selected="${!sel.length}" class="${sel.length ? '' : 'on'}" data-h="tall"><span class="l">🆕 Alle Themen</span><span class="ck">${sel.length ? '' : '✓'}</span></button>` : ''}${list.map(([id, l]) => { const on = sel.includes(id); return `<button type="button" role="option" aria-selected="${on}" class="${on ? 'on' : ''}" data-h="tpick" data-topic="${id}"><span class="l">${esc(l)}</span><span class="ck">${on ? '✓' : ''}</span></button>`; }).join('')}</div>
       <button type="button" class="hub-topicdone" data-h="tdone">Fertig</button>
     </div>` : ''}`;
   if (open) $('.hub-topicrows .on', tp)?.scrollIntoView({ block: 'nearest' });
@@ -321,10 +342,10 @@ function paintTopics() {
 /** Liste zu: Auswahl übernehmen und laden, wenn sich etwas geändert hat */
 function applyTopics() {
   if (!draft) return;
-  const next = draft.length ? draft : topics();
+  const next = draft.length || isNew() ? draft : topics();
   draft = null;
   const changed = next.join() !== topics().join();
-  if (changed) { lsSet(TOPIC_KEY, next.join(',')); tagView = null; showMode(); } else paintTopics();
+  if (changed) { lsSet(topicStore(), next.join(',')); if (!isNew()) tagView = null; $('.hub-feed', hub).scrollTop = 0; showMode(); } else paintTopics();
 }
 
 function renderFeed() {
@@ -497,12 +518,15 @@ async function onClick(e) {
       if (b.dataset.mode === mode) return;
       mode = asMode(b.dataset.mode);
       lsSet(MODE_KEY, mode);
+      draft = null;
       $('.hub-feed', hub).scrollTop = 0;
       return showMode();
     }
     if (h === 'untag') { tagView = null; return showMode(); }
     if (h === 'topics') { if (draft) return applyTopics(); draft = topics(); return paintTopics(); }
     if (h === 'tdone') return applyTopics();
+    // „Alle Themen“ bei „Neu“: Auswahl leeren
+    if (h === 'tall' && draft) { draft = []; return paintTopics(); }
     if (h === 'tpick' && draft) {
       const id = b.dataset.topic;
       if (draft.includes(id)) draft = draft.filter((x) => x !== id);
@@ -510,6 +534,8 @@ async function onClick(e) {
       else draft = [...draft, id];
       const on = draft.includes(id);
       b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); $('.ck', b).textContent = on ? '✓' : '';
+      const all = $('[data-h="tall"]', hub);
+      if (all) { all.classList.toggle('on', !draft.length); all.setAttribute('aria-selected', String(!draft.length)); $('.ck', all).textContent = draft.length ? '' : '✓'; }
       return;
     }
     if (h === 'react' && art) return $('.hub-emo', art) ? closePicker() : openPicker(art);
