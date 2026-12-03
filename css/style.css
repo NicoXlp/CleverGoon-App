@@ -981,72 +981,6 @@ button.cal-day:active { transform: scale(.92); }
 /* Ziele: Reiter „Gemeinsam“ / „Privat“ */
 .view.goals .seg[data-seg="goaltab"] { margin-bottom: 14px; }
 
-/* ═══ Startanimation „Der Knopf erwacht“ ═══
-   Glasscheibe schwebt herein, Farbring und Tropfen-Symbol zeichnen sich, der Knopf wird gedrückt
-   (Wellen in der Akzentfarbe) und zoomt in die App. Fast nur transform/opacity – flüssig auf allen Geräten.
-   Die App darunter wird erst gezeichnet, wenn die Animation ausblendet. */
-html.splashing #app, html.splashing .dock, html.splashing .backdrop, html.splashing #toast { visibility: hidden; }
-.splash {
-  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow: hidden;
-  background: var(--bg); transition: opacity .45s ease;
-  -webkit-user-select: none; user-select: none; contain: strict; isolation: isolate; transform: translateZ(0);
-}
-.splash.out { opacity: 0; pointer-events: none; }
-.sp-blob { position: absolute; opacity: .9; will-change: opacity, transform; backface-visibility: hidden; animation: spBlob 1.4s ease-out both; }
-.sp-b1 { width: 70vmax; height: 70vmax; top: -30vmax; left: -25vmax; background: radial-gradient(closest-side, var(--blob-1, #3cc6c9), transparent); }
-.sp-b2 { width: 55vmax; height: 55vmax; bottom: -25vmax; right: -22vmax; background: radial-gradient(closest-side, var(--blob-2, #8f6bd8), transparent); }
-.sp-b3 { width: 40vmax; height: 40vmax; top: 35%; left: 55%; background: radial-gradient(closest-side, var(--blob-3, #7fd6c2), transparent); opacity: .7; }
-@keyframes spBlob { from { opacity: 0; transform: scale(.85); } }
-
-.sp-stage { position: relative; width: 168px; height: 168px; transition: transform .5s cubic-bezier(.3, .8, .25, 1); will-change: transform; }
-.sp-stage > * { position: absolute; }
-/* 1) Glasscheibe schwebt herein */
-.sp-zoom { inset: 0; z-index: 2; will-change: transform, opacity; }
-/* Ende: der Knopf fliegt genau auf den Goon-Knopf der Startseite und geht in ihn über (kein zweiter Kreis darüber) */
-.splash.handoff { background-color: transparent; transition: background-color .45s ease, opacity .22s ease; }
-.splash.handoff .sp-blob { opacity: 0; transition: opacity .4s ease; }
-.splash.handoff .sp-wave, .splash.handoff .sp-glow { animation: none; opacity: 0; }
-/* Notlösung, wenn die Startseite nicht offen ist: wie bisher in die App zoomen */
-.splash.zoom .sp-zoom { animation: spZoomOut .45s cubic-bezier(.6, 0, .9, .5) forwards; }
-@keyframes spZoomOut { to { transform: scale(7); opacity: 0; } }
-.sp-btn {
-  position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center;
-  color: var(--accent, #0d8f9a);
-  background: color-mix(in srgb, var(--glass-bg-strong, rgba(255,255,255,.7)) 70%, var(--bg));
-  box-shadow: var(--glass-shadow, 0 10px 30px rgba(0,0,0,.15)), inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .18);
-  animation: spBtnIn .7s cubic-bezier(.2, .9, .3, 1.15) both, spPress .55s cubic-bezier(.3, .7, .3, 1) 1.42s forwards;
-  will-change: transform, opacity;
-}
-@keyframes spBtnIn { from { opacity: 0; transform: translateY(14px) scale(.82); } }
-/* 4) Drücken: einfedern und zurückschnellen (erst nach dem Hereinschweben, daher ohne Vorlauf-Füllung) */
-@keyframes spPress { 0% { transform: none; } 30% { transform: scale(.88); } 65% { transform: scale(1.05); } 100% { transform: none; } }
-/* 2) Farbring zeichnet sich einmal rundherum */
-.sp-ring { position: absolute; inset: 9%; width: 82%; height: 82%; transform: rotate(-90deg); overflow: visible; }
-.sp-ring circle { fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1;
-  animation: spDraw .8s cubic-bezier(.45, 0, .2, 1) .3s forwards; }
-/* 3) Die drei Tropfen des Symbols zeichnen sich nacheinander */
-.sp-glyph { width: 36%; height: 36%; overflow: visible; }
-.sp-glyph path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: spDraw .45s ease-out forwards; }
-.sp-glyph .g1 { animation-delay: .75s; }
-.sp-glyph .g2 { animation-delay: .95s; }
-.sp-glyph .g3 { animation-delay: 1.1s; }
-@keyframes spDraw { to { stroke-dashoffset: 0; } }
-/* Wellen und Leuchten beim Drücken */
-.sp-wave { inset: 0; border-radius: 50%; z-index: 1; opacity: 0; box-shadow: 0 0 0 2.5px var(--accent, #0d8f9a);
-  animation: spWave 1s ease-out 1.55s forwards; will-change: transform, opacity; }
-.sp-wave.w2 { animation-delay: 1.7s; }
-.sp-wave.w3 { animation-delay: 1.85s; }
-@keyframes spWave { 0% { opacity: .9; transform: scale(.95); } 100% { opacity: 0; transform: scale(2.3); } }
-.sp-glow { inset: -30%; border-radius: 50%; z-index: 0; opacity: 0;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent, #0d8f9a) 55%, transparent), transparent);
-  animation: spGlow .9s ease-out 1.5s forwards; will-change: transform, opacity; }
-@keyframes spGlow { 0% { opacity: 0; transform: scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.4); } }
-@media (prefers-reduced-motion: reduce) {
-  .splash *, .splash *::before { animation-duration: .01s !important; animation-delay: 0s !important; }
-  .sp-wave, .sp-glow { display: none; }
-  .sp-zoom { animation: none; }
-}
-
 /* ═══ Winterzeit (wie im Vermietertagebuch) – nur bis einschließlich 26.12.2026 ═══ */
 /* Süße kleine Weihnachtsmütze auf jedem Profilbild (html.xmas) */
 html.xmas .avatar::before {
@@ -1062,7 +996,6 @@ html.xmas .avatars .avatar::before, html.xmas .avatar.xs::before, html.xmas .ava
 /* Schneefall: zart vor den Inhalten, unter Leiste (50), Hinweisen (60) und Fenstern (100), nie anklickbar */
 #snow { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; contain: strict; }
 #snow[hidden] { display: none; }
-html.splashing #snow { z-index: 1001; } /* während der Startanimation darüber – dasselbe Element, daher kein Sprung danach */
 /* Flüssig überall: Schnee endet sanft über der Navigationsleiste (Glas über bewegtem Inhalt müsste sonst
    jedes Bild neu weichzeichnen – genau das bremst iPhone und iPad). */
 #snow { bottom: calc(var(--dock-b) + 70px);
@@ -1071,7 +1004,6 @@ html.splashing #snow { z-index: 1001; } /* während der Startanimation darüber 
 /* Geöffnetes Fenster: Schnee blendet aus und pausiert – sonst würde das große Glasfenster dauernd neu berechnet */
 html.sheet-open #snow { opacity: 0; }
 html.sheet-open #snow .sn, html.sheet-open #snow .sn-sway { animation-play-state: paused; }
-html.splashing #snow { bottom: 0; right: 0; -webkit-mask-image: none; mask-image: none; opacity: 1; }
 #snow .sn-sway { position: absolute; inset: 0; animation: snSway 6s ease-in-out infinite alternate; will-change: transform; }
 #snow .sn {
   position: absolute; left: -40px; right: -40px; top: calc(-1 * var(--t)); bottom: 0;
@@ -1086,7 +1018,6 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 @media (min-width: 700px) and (min-height: 500px) {
   html:not(.phone-ua) #snow { bottom: 0; right: calc(76px + max(14px, calc(env(safe-area-inset-right, 0px) + 8px)) + 4px);
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 90px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 90px), transparent); }
-  html.splashing:not(.phone-ua) #snow { right: 0; -webkit-mask-image: none; mask-image: none; }
 }
 
 /* CleverGoon teilen */

@@ -49,36 +49,18 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin>
   <link rel="stylesheet" href="css/chat.css?v=5">
   <link rel="stylesheet" href="css/hub.css?v=19">
-  <link rel="stylesheet" href="css/style.css?v=88">
+  <link rel="stylesheet" href="css/style.css?v=89">
 </head>
 <body>
-  <!-- Startanimation „Der Knopf erwacht“: Glasscheibe, Farbring und Symbol zeichnen sich, der Knopf wird gedrückt
-       und zoomt in die App (steht direkt im HTML, damit sie sofort erscheint) -->
-  <div class="splash" id="splash" aria-hidden="true">
-    <span class="sp-blob sp-b1"></span><span class="sp-blob sp-b2"></span><span class="sp-blob sp-b3"></span>
-    <div class="sp-stage">
-      <span class="sp-glow"></span>
-      <span class="sp-wave"></span><span class="sp-wave w2"></span><span class="sp-wave w3"></span>
-      <div class="sp-zoom"><div class="sp-btn">
-        <svg class="sp-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" pathLength="1"/></svg>
-        <svg class="sp-glyph" viewBox="-0.4 -1.7 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" class="g1" transform="translate(8 15) rotate(34)" d="M0 -7C2.9 -4 4.6 -1.4 4.6 1.1A4.6 4.6 0 0 1 -4.6 1.1C-4.6 -1.4 -2.9 -4 0 -7Z"/><path pathLength="1" class="g2" transform="translate(18.6 5.4) rotate(-140)" d="M0 -4.6C1.8 -2.5 2.9 -1 2.9 .6A2.9 2.9 0 0 1 -2.9 .6C-2.9 -1 -1.8 -2.5 0 -4.6Z"/><path pathLength="1" class="g3" transform="translate(19.4 17.6) rotate(-52)" d="M0 -4.2C1.7 -2.3 2.6 -.9 2.6 .6A2.6 2.6 0 0 1 -2.6 .6C-2.6 -.9 -1.7 -2.3 0 -4.2Z"/></svg>
-      </div></div>
-    </div>
-  </div>
-  <script>
-    // Startanimation sofort zeigen (bei automatisierten Tests übersprungen)
-    if (navigator.webdriver) document.getElementById('splash').remove();
-    else document.documentElement.classList.add('splashing');
-  </script>
   <script>
     // Schneefall (bis 26.12.): einmal vorgezeichnete Schneeebenen, die nur verschoben werden.
-    // Das übernimmt der Grafikchip – flüssig auch auf dem iPhone, schon während der Startanimation.
+    // Das übernimmt der Grafikchip – flüssig auch auf dem iPhone.
     window.cgSnow = function () {
       var el = document.getElementById('snow'); if (el) return el;
       var W = 420, T = 520, dpr = Math.min(2, window.devicePixelRatio || 1);
       // Ebenen: fern (klein, blass, langsam) · mitte · nah (größer, schneller)
       var L = [[20, .9, 1.6, .22, .4, 24, 10], [14, 1.4, 2.3, .3, .5, 36, 16], [9, 2, 3, .38, .6, 52, 24]];
-      // Kachel zeichnen und erst danach im Hintergrund als Bild verpacken (toBlob blockiert die Startanimation nicht)
+      // Kachel zeichnen und erst danach im Hintergrund als Bild verpacken (toBlob blockiert den Start nicht)
       function tile(seed, n, r0, r1, a0, a1, col, el, prop) {
         var c = document.createElement('canvas'); c.width = W * dpr; c.height = T * dpr;
         var x = c.getContext('2d'); x.scale(dpr, dpr); x.fillStyle = col;
@@ -142,6 +124,6 @@
     <div class="sheet-backdrop"></div>
     <div class="sheet" id="dialog" role="dialog" aria-modal="true"></div>
   </div>
-  <script type="module" src="js/app.js?v=134"></script>
+  <script type="module" src="js/app.js?v=135"></script>
 </body>
 </html>
