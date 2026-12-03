@@ -28,7 +28,9 @@ export const TOPICS = [
 // KI-erstellte GIFs nie zeigen (die Listen sind schon gefiltert, das hier fängt ältere Listen und Gelikt ab)
 const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b/i;
 // Transgender, Furry und Femboy ausblenden, wenn es ausdrücklich in den Hashtags steht
-const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?)([^a-z]|$)/i;
+const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?|girl ?dick|girl ?cock|futa|futanari)([^a-z]|$)/i;
+const FEMALE_RE = /(^|[^a-z])(pussy|tits|titties|boobs?|girls?|girlfriends?|wom[ae]n|milfs?|wife|wives|hotwife|lesbians?|straight|str8|hetero|females?|ffm|mmf|latinas?|babes?|stepmom|stepsis(ter)?|schoolgirls?|cougars?|bbw|futa|futanari)([^a-z]|$)/i;
+const hasFemale = (it) => (it?.tags || []).some((t) => FEMALE_RE.test(String(t).replace(/boy[ -]?pussy|man[ -]?tits|moobs/gi, '')));
 const isAi = (it) => (it?.tags || []).some((t) => AI_RE.test(String(t)) || BLOCK_RE.test(String(t)));
 export const LIKED = ['liked', '❤️ Gelikt'];
 /** Themen, die zu den gewählten Kategorien passen (Muscle und Anzüge nur bei Gay), dazu „Gelikt“ */
@@ -202,7 +204,8 @@ async function loadMore(s) {
     const from = (s.page[c] - 1) * PAGE;
     s.page[c]++;
     s.more[c] = from + PAGE < all.length;
-    return all.slice(from, from + PAGE);
+    const page = all.slice(from, from + PAGE);
+    return c === 'gay' ? page.filter((it) => !hasFemale(it)) : page; // bei Gay nie Frauen oder Hetero
   });
   // Kategorien abwechselnd mischen, doppelte weglassen
   const add = [];

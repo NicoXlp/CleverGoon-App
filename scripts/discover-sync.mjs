@@ -19,12 +19,17 @@ export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick
 /** KI-erstellte GIFs erkennen (Tags, Nischen oder Beschreibung), die werden nie gezeigt */
 export const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|\bkünstliche intelligenz\b/i;
 // Ausgeblendet, wenn es ausdrücklich in den Hashtags steht: Transgender, Furry, Femboy
-export const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?)([^a-z]|$)/i;
+export const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?|girl ?dick|girl ?cock|futa|futanari)([^a-z]|$)/i;
 export const isBlocked = (g) => (g?.tags || []).some((t) => BLOCK_RE.test(String(t)));
+// Bei Gay: nichts mit Frauen oder Hetero-Bezug (auch wenn RedGIFs es als gay einordnet)
+export const FEMALE_RE = /(^|[^a-z])(pussy|tits|titties|boobs?|girls?|girlfriends?|wom[ae]n|milfs?|wife|wives|hotwife|lesbians?|straight|str8|hetero|females?|ffm|mmf|latinas?|babes?|stepmom|stepsis(ter)?|schoolgirls?|cougars?|bbw|futa|futanari)([^a-z]|$)/i;
+const maleOnly = (t) => String(t).replace(/boy[ -]?pussy|man[ -]?tits|moobs/gi, '');
+export const hasFemale = (g) => [...(g?.tags || []), ...(g?.niches || [])].some((t) => FEMALE_RE.test(maleOnly(t)))
+  || /female/i.test(String(g?.contentType || ''));
 export const isAi = (g) => [...(g?.tags || []), ...(g?.niches || []), g?.description || '', g?.contentType || ''].some((t) => AI_RE.test(String(t)));
 
 export const CATS = {
-  gay: { tag: 'Gay', popular: 'Gay', keep: (s) => s.includes('gay') },
+  gay: { tag: 'Gay', popular: 'Gay', keep: (s, g) => s.length === 1 && s[0] === 'gay' && !hasFemale(g) },
   bi: { tag: 'Bisexual', popular: 'Bisexual', keep: (s) => s.includes('bisexual') },
   hetero: { tag: '', popular: 'Straight', keep: (s) => s.includes('straight') && !s.includes('gay') },
 };
@@ -70,7 +75,7 @@ export async function collect(rg, cat, topic) {
         const b = await rg.search(tags, order, page);
         for (const g of b?.gifs || []) {
           any = true;
-          if (g.type !== 1 || seen.has(g.id) || !c.keep(g.sexuality || []) || !okUrl(g.urls?.sd) || isAi(g) || isBlocked(g)) continue;
+          if (g.type !== 1 || seen.has(g.id) || !c.keep(g.sexuality || [], g) || !okUrl(g.urls?.sd) || isAi(g) || isBlocked(g)) continue;
           seen.add(g.id);
           items.push({
             id: String(g.id), w: g.width || 9, h: g.height || 16, dur: g.duration || 0, audio: !!g.hasAudio,
