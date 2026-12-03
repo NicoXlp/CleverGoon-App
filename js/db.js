@@ -178,7 +178,7 @@ export async function setStatsHidden(me, hidden, current) {
 }
 export const SENSITIVE = ['pronouns', 'sexuality', 'penis', 'body'];
 
-/** NSFW-Inhalte (GoonHub, Körperbilder) anzeigen oder ausblenden, gilt auf allen Geräten */
+/** NSFW-Inhalte (GoonHub) anzeigen oder ausblenden, gilt auf allen Geräten */
 export async function setNsfw(uid, on) {
   await ready;
   await fs.setDoc(privateRef(uid), { nsfw: !!on }, { merge: true });
@@ -779,40 +779,6 @@ export async function reactHubComment(pid, cid, uid, emoji) {
   await fs.updateDoc(fs.doc(hubCommentsCol(pid), cid), { [`reactions.${uid}`]: emoji || fs.deleteField() });
 }
 
-// ─── Körperbild (ab 18) ─────────────────────────────────────────────────────
-// bodyPhotos/{uid}: { uid, photo (JPEG-Data-URL), pub, at }. Getrennt vom Profil, weil das Profil jede angemeldete
-// Person lesen darf. Sehen dürfen das Bild nur man selbst und – wenn pub – bestätigte Buddys, die 18+ bestätigt haben.
-// users/{uid}.bodyPub zeigt Buddys, dass es ein öffentliches Körperbild gibt.
-const bodyRef = (uid) => fs.doc(db, 'bodyPhotos', uid);
-export function watchBodyPhoto(uid, cb) {
-  return fs.onSnapshot(bodyRef(uid), (s) => cb(s.exists() ? s.data() : null), (e) => { console.warn('Körperbild', e.code || e); cb(null); });
-}
-/** Körperbild eines Buddys laden: Daten, null (keins) oder { denied: true } (nicht erlaubt, z. B. 18+ fehlt) */
-export async function loadBodyPhoto(uid) {
-  await ready;
-  try { const s = await fs.getDoc(bodyRef(uid)); return s.exists() ? s.data() : null; } catch (e) { return { denied: true, code: e.code }; }
-}
-export async function saveBodyPhoto(uid, photo, pub) {
-  await ready;
-  const b = fs.writeBatch(db);
-  b.set(bodyRef(uid), { uid, photo, pub: !!pub, at: Date.now() });
-  b.update(userRef(uid), { bodyPub: pub ? true : fs.deleteField() });
-  await b.commit();
-}
-export async function setBodyPhotoPublic(uid, pub) {
-  await ready;
-  const b = fs.writeBatch(db);
-  b.update(bodyRef(uid), { pub: !!pub });
-  b.update(userRef(uid), { bodyPub: pub ? true : fs.deleteField() });
-  await b.commit();
-}
-export async function deleteBodyPhoto(uid) {
-  await ready;
-  const b = fs.writeBatch(db);
-  b.delete(bodyRef(uid));
-  b.update(userRef(uid), { bodyPub: fs.deleteField() });
-  await b.commit();
-}
 
 // ─── Rückblicke: alle eigenen Einträge eines Zeitraums (unabhängig von der Begrenzung der Live-Liste) ───
 export async function loadMyRange(uid, from, to) {

@@ -51,8 +51,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower)).data.uid == uid;
       // Eigenes Profil ändern: Statistik und die öffentlichen Profilangaben – jeweils geprüft
       allow update: if isMe(uid)
-        && changed().hasOnly(['stats', 'statsHidden', 'displayName', 'photo', 'color', 'emoji', 'pronouns', 'sexuality', 'penis', 'adult', 'body', 'bodyPub'])
-        && (!('bodyPub' in request.resource.data) || request.resource.data.bodyPub == true)
+        && changed().hasOnly(['stats', 'statsHidden', 'displayName', 'photo', 'color', 'emoji', 'pronouns', 'sexuality', 'penis', 'adult', 'body'])
         && (!('statsHidden' in request.resource.data) || request.resource.data.statsHidden is bool)
         && (!('adult' in request.resource.data) || request.resource.data.adult == true)
         && validPublicProfile(request.resource.data);
@@ -327,17 +326,6 @@ service cloud.firestore {
         && request.resource.data.data is string && request.resource.data.data.size() < 1000000
         && (request.resource.data.get('post', null) == null || hubPeer(hubPostOwner(request.resource.data.post)));
       allow delete: if signedIn() && resource.data.author == request.auth.uid;
-    }
-
-    // ═══ Körperbild: getrennt vom Profil, sehen nur man selbst und (wenn pub) bestätigte Buddys ab 18 ═══
-    match /bodyPhotos/{uid} {
-      allow read: if signedIn() && (isMe(uid) || (resource.data.pub == true && adult(request.auth.uid) && isFriend(uid)));
-      allow create, update: if isMe(uid) && adult(uid)
-        && request.resource.data.keys().hasOnly(['uid', 'photo', 'pub', 'at'])
-        && request.resource.data.uid == uid && request.resource.data.pub is bool
-        && request.resource.data.photo is string && request.resource.data.photo.size() < 1000000
-        && request.resource.data.photo.matches('^data:image/jpeg;base64,.*');
-      allow delete: if isMe(uid);
     }
 
     // Push-Abos: schreiben nur man selbst; lesen man selbst und bestätigte Buddys
