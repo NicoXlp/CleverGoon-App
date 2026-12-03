@@ -25,7 +25,7 @@ export const TOPICS = [
   ['shredded', '⚡ Shredded', ['gay']], ['sixpack', '🍫 Sixpack', ['gay']], ['bigdick', '🍆 Big Dick', ['gay']],
   ['hairychest', '🐻 Hairy Chest', ['gay', 'bi']], ['hairy', '🧔 Hairy', ['gay', 'bi']],
   ['blowjob', '👄 Blowjob'], ['jerkoff', '✊ Wichsen'], ['anal', '🍑 Anal'], ['solo', '🙋 Solo'],
-  ['gangbang', '👥 Gang Bang'], ['bukkake', '🌊 Bukkake'], ['facecum', '😮 Facecum'], ['cum', '💧 Cum'], ['mencum', '👨 Men Cum', ['gay']], ['uniform', '🎖️ Uniform'], ['incar', '🚗 Im Auto'], ['driving', '🛣️ Beim Fahren'], ['police', '👮 Police', ['gay']], ['fireman', '🚒 Feuerwehrmann', ['gay']],
+  ['gangbang', '👥 Gang Bang'], ['bukkake', '🌊 Bukkake'], ['facecum', '😮 Facecum'], ['cum', '💧 Cum'], ['mencum', '👨 Men Cum', ['gay']], ['uniform', '🎖️ Uniform'], ['incar', '🚗 Im Auto'], ['carsolo', '🚙 Im Auto Solo'], ['driving', '🛣️ Beim Fahren'], ['police', '👮 Police', ['gay']], ['fireman', '🚒 Feuerwehrmann', ['gay']],
   ['german', '🇩🇪 German'], ['germanmuscle', '🇩🇪 German Muscle', ['gay']],
   ['americanmuscle', '🇺🇸 American Muscle', ['gay']], ['americancum', '🇺🇸 American Cum'],
   ['canadianmuscle', '🇨🇦 Canadian Muscle', ['gay']], ['canadiancum', '🇨🇦 Canadian Cum'],
@@ -48,7 +48,7 @@ export const TOPIC_TAGS = {
   gangbang: /gang ?bang|group|orgy/i, uniform: /uniform|military|police|cop|army|soldier/i, police: /police|cop\b/i, fireman: /fire ?(fighter|man)/i,
   german: /german/i, germanmuscle: /german/i, americanmuscle: /american|usa/i, americancum: /american|usa/i,
   canadianmuscle: /canad/i, canadiancum: /canad/i, sauna: /sauna|steam/i, gym: /gym|locker/i,
-  incar: /\bcar\b|in car|car sex|backseat|vehicle/i, driving: /driving|driver/i,
+  incar: /\bcar\b|in car|car sex|backseat|vehicle/i, carsolo: /\bcar\b|in car|backseat|vehicle/i, driving: /driving|driver/i,
   outdoor: /outdoor|outside|nature|public|forest|beach/i, mutualjerk: /mutual|circle ?jerk|jerking together/i,
 };
 /** Themen, die zu den gewählten Kategorien passen (Muscle und Anzüge nur bei Gay). „Gefällt mir“ ist ein eigener Reiter. */
