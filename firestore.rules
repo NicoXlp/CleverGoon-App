@@ -81,7 +81,8 @@ service cloud.firestore {
         allow create, update: if isMe(uid) && docId == 'stats'
           && request.resource.data.keys().hasOnly(['stats']) && request.resource.data.stats is map;
         allow create, update: if isMe(uid) && docId == 'profile'
-          && request.resource.data.keys().hasOnly(['pronouns', 'sexuality', 'penis', 'body', 'vis'])
+          && request.resource.data.keys().hasOnly(['pronouns', 'sexuality', 'penis', 'body', 'vis', 'nsfw'])
+          && (!('nsfw' in request.resource.data) || request.resource.data.nsfw is bool)
           && (!('body' in request.resource.data) || request.resource.data.body == null || request.resource.data.body in ['schlank', 'normal', 'kraeftig', 'sportlich', 'athletisch', 'muskuloes', 'shredded'])
           && (!('pronouns' in request.resource.data) || request.resource.data.pronouns == null || (request.resource.data.pronouns is string && request.resource.data.pronouns.size() <= 30))
           && (!('sexuality' in request.resource.data) || request.resource.data.sexuality == null || request.resource.data.sexuality in ['hetero', 'schwul', 'bi'])

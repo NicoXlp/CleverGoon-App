@@ -126,6 +126,8 @@ const nameOf = (uid) => (uid === S.user?.uid ? 'Du' : dn(profile(uid)));
 // Jede:r meldet einmal pro Minute „bin da“. Bleibt das länger als PRESENCE_TTL aus, gilt man als offline.
 const PRESENCE_TTL = 150e3;
 const presenceHidden = () => LS.get('presenceOff', false);
+/** NSFW-Inhalte (GoonHub, Körperbilder) anzeigen? Standard an, im Profil abschaltbar */
+const nsfwOn = () => S.priv?.nsfw !== false;
 function presenceOf(uid) {
   const p = S.presence[uid];
   if (!p || p.hidden || !p.lastSeen) return null;
@@ -613,7 +615,7 @@ function startData() {
   beat(true);
   refreshPush();
   unsubs.push(
-    db.watchPrivate(uid, (d) => { S.priv = d || {}; render(); }),
+    db.watchPrivate(uid, (d) => { S.priv = d || {}; if (!nsfwOn()) closeHub(); render(); }),
     db.watchMyGoons(uid, (g) => { S.goons = g; render(); maybeShowReview(); }),
     db.watchFriendships(uid, (f) => { S.friendships = f; syncProfiles(); render(); }),
     db.watchGoals(uid, (g) => { S.goals = g; syncProfiles(); checkCelebrations(); render(); }),
@@ -1015,7 +1017,7 @@ function viewHome() {
     <section class="card"><div class="week">${week}</div></section>
     </div><div class="home-col">
     ${newsCard()}
-    ${hubTile()}
+    ${nsfwOn() ? hubTile() : ''}
     ${homeBuddies(buddies, today)}
     ${homeGoals(activeGoals, today)}
     ${homeSessions()}
@@ -1041,7 +1043,7 @@ function newsCard() {
       <div class="news-meta"><span class="news-badge ${i ? 'old' : ''} ${/wichtig/i.test(n.label || '') ? 'important' : ''}">${esc(n.label || '✨ Neue Funktionen')}</span><span class="small muted">${esc(fmtLongDate(n.date))}</span></div>
       <div class="news-list">${n.items.map((it) => `<div class="news-item"><span class="news-ico">${it.icon}</span>
         <div class="main"><div class="title">${esc(it.title)}</div><div class="small muted">${esc(it.text)}</div>
-        ${it.go ? `<button class="link news-btn" type="button" data-go="${esc(it.go)}">${esc(it.btn || 'Ansehen')} ›</button>` : ''}${it.fb ? `<button class="link news-btn" type="button" data-fbnew="${esc(it.fb)}">${esc(it.btn || 'Los')} ›</button>` : ''}${it.hub ? `<button class="link news-btn" type="button" data-hub>${esc(it.btn || 'Öffnen')} ›</button>` : ''}</div></div>`).join('')}</div>
+        ${it.go ? `<button class="link news-btn" type="button" data-go="${esc(it.go)}">${esc(it.btn || 'Ansehen')} ›</button>` : ''}${it.fb ? `<button class="link news-btn" type="button" data-fbnew="${esc(it.fb)}">${esc(it.btn || 'Los')} ›</button>` : ''}${it.hub && nsfwOn() ? `<button class="link news-btn" type="button" data-hub>${esc(it.btn || 'Öffnen')} ›</button>` : ''}</div></div>`).join('')}</div>
     </div>`;
   return `<section class="card news-card">
     <div class="news-head"><h2>Neues</h2>${NEWS.length > 1 ? `<span class="small muted">${NEWS.length} Updates · scrollen für ältere</span>` : ''}</div>
@@ -1191,7 +1193,7 @@ bind.home = () => {
   $('[data-newgoal]', $app)?.addEventListener('click', () => { switchTab('goals'); setTimeout(openGoalDialog, 120); });
   bindFeedback($app);
   $('#hornyBtn', $app)?.addEventListener('click', logHornyMoment);
-  $$('#hubTile, [data-hub]', $app).forEach((el) => { el.onclick = () => openHub(); });
+  $$('#hubTile, [data-hub]', $app).forEach((el) => { el.onclick = () => (nsfwOn() ? openHub() : toast('🔞 NSFW-Inhalte sind aus. Du kannst sie im Profil wieder anschalten.')); });
   $('#hubTile', $app)?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHub(); } });
   // Neuigkeiten: Scroll-Position nach dem Neuzeichnen wiederherstellen
   const ns = $('.news-scroll', $app);
@@ -2121,7 +2123,7 @@ function openProfileDialog() {
       <div class="pf-field"><div class="row between"><span class="field-label">Körperform</span>${visBtn('body')}</div>
         <div class="chips">${[['', 'Keine Angabe'], ...Object.keys(BODY).map((k) => [k, bodyLabel(k)])].map(([k, l]) => `<button type="button" class="chip ${v.body === k ? 'on' : ''}" data-body="${k}">${l}</button>`).join('')}</div></div>
       <div class="pf-field"><div class="row between"><span class="field-label">Körperbild 🔞</span>${(v.bodyNew || (v.bodyPhoto && !v.bodyDel)) ? visBtn('bodyPhoto') : ''}</div>
-        ${(v.bodyNew || (v.bodyPhoto && !v.bodyDel)) ? `<div class="pf-bodyprev"><img src="${v.bodyNew || v.bodyPhoto}" alt="Dein Körperbild"></div>` : ''}
+        ${(v.bodyNew || (v.bodyPhoto && !v.bodyDel)) ? (nsfwOn() || v.bodyNew ? `<div class="pf-bodyprev"><img src="${v.bodyNew || v.bodyPhoto}" alt="Dein Körperbild"></div>` : '<p class="small muted">🔞 Vorschau ausgeblendet, weil NSFW-Inhalte aus sind.</p>') : ''}
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <label class="btn sm ghost">📷 ${(v.bodyNew || (v.bodyPhoto && !v.bodyDel)) ? 'Anderes Bild' : 'Körperbild wählen'}<input type="file" id="pfBody" accept="image/*" hidden></label>
           ${(v.bodyNew || (v.bodyPhoto && !v.bodyDel)) ? '<button type="button" class="btn sm danger" id="pfBodyDel">Entfernen</button>' : ''}
@@ -2282,7 +2284,7 @@ function openBuddyProfile(uid, obj) {
       <div class="ph-sub">@${esc(p.username)}${p.pronouns ? ` · ${esc(p.pronouns)}` : ''}</div>
       <div class="ph-status">${presenceText(uid)}</div>
       ${factsHtml(p, false)}
-      ${p.bodyPub && acceptedBuddies().includes(uid) ? '<div class="body-photo" id="bpBody"><div class="body-photo-msg">Körperbild wird geladen …</div></div>' : ''}
+      ${p.bodyPub && acceptedBuddies().includes(uid) && nsfwOn() ? '<div class="body-photo" id="bpBody"><div class="body-photo-msg">Körperbild wird geladen …</div></div>' : ''}
     </div>
     ${statsOpen(p) ? `<div class="stats">
       <div class="card stat"><b>${streakIce(st, dayKey()) ? '🧊' : '🔥'} ${liveStreak(st, dayKey())}</b><span>${streakIce(st, dayKey()) ? 'Streak auf Eis' : 'Aktuelle Streak'}</span></div>
@@ -2729,7 +2731,7 @@ function viewProfile() {
       <div class="ph-sub">@${esc(S.me.username)}${S.priv.pronouns ? ` · ${esc(S.priv.pronouns)}` : ''}</div>
       <div class="ph-status">${presenceText(S.user.uid)}</div>
       ${factsHtml(S.priv, true)}
-      ${S.body?.photo ? `<div class="body-photo"><img src="${S.body.photo}" alt="Dein Körperbild"><span class="fv ${S.body.pub ? 'pub' : ''}">${S.body.pub ? '🌍 Körperbild für Buddys ab 18' : '🔒 Körperbild privat'}</span></div>` : ''}
+      ${S.body?.photo && nsfwOn() ? `<div class="body-photo"><img src="${S.body.photo}" alt="Dein Körperbild"><span class="fv ${S.body.pub ? 'pub' : ''}">${S.body.pub ? '🌍 Körperbild für Buddys ab 18' : '🔒 Körperbild privat'}</span></div>` : ''}
       <button class="btn ghost sm" id="editProfile" type="button">✏️ Profil bearbeiten</button>
     </section>
     <section class="stats">
@@ -2786,6 +2788,10 @@ function viewProfile() {
     ${toggle('hornyPub', '🥵 Horny-Momente für Buddys sichtbar', hornyPublic())}
     <p class="small muted" style="margin:-6px 6px 0">Wenn aus, sehen deine Buddys nicht, wann und wie oft du horny warst.</p>
 
+    <h2 class="section-title">Inhalte</h2>
+    ${toggle('nsfwOn', '🔞 NSFW-Inhalte anzeigen', nsfwOn())}
+    <p class="small muted" style="margin:-6px 6px 0">Wenn aus, siehst du weder den GoonHub noch Körperbilder, auch nicht dein eigenes. Du kannst es jederzeit wieder anschalten.</p>
+
     <h2 class="section-title">Darstellung</h2>
     ${seg([['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']], LS.get('theme', 'auto'), 'theme')}
     <span class="field-label">Farbschema</span>
@@ -2835,6 +2841,17 @@ bind.profile = () => {
     try {
       await db.setStatsHidden(S.me, !t.checked, S.me.stats);
       toast(t.checked ? '📊 Deine Buddys sehen jetzt deine Statistiken' : '🔒 Deine Statistiken sind jetzt privat');
+    } catch (ex) { console.error(ex); t.checked = !t.checked; toast('Das hat nicht geklappt. Versuch es gleich noch mal.'); }
+    t.disabled = false; haptic(6);
+  };
+  $('#nsfwOn').onchange = async (e) => {
+    const t = e.target; t.disabled = true;
+    try {
+      await db.setNsfw(S.user.uid, t.checked);
+      S.priv = { ...S.priv, nsfw: t.checked };
+      if (!t.checked) closeHub();
+      toast(t.checked ? '🔞 NSFW-Inhalte werden wieder angezeigt' : '🙈 NSFW-Inhalte sind jetzt ausgeblendet');
+      render();
     } catch (ex) { console.error(ex); t.checked = !t.checked; toast('Das hat nicht geklappt. Versuch es gleich noch mal.'); }
     t.disabled = false; haptic(6);
   };

@@ -178,6 +178,11 @@ export async function setStatsHidden(me, hidden, current) {
 }
 export const SENSITIVE = ['pronouns', 'sexuality', 'penis', 'body'];
 
+/** NSFW-Inhalte (GoonHub, Körperbilder) anzeigen oder ausblenden, gilt auf allen Geräten */
+export async function setNsfw(uid, on) {
+  await ready;
+  await fs.setDoc(privateRef(uid), { nsfw: !!on }, { merge: true });
+}
 export function watchPrivate(uid, cb) {
   return fs.onSnapshot(privateRef(uid), (s) => cb(s.exists() ? s.data() : {}), (e) => { console.error('Private Angaben', e); cb({}); });
 }
