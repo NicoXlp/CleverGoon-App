@@ -18,6 +18,9 @@ export const TOPICS = {
 export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
 /** KI-erstellte GIFs erkennen (Tags, Nischen oder Beschreibung), die werden nie gezeigt */
 export const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|\bkünstliche intelligenz\b/i;
+// Ausgeblendet, wenn es ausdrücklich in den Hashtags steht: Transgender, Furry, Femboy
+export const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?)([^a-z]|$)/i;
+export const isBlocked = (g) => (g?.tags || []).some((t) => BLOCK_RE.test(String(t)));
 export const isAi = (g) => [...(g?.tags || []), ...(g?.niches || []), g?.description || '', g?.contentType || ''].some((t) => AI_RE.test(String(t)));
 
 export const CATS = {
@@ -67,7 +70,7 @@ export async function collect(rg, cat, topic) {
         const b = await rg.search(tags, order, page);
         for (const g of b?.gifs || []) {
           any = true;
-          if (g.type !== 1 || seen.has(g.id) || !c.keep(g.sexuality || []) || !okUrl(g.urls?.sd) || isAi(g)) continue;
+          if (g.type !== 1 || seen.has(g.id) || !c.keep(g.sexuality || []) || !okUrl(g.urls?.sd) || isAi(g) || isBlocked(g)) continue;
           seen.add(g.id);
           items.push({
             id: String(g.id), w: g.width || 9, h: g.height || 16, dur: g.duration || 0, audio: !!g.hasAudio,

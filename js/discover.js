@@ -27,7 +27,9 @@ export const TOPICS = [
 ];
 // KI-erstellte GIFs nie zeigen (die Listen sind schon gefiltert, das hier fängt ältere Listen und Gelikt ab)
 const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b/i;
-const isAi = (it) => (it?.tags || []).some((t) => AI_RE.test(String(t)));
+// Transgender, Furry und Femboy ausblenden, wenn es ausdrücklich in den Hashtags steht
+const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?)([^a-z]|$)/i;
+const isAi = (it) => (it?.tags || []).some((t) => AI_RE.test(String(t)) || BLOCK_RE.test(String(t)));
 export const LIKED = ['liked', '❤️ Gelikt'];
 /** Themen, die zu den gewählten Kategorien passen (Muscle und Anzüge nur bei Gay), dazu „Gelikt“ */
 export const topicsFor = (cats) => [...TOPICS.filter((t) => !t[2] || t[2].some((c) => cats.includes(c))), LIKED];
