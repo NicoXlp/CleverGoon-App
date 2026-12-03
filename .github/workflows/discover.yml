@@ -37,6 +37,9 @@ jobs:
           - cat: bi
             topics: gangbang,bukkake,facecum,cum,uniform,german,americancum,canadiancum,carsolo
           - cat: hetero
+            topics: popular,cumshot,blowjob,jerkoff,anal,solo,gangbang,bukkake,facecum,cum,uniform,incar,carsolo,driving,german,americancum,canadiancum
+          - cat: hetero
+            topics: heteromensolo,heterocarsolo
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

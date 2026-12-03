@@ -19,11 +19,13 @@ export const TOPICS = {
   uniform: 'Uniform|Military|Police', police: 'Police|Cop|Policeman', fireman: 'Gay,Firefighter|Gay,Fireman|Firefighter|Fireman',
   americanmuscle: 'American,Muscles|American,Muscle|American,Abs|American', americancum: 'American,Cum|American,Cumshot|American',
   canadianmuscle: 'Canadian,Muscles|Canadian,Muscle|Canadian,Abs|Canadian', canadiancum: 'Canadian,Cum|Canadian,Cumshot|Canadian',
+  heteromensolo: 'Straight Guy|Str8|Straight Male|Straight Men|Straight,Solo Male|Straight,Jerk Off|Solo Male',
+  heterocarsolo: 'Straight Guy,Car|Str8,Car|Straight,Car|Solo Male,Car|Car,Jerk Off|Car',
   sauna: 'Sauna|Steam Room', gym: 'Gym|Locker Room', outdoor: 'Outdoor|Outside|Nature', mutualjerk: 'Mutual Masturbation|Circle Jerk|Jerking Together',
 };
 // Themen nur für bestimmte Kategorien (Rest für alle)
 // Seltene Themen: ohne Kategorie-Tag suchen (der Kategorie-Filter sortiert trotzdem streng aus) und nur Treffer mit passenden Tags behalten
-export const RAW = { germanmuscle: true, americanmuscle: true, americancum: true, canadianmuscle: true, canadiancum: true, fireman: true, carsolo: true };
+export const RAW = { germanmuscle: true, americanmuscle: true, americancum: true, canadianmuscle: true, canadiancum: true, fireman: true, carsolo: true, heteromensolo: true, heterocarsolo: true };
 const MUSCLE_RE = /muscle|muscular|bodybuild|hunk|ripped|abs|six ?pack|beefy|jacked|buff|gym|fitness/i;
 const has = (g, re) => (g.tags || []).some((t) => re.test(t));
 export const MATCH = {
@@ -34,7 +36,7 @@ export const MATCH = {
   canadianmuscle: (g) => has(g, MUSCLE_RE) && has(g, /canad/i),
   canadiancum: (g) => has(g, /cum|jizz|load|orgasm/i) && has(g, /canad/i),
 };
-export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], mencum: ['gay'], germanmuscle: ['gay'], sauna: ['gay'], gym: ['gay'], outdoor: ['gay'], mutualjerk: ['gay'], americanmuscle: ['gay'], canadianmuscle: ['gay'], police: ['gay'], fireman: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
+export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], mencum: ['gay'], germanmuscle: ['gay'], sauna: ['gay'], gym: ['gay'], outdoor: ['gay'], mutualjerk: ['gay'], americanmuscle: ['gay'], canadianmuscle: ['gay'], police: ['gay'], fireman: ['gay'], heteromensolo: ['hetero'], heterocarsolo: ['hetero'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
 /** KI-erstellte GIFs erkennen (Tags, Nischen oder Beschreibung), die werden nie gezeigt */
 export const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|ai ?(art|porn|girls?|boys?|guys?|men|model|hunks?|muscle|gay|nsfw|video|animation|creat\w*)|(^|[^a-z])(aiart|aiporn|aigenerated|aigen|aigay|nsfwai|unstable ?diffusion|sdxl|comfyui|dall-?e|novelai|faceswap|face ?swap|synthetic|hentai|anime|cartoons?|animated|animation|3d|cgi|rendered|render|sfm|blender|rule ?34|koikatsu|daz ?3d|virt-?a-?mate|vam|honey ?select|digital ?art|fake)([^a-z]|$)|\bkünstliche intelligenz\b/i;
 // Ausgeblendet, wenn es ausdrücklich in den Hashtags steht: Transgender, Furry, Femboy, Asia
@@ -45,6 +47,14 @@ export const FEMALE_RE = /(^|[^a-z])(pussy|tits|titties|boobs?|girls?|girlfriend
 const maleOnly = (t) => String(t).replace(/boy[ -]?pussy|man[ -]?tits|moobs/gi, '');
 export const hasFemale = (g) => [...(g?.tags || []), ...(g?.niches || []), g?.description || ''].some((t) => FEMALE_RE.test(maleOnly(t)))
   || /female/i.test(String(g?.contentType || ''));
+// Hetero-Männer solo: keine Frau zu sehen, ausdrücklich hetero (Sexualität oder Hashtag), nur ein Mann
+const noWoman = (g) => ![...(g?.tags || []), ...(g?.niches || []), g?.description || ''].some((t) => FEMALE_RE.test(maleOnly(t).replace(/straight|str8|hetero/gi, '')));
+const straightMan = (s, g) => !s.includes('lesbian') && noWoman(g) && (s.includes('straight') || has(g, /straight|str8|hetero/i))
+  && has(g, /solo|jerk|masturbat|stroking|wank|cock|dick|cum/i) && !has(g, /couple|threesome|group|blow ?job|fuck|gay|twink|bear|daddy/i);
+export const KEEP = {
+  heteromensolo: straightMan,
+  heterocarsolo: (s, g) => straightMan(s, g) && has(g, /\bcar\b|in car|backseat|vehicle/i),
+};
 export const isAi = (g) => [...(g?.tags || []), ...(g?.niches || []), g?.description || '', g?.contentType || ''].some((t) => AI_RE.test(String(t)));
 
 export const CATS = {
@@ -89,6 +99,7 @@ export async function collect(rg, cat, topic) {
   const c = CATS[cat];
   const variants = topic === 'popular' ? [c.popular] : TOPICS[topic].split('|').map((t) => [RAW[topic] ? '' : c.tag, t].filter(Boolean).join(','));
   const match = MATCH[topic] || (() => true);
+  const keep = KEEP[topic] || c.keep;
   // Wer KI-Inhalte postet (oder bei Gay Frauen und Hetero), fliegt mit allen seinen GIFs raus
   const badUsers = new Set();
   const run = async (order, pages) => {
@@ -101,7 +112,7 @@ export async function collect(rg, cat, topic) {
           any = true;
           const sx = g.sexuality || [];
           if (g.userName && (isAi(g) || (cat === 'gay' && (hasFemale(g) || sx.includes('straight') || sx.includes('lesbian'))))) badUsers.add(String(g.userName));
-          if (g.type !== 1 || seen.has(g.id) || !c.keep(g.sexuality || [], g) || !okUrl(g.urls?.sd) || isAi(g) || isBlocked(g) || !match(g)) continue;
+          if (g.type !== 1 || seen.has(g.id) || !keep(g.sexuality || [], g) || !okUrl(g.urls?.sd) || isAi(g) || isBlocked(g) || !match(g)) continue;
           seen.add(g.id);
           items.push({
             id: String(g.id), w: g.width || 9, h: g.height || 16, dur: g.duration || 0, audio: !!g.hasAudio,
