@@ -118,8 +118,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   let failed = 0;
   // DISCOVER_CATS=gay,bi → nur diese Kategorien (die Action holt jede Kategorie gleichzeitig auf einem eigenen Rechner)
   const only = (process.env.DISCOVER_CATS || '').split(',').map((x) => x.trim()).filter((x) => CATS[x]);
+  // DISCOVER_TOPICS=cum,mencum → nur diese Themen (Gay hat die meisten Themen und wird auf zwei Rechner verteilt)
+  const topics = (process.env.DISCOVER_TOPICS || '').split(',').map((x) => x.trim()).filter((x) => x in TOPICS);
   for (const cat of only.length ? only : Object.keys(CATS)) {
-    for (const topic of Object.keys(TOPICS)) {
+    for (const topic of topics.length ? topics : Object.keys(TOPICS)) {
       if (ONLY[topic] && !ONLY[topic].includes(cat)) continue;
       const { items, order } = await collect(rg, cat, topic);
       if (!items.length) { failed++; console.log(`${cat}/${topic}: keine Treffer (alte Liste bleibt)`); continue; }

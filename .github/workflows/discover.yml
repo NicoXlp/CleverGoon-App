@@ -21,7 +21,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cat: [gay, bi, hetero]
+        include:
+          - cat: gay
+            topics: popular,cumshot,blowjob,jerkoff,anal,solo,muscle,suit,hairychest
+          - cat: gay
+            topics: hairy,shredded,bigdick,sixpack,gangbang,bukkake,facecum,cum,mencum
+          - cat: bi
+          - cat: hetero
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -32,3 +38,4 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DISCOVER_CATS: ${{ matrix.cat }}
+          DISCOVER_TOPICS: ${{ matrix.topics }}
