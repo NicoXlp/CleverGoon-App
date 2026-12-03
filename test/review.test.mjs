@@ -79,9 +79,8 @@ test('Kurzer Zeitraum (gerade erst angefangen): Bilanz rechnet mit mindestens ei
 
 test('Wochenrückblick: sofort da, zeigt den Stand bis heute', () => {
   const p = period('W2026-11-30');
-  assert.deepEqual([p.kind, p.start, p.end, p.short, p.range], ['week', '2026-11-30', '2026-12-06', 'KW 49', '30.11. bis 6.12.2026']);
-  assert.equal(period('W2025-12-29').short, 'KW 1');
-  assert.equal(period('W2026-12-28').short, 'KW 53');
+  assert.deepEqual([p.kind, p.start, p.end, p.label], ['week', '2026-11-30', '2026-12-06', '30/11/2026 - 06/12/2026']);
+  assert.equal(period('W2026-12-28').label, '28/12/2026 - 03/01/2027');
   assert.deepEqual(availableReviews('2026-11-20', '2026-12-03').weeks, ['W2026-11-30', 'W2026-11-23', 'W2026-11-16']);
   const r = computeReview('W2026-11-30', [g('2026-11-30'), g('2026-12-02'), g('2026-12-02', 23), g('2026-11-25')], [], { today: '2026-12-03', firstDay: '2026-11-20', prevGoons: [g('2026-11-25'), g('2026-11-30')] });
   assert.equal(r.days, 4); // Montag bis heute (Donnerstag)

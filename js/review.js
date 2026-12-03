@@ -15,22 +15,15 @@ const dateOf = (k) => { const [y, m, d] = k.split('-').map(Number); return new D
 const keyOf = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
 /** Montag der Woche, in der der Tag liegt */
 export const mondayOf = (day) => { const dt = dateOf(day); dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7)); return keyOf(dt); };
-/** Kalenderwoche nach ISO (die Woche mit dem ersten Donnerstag ist KW 1) */
-function isoWeek(monday) {
-  const th = dateOf(monday); th.setDate(th.getDate() + 3);
-  const y = th.getFullYear(), jan4 = new Date(y, 0, 4);
-  const w1 = new Date(y, 0, 4 - ((jan4.getDay() + 6) % 7));
-  return { y, w: 1 + Math.round((th - w1) / 604800000) };
-}
-const shortDate = (k, year) => { const [y, m, d] = k.split('-').map(Number); return `${d}.${m}.${year ? y : ''}`; };
+const slashDate = (k) => { const [y, m, d] = k.split('-'); return `${d}/${m}/${y}`; };
 export const weekKey = (day) => `W${mondayOf(day)}`;
 
 /** Zeitraum aus Schlüssel: 'W2026-11-30' (Woche ab Montag), '2026-11' (Monat) oder '2026' (Jahr) */
 export function period(key) {
   if (/^W\d{4}-\d{2}-\d{2}$/.test(key)) {
-    const start = key.slice(1), end = addDays(start, 6), { y, w } = isoWeek(start);
-    const range = `${shortDate(start, start.slice(0, 4) !== end.slice(0, 4))} bis ${shortDate(end, true)}`;
-    return { kind: 'week', key, y, w, start, end, range, label: `KW ${w} (${range})`, short: `KW ${w}` };
+    const start = key.slice(1), end = addDays(start, 6), y = Number(start.slice(0, 4));
+    const range = `${slashDate(start)} - ${slashDate(end)}`;
+    return { kind: 'week', key, y, start, end, range, label: range, short: range };
   }
   if (/^\d{4}-\d{2}$/.test(key)) {
     const [y, m] = key.split('-').map(Number);

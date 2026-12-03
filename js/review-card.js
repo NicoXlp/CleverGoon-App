@@ -64,10 +64,10 @@ export async function renderReviewCard(r, { theme = 'nacht', scale = 1, type = '
   ctx.fillStyle = ink(0.75); ctx.font = `700 30px ${FONT}`;
   ctx.fillText('💦 CLEVERGOON', P, 112);
   ctx.fillStyle = ink(0.6);
-  ctx.fillText(year ? 'JAHRESRÜCKBLICK' : week ? `WOCHENRÜCKBLICK · ${r.range.toUpperCase()}` : 'MONATSRÜCKBLICK', P, 196);
+  ctx.fillText(year ? 'JAHRESRÜCKBLICK' : week ? 'WOCHENRÜCKBLICK' : 'MONATSRÜCKBLICK', P, 196);
   glow(true);
-  ctx.fillStyle = ink(1); ctx.font = `800 92px ${FONT}`;
-  ctx.fillText(year ? `Mein Jahr ${r.key.slice(0, 4)}` : week ? `Meine ${r.short}` : r.label, P, 290);
+  ctx.fillStyle = ink(1); ctx.font = `800 ${week ? 66 : 92}px ${FONT}`;
+  ctx.fillText(year ? `Mein Jahr ${r.key.slice(0, 4)}` : week ? r.range : r.label, P, 290);
   if (week && r.running) { glow(false); ctx.fillStyle = ink(0.6); ctx.font = `600 28px ${FONT}`; ctx.fillText('Stand heute, die Woche läuft noch', P + 4, 336); }
   glow(false);
 

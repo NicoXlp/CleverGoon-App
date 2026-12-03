@@ -2566,7 +2566,7 @@ function reviewsSection(today) {
   const item = (k) => {
     const p = period(k);
     const r = complete || p.start >= firstGoonDay() ? computeReview(k, S.goons, S.horny, { today, firstDay: firstGoonDay() }) : null;
-    const name = p.kind === 'year' ? `Jahresrückblick ${p.y}` : p.kind === 'week' && today <= p.end ? `Diese Woche (${p.short}, bis heute)` : p.label;
+    const name = p.kind === 'year' ? `Jahresrückblick ${p.y}` : p.kind === 'week' && today <= p.end ? `Diese Woche, ${p.range}` : p.label;
     return `<button type="button" class="item tap rv-item" data-review="${k}"><span class="rv-ico">${p.kind === 'year' ? '🎆' : p.kind === 'week' ? '📆' : '🗓️'}</span>
       <div class="grow"><div class="name">${esc(name)}</div>${r ? `<div class="sub">${plural(r.total, 'Goon-Session', 'Goon-Sessions')} · ${esc(r.verdict.title)}</div>` : ''}</div>
       ${r ? `<span class="rv-dot">${r.verdict.icon}</span>` : ''}<span class="chev">›</span></button>`;
@@ -2693,7 +2693,7 @@ function reviewHtml(r, fresh) {
   const maxM = year ? Math.max(1, ...r.byMonth) : 1;
   const MON = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
   return `<div class="dlg review">
-    <div class="rv-head"><span class="eyebrow">${year ? '🎆 Jahresrückblick' : week ? '📆 Wochenrückblick' : '🗓️ Monatsrückblick'}</span><h3>${esc(year ? `Dein Jahr ${r.key.slice(0, 4)}` : week ? `${r.short}, ${r.range}` : r.label)}</h3>
+    <div class="rv-head"><span class="eyebrow">${year ? '🎆 Jahresrückblick' : week ? '📆 Wochenrückblick' : '🗓️ Monatsrückblick'}</span><h3>${esc(year ? `Dein Jahr ${r.key.slice(0, 4)}` : week ? r.range : r.label)}</h3>
       ${r.running ? `<p class="small muted">Stand heute, ${esc(fmtDayLong(r.today))}. Die Woche läuft noch.</p>` : ''}
       ${fresh ? '<p class="small muted">Neu für dich. Du findest jeden Rückblick später im Profil unter „Rückblicke“.</p>' : ''}</div>
     <div class="rv-verdict lv-${v.level}"><span class="rv-vico">${v.icon}</span><div><b>${esc(v.title)}</b><p>${esc(v.text)}</p></div></div>
