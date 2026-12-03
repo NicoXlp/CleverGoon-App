@@ -46,7 +46,7 @@ export function client(fetchImpl = fetch, { pause = 1200 } = {}) {
   return {
     stats,
     async search(tags, order, page) {
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 4; i++) {
         if (!token) {
           const t = await fetchImpl(`${RG}/auth/temporary`, { headers: UA });
           token = (await t.json().catch(() => ({}))).token || null;
@@ -54,9 +54,10 @@ export function client(fetchImpl = fetch, { pause = 1200 } = {}) {
         }
         await sleep(pause);
         stats.calls++;
-        const r = await fetchImpl(`${RG}/gifs/search?tags=${encodeURIComponent(tags)}&order=${order}&count=40&page=${page}`, { headers: { ...UA, Authorization: `Bearer ${token}` } });
+        const r = await fetchImpl(`${RG}/gifs/search?tags=${encodeURIComponent(tags)}&order=${order}&count=80&page=${page}`, { headers: { ...UA, Authorization: `Bearer ${token}` } });
         if (r.status === 401) { token = null; stats.retries++; continue; }
-        if (r.status === 429) { stats.retries++; await sleep(pause * 10 * (i + 1)); continue; }
+        // gebremst: kurz warten und mit neuem Schlüssel weiter (lange Wartezeiten haben den Abgleich früher sprengen lassen)
+        if (r.status === 429) { stats.retries++; token = null; await sleep(pause * 8); continue; }
         if (!r.ok) return null;
         return await r.json();
       }
@@ -91,11 +92,11 @@ export async function collect(rg, cat, topic) {
     return items.slice(0, MAX_ITEMS);
   };
   let order = 'top7';
-  let items = await run(order, 5);
+  let items = await run(order, 3);
   if (items.length < MIN_FRESH) {
     // die frischen zuerst, dann mit älteren (bis 28 Tage) auffüllen
     const have = new Set(items.map((x) => x.id));
-    const wider = (await run('top28', 5)).filter((x) => !have.has(x.id));
+    const wider = (await run('top28', 3)).filter((x) => !have.has(x.id));
     if (wider.length) { items = [...items, ...wider].slice(0, MAX_ITEMS); order = items.length && have.size ? 'top7+28' : 'top28'; }
   }
   return { items, order };
@@ -109,7 +110,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const db = admin.firestore();
   const rg = client();
   let failed = 0;
-  for (const cat of Object.keys(CATS)) {
+  // DISCOVER_CATS=gay,bi → nur diese Kategorien (die Action holt jede Kategorie gleichzeitig auf einem eigenen Rechner)
+  const only = (process.env.DISCOVER_CATS || '').split(',').map((x) => x.trim()).filter((x) => CATS[x]);
+  for (const cat of only.length ? only : Object.keys(CATS)) {
     for (const topic of Object.keys(TOPICS)) {
       if (ONLY[topic] && !ONLY[topic].includes(cat)) continue;
       const { items, order } = await collect(rg, cat, topic);

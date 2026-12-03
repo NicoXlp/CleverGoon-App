@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: entdecken
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -16,7 +16,12 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    # jede Kategorie auf einem eigenen Rechner, gleichzeitig (RedGIFs bremst je Adresse)
+    strategy:
+      fail-fast: false
+      matrix:
+        cat: [gay, bi, hetero]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -26,3 +31,4 @@ jobs:
       - run: node scripts/discover-sync.mjs
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DISCOVER_CATS: ${{ matrix.cat }}
