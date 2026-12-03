@@ -13,10 +13,10 @@ const UA = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (
 export const TOPICS = {
   popular: '', cumshot: 'Cumshot', blowjob: 'Blowjob', jerkoff: 'Jerk Off', anal: 'Anal', solo: 'Solo Male', muscle: 'Muscle', suit: 'Suit|Office|Business',
   hairychest: 'Hairy Chest', hairy: 'Hairy', shredded: 'Ripped|Abs|Fitness', bigdick: 'Big Dick', sixpack: 'Abs',
-  gangbang: 'Gangbang|Gang Bang', bukkake: 'Bukkake',
+  gangbang: 'Gangbang|Gang Bang', bukkake: 'Bukkake', facecum: 'Facial|Cum On Face', cum: 'Cum', mencum: 'Cumming|Male Orgasm',
 };
 // Themen nur für bestimmte Kategorien (Rest für alle)
-export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
+export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], mencum: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
 /** KI-erstellte GIFs erkennen (Tags, Nischen oder Beschreibung), die werden nie gezeigt */
 export const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|\bkünstliche intelligenz\b/i;
 // Ausgeblendet, wenn es ausdrücklich in den Hashtags steht: Transgender, Furry, Femboy
