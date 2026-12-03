@@ -13,6 +13,7 @@ const UA = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (
 export const TOPICS = {
   popular: '', cumshot: 'Cumshot', blowjob: 'Blowjob', jerkoff: 'Jerk Off', anal: 'Anal', solo: 'Solo Male', muscle: 'Muscle', suit: 'Suit|Office|Business',
   hairychest: 'Hairy Chest', hairy: 'Hairy', shredded: 'Ripped|Abs|Fitness', bigdick: 'Big Dick', sixpack: 'Abs',
+  gangbang: 'Gangbang|Gang Bang', bukkake: 'Bukkake',
 };
 // Themen nur für bestimmte Kategorien (Rest für alle)
 export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
