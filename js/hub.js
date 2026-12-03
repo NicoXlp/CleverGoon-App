@@ -4,7 +4,7 @@
 import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia, sniffGif } from './media.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText } from './video.js';
 import { giphyOn, openGiphy, giphyImg } from './giphy.js';
-import { renderDiscover, stopDiscover, TOPICS, topicsFor } from './discover.js';
+import { renderDiscover, stopDiscover, discoverTap, topicsFor } from './discover.js';
 
 let C = null; // Verbindung zur App: me(), buddies(), nameFor, avatarFor, ago, toast, store, loadFeed, addPost, deletePost, like, setAdult
 export function initHub(ctx) { C = ctx; }
@@ -82,6 +82,11 @@ export function openHub() {
   requestAnimationFrame(() => hub?.classList.add('open'));
   hub.addEventListener('click', onClick);
   hub.addEventListener('dblclick', (e) => e.preventDefault());
+  // Freie Sicht: nach ein paar Sekunden blendet sich alles aus, Antippen holt es zurück
+  hub.addEventListener('pointerdown', () => { if (hub?.classList.contains('idle')) wokeTap = true; poke(); }, true);
+  hub.addEventListener('click', (e) => { if (wokeTap) { wokeTap = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  hub.addEventListener('keydown', poke, true);
+  poke();
   document.addEventListener('keydown', onKey);
   if (C.me()?.adult) start();
   else gate();
@@ -91,6 +96,7 @@ export function closeHub() {
   if (!hub) return;
   $$('[data-c="close"]', hub).forEach((x) => x.click());
   const el = hub; hub = null;
+  clearTimeout(idleT);
   io?.disconnect(); io = null;
   stopDiscover();
   $$('video', el).forEach((v) => { try { v.pause(); } catch { /* egal */ } });
@@ -99,6 +105,22 @@ export function closeHub() {
   document.removeEventListener('keydown', onKey);
   setTimeout(() => el.remove(), 250);
 }
+/* ── Freie Sicht ── */
+const IDLE_MS = 3500;
+let idleT = 0, wokeTap = false;
+function poke() {
+  if (!hub) return;
+  hub.classList.remove('idle');
+  clearTimeout(idleT);
+  idleT = setTimeout(goIdle, IDLE_MS);
+}
+function goIdle() {
+  if (!hub) return;
+  // nicht ausblenden, solange etwas offen ist oder gar kein Beitrag zu sehen ist
+  if ($('.hub-sheet, .hub-emo, .hub-topicgrid:not([hidden])', hub) || !$('.hub-post', hub)) return poke();
+  hub.classList.add('idle');
+}
+
 const onKey = (e) => {
   if (e.key !== 'Escape') return;
   if (hub && $('.hub-sheet', hub)) $('.hub-sheet', hub).remove();
@@ -144,8 +166,10 @@ const MODE_KEY = 'cg.hubMode', TOPIC_KEY = 'cg.hubTopic';
 let mode = 'buddies', postsLoaded = false;
 const topic = () => { const t = lsGet(TOPIC_KEY); return topicsFor(catFilter()).some((x) => x[0] === t) ? t : 'cumshot'; };
 const DISC_CAT = { gay: 'gay', bi: 'bi', hetero: 'hetero' };
+let discLiked = null; // Map id → GIF (gelikte Inhalte aus Entdecken)
 async function start() {
   if (!hub) return;
+  discLiked = null;
   $('.hub-tops', hub).hidden = false;
   paintFilter();
   mode = lsGet(MODE_KEY) === 'discover' ? 'discover' : 'buddies';
@@ -160,8 +184,22 @@ async function showMode() {
   const feed = $('.hub-feed', hub);
   if (mode === 'discover') {
     io?.disconnect();
-    tp.innerHTML = topicsFor(catFilter()).map(([id, l]) => `<button type="button" data-h="topic" data-topic="${id}" class="${id === topic() ? 'on' : ''}" aria-pressed="${id === topic()}">${l}</button>`).join('');
-    renderDiscover(feed, { cats: catFilter().map((c) => DISC_CAT[c]).filter(Boolean), topic: topic(), sound: () => soundOn, load: C.loadDiscover });
+    paintTopics();
+    if (!discLiked) {
+      feed.innerHTML = '<div class="hub-load"><div class="spinner"></div></div>';
+      try { discLiked = new Map(Object.entries((await C.discLikes()) || {})); } catch (e) { console.warn('Gelikt', e); discLiked = new Map(); }
+      if (!hub || mode !== 'discover') return;
+    }
+    const t = topic();
+    renderDiscover(feed, {
+      cats: t === 'liked' ? ['liked'] : catFilter().map((c) => DISC_CAT[c]).filter(Boolean), topic: t, sound: () => soundOn,
+      api: {
+        me: () => C.me().uid, toast: C.toast, liked: () => discLiked, reacts: C.discReacts, react: C.discReact, setLike: C.discSetLike,
+        load: (cat, tp2) => (tp2 === 'liked'
+          ? { items: [...discLiked.values()].sort((a, b) => (b.liked || 0) - (a.liked || 0)) }
+          : C.loadDiscover(cat, tp2)),
+      },
+    });
     return;
   }
   stopDiscover();
@@ -172,6 +210,14 @@ async function showMode() {
     if (!hub || mode !== 'buddies') return;
   }
   renderFeed();
+}
+
+/** Thema: ein Knopf mit dem aktuellen Thema, darunter klappt die Auswahl auf (nichts wird am Rand abgeschnitten) */
+function paintTopics(open = false) {
+  const tp = $('.hub-topics', hub), list = topicsFor(catFilter()), cur = topic();
+  const label = list.find((x) => x[0] === cur)?.[1] || '';
+  tp.innerHTML = `<button type="button" class="hub-topicbtn ${open ? 'open' : ''}" data-h="topics" aria-expanded="${open}">${label}<span class="chev">▾</span></button>
+    <div class="hub-topicgrid" role="group" aria-label="Themen" ${open ? '' : 'hidden'}>${list.map(([id, l]) => `<button type="button" data-h="topic" data-topic="${id}" class="${id === cur ? 'on' : ''}" aria-pressed="${id === cur}">${l}</button>`).join('')}</div>`;
 }
 
 function renderFeed() {
@@ -276,7 +322,9 @@ function load(el) {
 /* ── Antippen ── */
 let lastTap = { t: 0, id: '' };
 async function onClick(e) {
+  if (mode === 'discover' && discoverTap(e)) return;
   const b = e.target.closest('[data-h]');
+  if (b?.dataset.h !== 'topics' && !e.target.closest('.hub-topicgrid') && $('.hub-topicgrid:not([hidden])', hub)) paintTopics(false);
   const art = e.target.closest('.hub-post');
   if (!e.target.closest('.hub-emo') && b?.dataset.h !== 'react') closePicker();
   if (b) {
@@ -296,8 +344,9 @@ async function onClick(e) {
       lsSet(MODE_KEY, mode);
       return showMode();
     }
+    if (h === 'topics') return paintTopics(!b.classList.contains('open'));
     if (h === 'topic') {
-      if (b.dataset.topic === topic()) return;
+      if (b.dataset.topic === topic()) return paintTopics(false);
       lsSet(TOPIC_KEY, b.dataset.topic);
       return showMode();
     }

@@ -1,17 +1,36 @@
 // GoonHub › Entdecken: Erwachsenen-GIFs von RedGIFs, nach Kategorie (Gay, Bi, Hetero) und Thema.
 // Die Listen holt zweimal täglich eine GitHub Action (scripts/discover-sync.mjs) und legt sie in Firestore ab
-// (die besten GIFs der letzten 7 Tage, ältere fallen dabei heraus). Videos und Vorschaubilder lädt das Handy selbst,
-// ohne Referer, sonst blockiert RedGIFs sie. Bereits gesehene Videos werden wieder freigegeben (Speicher).
+// (die besten GIFs der letzten 7 Tage, ältere fallen dabei heraus).
+// Videos werden direkt gestreamt (startet sofort, ohne erst alles herunterzuladen). RedGIFs sperrt Anfragen mit
+// fremdem Referer, deshalb sendet die Seite keinen, solange Entdecken offen ist. Klappt das Streamen auf einem Gerät
+// nicht, lädt das Handy die Videos ohne Referer selbst herunter (wie vorher) und merkt sich das.
+// Herz und Reaktionen: discoverReacts/{id} (für alle sichtbar), gelikte GIFs privat in users/{uid}/private/discover.
 const PAGE = 15;
+const AHEAD = 2;      // so viele Videos im Voraus laden
+const KEEP = 3;       // weiter entfernte Videos wieder freigeben (Speicher)
+const TIMEOUT = 15000;
+const BLOB_KEY = 'cg.discBlob';
+const DEFAULT_REF = 'strict-origin-when-cross-origin';
+const EMOS = ['🍆', '💦', '🍑', '👅', '🥵', '😈', '🤤', '🔥'];
 
 export const TOPICS = [
   ['cumshot', '💦 Cumshot'], ['popular', '🔥 Beliebt'], ['muscle', '💪 Muscle', 'gay'], ['suit', '👔 Anzüge', 'gay'],
   ['blowjob', '👄 Blowjob'], ['jerkoff', '✊ Wichsen'], ['anal', '🍑 Anal'], ['solo', '🙋 Solo'],
 ];
-/** Themen, die zu den gewählten Kategorien passen (Muscle und Anzüge nur bei Gay) */
-export const topicsFor = (cats) => TOPICS.filter((t) => !t[2] || cats.includes(t[2]));
+export const LIKED = ['liked', '❤️ Gelikt'];
+/** Themen, die zu den gewählten Kategorien passen (Muscle und Anzüge nur bei Gay), dazu „Gelikt“ */
+export const topicsFor = (cats) => [...TOPICS.filter((t) => !t[2] || cats.includes(t[2])), LIKED];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const okUrl = (u) => (typeof u === 'string' && /^https:\/\/media\.redgifs\.com\//.test(u) ? u : '');
+/** kleines Vorschaubild (rund 60 KB statt 190 KB beim großen Poster) */
+const thumb = (it) => okUrl(it.poster).replace(/-poster\.jpg$/, '-mobile.jpg');
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* egal */ } };
+const reactSummary = (r = {}, max = 3) => {
+  const n = {};
+  Object.values(r).forEach((e) => { n[e] = (n[e] || 0) + 1; });
+  return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, max).map(([e, c]) => `<span>${e}${c > 1 ? ` ${c}` : ''}</span>`).join('');
+};
 
 /** „vor 3 Std.“, „vor 2 Tagen“ */
 function ageText(sec) {
@@ -22,28 +41,68 @@ function ageText(sec) {
   return d === 1 ? 'vor 1 Tag' : `vor ${d} Tagen`;
 }
 
+/** Referer abschalten, solange Entdecken offen ist (sonst sperrt RedGIFs die Videos) */
+function setReferrer(v) {
+  let m = document.querySelector('meta[name="referrer"][data-disc]');
+  if (!m) {
+    if (v === DEFAULT_REF) return;
+    m = document.createElement('meta');
+    m.name = 'referrer'; m.dataset.disc = '1'; m.content = v;
+    document.head.appendChild(m);
+    return;
+  }
+  m.content = v;
+}
+let preconnected = false;
+function preconnect() {
+  if (preconnected) return;
+  preconnected = true;
+  const l = document.createElement('link');
+  l.rel = 'preconnect'; l.href = 'https://media.redgifs.com'; l.crossOrigin = 'anonymous';
+  document.head.appendChild(l);
+}
+
+// Listen kurz im Speicher behalten, damit Themenwechsel hin und zurück sofort geht
+const listCache = new Map();
+const LIST_TTL = 20 * 60 * 1000;
+
 let st = null;
 export const discoverActive = () => !!st;
 
 export function stopDiscover() {
   if (!st) return;
-  st.dead = true;
-  st.io?.disconnect();
-  st.feed.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch { /* egal */ } });
-  st.urls.forEach((u) => URL.revokeObjectURL(u));
+  const s = st;
   st = null;
+  s.dead = true;
+  s.io?.disconnect();
+  clearTimeout(s.tapTimer);
+  document.removeEventListener('visibilitychange', s.onVis);
+  s.feed.querySelectorAll('video').forEach((v) => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch { /* egal */ } });
+  s.urls.forEach((u) => URL.revokeObjectURL(u));
+  setReferrer(DEFAULT_REF);
 }
 
-/** Feed füllen. cats = ['gay', 'bi', 'hetero'], topic = TOPICS-id, sound() = Ton an? */
-export function renderDiscover(feed, { cats, topic, sound = () => false, load }) {
+/**
+ * Feed füllen. cats = ['gay', 'bi', 'hetero'] (bei „Gelikt“: ['liked']), topic = TOPICS-id, sound() = Ton an?
+ * api: { me, load(cat, topic), liked() → Map id→GIF, setLike(item, on), react(id, { like } | { emo }), reacts(id), toast }
+ */
+export function renderDiscover(feed, { cats, topic, sound = () => false, api }) {
   stopDiscover();
   const only = TOPICS.find((t) => t[0] === topic)?.[2];
   if (only) cats = cats.filter((c) => c === only); // Gay-Themen nur bei Gay abfragen
   const s = st = {
-    feed, cats, topic, sound, load, lists: null, items: [], seen: new Set(), urls: new Map(), dead: false, loading: false,
+    feed, cats, topic, sound, api, lists: null, items: [], seen: new Set(), urls: new Map(), dead: false, loading: false,
     page: Object.fromEntries(cats.map((c) => [c, 1])), more: Object.fromEntries(cats.map((c) => [c, true])),
-    order: {}, // je Kategorie: top7 (letzte 7 Tage) oder top28 (bei seltenen Themen), vom Push-Dienst festgelegt
+    blob: lsGet(BLOB_KEY) === '1', streamFails: 0, current: null, lastTap: { t: 0, id: '' },
   };
+  setReferrer('no-referrer');
+  preconnect();
+  s.onVis = () => {
+    const v = s.current?.querySelector('video');
+    if (!v) return;
+    if (document.hidden) v.pause(); else v.play().catch(() => {});
+  };
+  document.addEventListener('visibilitychange', s.onVis);
   feed.scrollTop = 0;
   feed.innerHTML = '<div class="hub-load"><div class="spinner"></div></div>';
   s.io = new IntersectionObserver((entries) => entries.forEach((en) => {
@@ -51,6 +110,24 @@ export function renderDiscover(feed, { cats, topic, sound = () => false, load })
     else { const v = en.target.querySelector('video'); if (v && !v.paused) v.pause(); }
   }), { root: feed, threshold: [0, 0.6] });
   loadMore(s);
+}
+
+async function getList(s, c) {
+  const key = `${c}_${s.topic}`;
+  const hit = listCache.get(key);
+  if (hit && Date.now() - hit.t < LIST_TTL && c !== 'liked') return hit.items;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const d = await s.api.load(c, s.topic);
+      const items = d?.items || [];
+      if (c !== 'liked') listCache.set(key, { t: Date.now(), items });
+      return items;
+    } catch (e) {
+      console.warn('Entdecken', c, e);
+      if (i === 0) await new Promise((r) => setTimeout(r, 1200));
+    }
+  }
+  return null;
 }
 
 async function loadMore(s) {
@@ -61,9 +138,7 @@ async function loadMore(s) {
   // ganze Listen einmal laden (je Kategorie ein Eintrag in der Datenbank), dann in Häppchen zeigen
   if (!s.lists) {
     s.lists = {};
-    await Promise.all(s.cats.map(async (c) => {
-      try { const d = await s.load(c, s.topic); s.lists[c] = d?.items || []; } catch (e) { console.warn('Entdecken', c, e); s.lists[c] = null; }
-    }));
+    await Promise.all(s.cats.map(async (c) => { s.lists[c] = await getList(s, c); }));
     if (s.dead) return;
   }
   const lists = cs.map((c) => {
@@ -74,7 +149,6 @@ async function loadMore(s) {
     s.more[c] = from + PAGE < all.length;
     return all.slice(from, from + PAGE);
   });
-  if (s.dead) return;
   // Kategorien abwechselnd mischen, doppelte weglassen
   const add = [];
   for (let i = 0; ; i++) {
@@ -90,9 +164,11 @@ async function loadMore(s) {
   const first = !s.items.length;
   if (first) s.feed.innerHTML = '';
   if (first && !add.length) {
-    s.feed.innerHTML = lists.every((l) => l === null)
-      ? '<div class="hub-gate"><span class="big">😕</span><h3>Gerade nicht erreichbar</h3><p>Die GIFs konnten nicht geladen werden. Versuch es gleich noch einmal.</p></div>'
-      : '<div class="hub-gate"><span class="big">🔎</span><h3>Nichts gefunden</h3><p>Probier ein anderes Thema oder eine weitere Kategorie.</p></div>';
+    s.feed.innerHTML = s.topic === 'liked'
+      ? '<div class="hub-gate"><span class="big">🤍</span><h3>Noch nichts gelikt</h3><p>Tipp doppelt auf ein GIF oder auf das Herz, dann findest du es hier wieder.</p></div>'
+      : lists.every((l) => l === null)
+        ? '<div class="hub-gate"><span class="big">😕</span><h3>Gerade nicht erreichbar</h3><p>Die GIFs konnten nicht geladen werden. Versuch es gleich noch einmal.</p><button type="button" class="btn" data-d="reload">Nochmal versuchen</button></div>'
+        : '<div class="hub-gate"><span class="big">🔎</span><h3>Nichts gefunden</h3><p>Probier ein anderes Thema oder eine weitere Kategorie.</p></div>';
     s.loading = false;
     return;
   }
@@ -102,61 +178,256 @@ async function loadMore(s) {
     el.className = 'hub-post disc';
     el.dataset.id = `rg-${it.id}`;
     el._it = it;
-    el.innerHTML = itemHtml(it, s.sound());
+    el.innerHTML = itemHtml(s, it);
     s.feed.appendChild(el);
     s.io.observe(el);
   }
   s.loading = false;
+  // das erste Video sofort anstoßen, nicht erst auf den Beobachter warten
+  if (first && s.feed.firstElementChild) { load(s, s.feed.firstElementChild); thumbs(s, 0); }
 }
 
-function itemHtml(it, soundOn) {
-  const poster = okUrl(it.poster);
-  return `${poster ? `<img class="hub-bgimg" referrerpolicy="no-referrer" src="${esc(poster)}" alt="">` : '<div class="hub-bg"></div>'}
-    <div class="hub-media">${poster ? `<img class="disc-poster" referrerpolicy="no-referrer" src="${esc(poster)}" alt="" draggable="false">` : ''}<div class="spinner"></div></div>
-    <div class="hub-side">${it.audio ? `<button type="button" class="hub-act" data-h="sound" aria-label="Ton"><span class="i">${soundOn ? '🔊' : '🔇'}</span></button>` : ''}</div>
+function itemHtml(s, it) {
+  const t = thumb(it);
+  const liked = s.api.liked().has(it.id);
+  return `${t ? `<img class="hub-bgimg" referrerpolicy="no-referrer" src="${esc(t)}" alt="" decoding="async">` : '<div class="hub-bg"></div>'}
+    <div class="hub-media">${posterHtml(it)}</div>
+    <div class="hub-side">
+      <button type="button" class="hub-act ${liked ? 'on' : ''}" data-d="like" aria-label="Herz"><span class="i">${liked ? '❤️' : '🤍'}</span><span class="n"></span></button>
+      <button type="button" class="hub-act" data-d="react" aria-label="Reagieren"><span class="i">😈</span><span class="n"></span></button>
+      ${it.audio ? `<button type="button" class="hub-act" data-h="sound" aria-label="Ton"><span class="i">${s.sound() ? '🔊' : '🔇'}</span></button>` : ''}
+    </div>
     <div class="hub-info">
       <div class="hub-who">${it.at && Date.now() / 1000 - it.at < 86400 ? '<span class="disc-new">🆕 Neu</span>' : ''}<b>@${esc(it.user || 'redgifs')}</b><span>${it.at ? esc(ageText(it.at)) : 'RedGIFs'}</span></div>
       ${(it.tags || []).length ? `<div class="hub-hts">${it.tags.slice(0, 4).map((t) => `<span>#${esc(String(t).replace(/\s+/g, ''))}</span>`).join('')}</div>` : ''}
+      <div class="hub-reacts"></div>
     </div>`;
 }
-
-/** Sichtbar: Video laden und abspielen, das nächste vorladen, weit zurückliegende freigeben */
-function activate(s, el) {
-  const idx = s.items.indexOf(el._it);
-  load(s, el).then(() => {
-    if (s.dead || !el.isConnected) return;
-    s.feed.querySelectorAll('video').forEach((v) => { if (!el.contains(v)) v.pause(); });
-    const v = el.querySelector('video');
-    if (v) { v.muted = !s.sound(); v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
-  });
-  if (el.nextElementSibling) load(s, el.nextElementSibling);
-  // Speicher: Videos, die mehr als 3 Beiträge zurückliegen, wieder freigeben
-  [...s.feed.children].forEach((x, i) => {
-    if (Math.abs(i - idx) > 3 && x._url) {
-      URL.revokeObjectURL(x._url); s.urls.delete(x.dataset.id); x._url = null; x._loading = null;
-      const poster = okUrl(x._it?.poster);
-      x.querySelector('.hub-media').innerHTML = `${poster ? `<img class="disc-poster" referrerpolicy="no-referrer" src="${esc(poster)}" alt="">` : ''}<div class="spinner"></div>`;
-    }
-  });
-  if (idx >= s.items.length - 4) loadMore(s);
+const posterHtml = (it) => {
+  const t = thumb(it);
+  return `${t ? `<img class="disc-poster" referrerpolicy="no-referrer" src="${esc(t)}" alt="" draggable="false" decoding="async">` : ''}<div class="spinner"></div>`;
+};
+/** Vorschaubilder der nächsten Beiträge schon laden (klein, macht das Wischen flüssig) */
+function thumbs(s, idx) {
+  for (let i = idx + 1; i <= idx + 4 && i < s.items.length; i++) {
+    const t = thumb(s.items[i]);
+    if (t) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = t; }
+  }
 }
+
+/** Sichtbar: Video abspielen, die nächsten vorladen, weit zurückliegende freigeben */
+function activate(s, el) {
+  if (s.dead) return;
+  s.current = el;
+  const kids = [...s.feed.children];
+  const idx = kids.indexOf(el);
+  play(s, el);
+  for (let i = 1; i <= AHEAD; i++) if (kids[idx + i]) load(s, kids[idx + i]);
+  thumbs(s, s.items.indexOf(el._it));
+  kids.forEach((x, i) => { if (Math.abs(i - idx) > KEEP) unload(s, x); });
+  loadReacts(s, el);
+  if (s.items.indexOf(el._it) >= s.items.length - 5) loadMore(s);
+}
+function play(s, el) {
+  load(s, el).then(() => {
+    if (s.dead || !el.isConnected || s.current !== el) return;
+    s.feed.querySelectorAll('video').forEach((v) => { if (!el.contains(v) && !v.paused) v.pause(); });
+    const v = el.querySelector('video');
+    if (!v) return;
+    v.muted = !s.sound();
+    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  });
+}
+function unload(s, x) {
+  if (!x._loading) return;
+  const v = x.querySelector('video');
+  if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch { /* egal */ } }
+  if (x._url) { URL.revokeObjectURL(x._url); s.urls.delete(x.dataset.id); x._url = null; }
+  x._loading = null;
+  const box = x.querySelector('.hub-media');
+  if (box && x._it) box.innerHTML = posterHtml(x._it);
+}
+
+/** Video bereitstellen: erst streamen, bei Problemen herunterladen (ohne Referer) */
 function load(s, el) {
   if (el._loading) return el._loading;
   const it = el._it;
   if (!it) return Promise.resolve();
-  el._loading = fetch(it.sd, { referrerPolicy: 'no-referrer', mode: 'cors' })
-    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.blob(); })
-    .then((b) => {
-      if (s.dead || !el.isConnected) return;
-      const url = URL.createObjectURL(b);
-      el._url = url; s.urls.set(el.dataset.id, url);
-      el.querySelector('.hub-media').innerHTML = `<video src="${url}" loop playsinline webkit-playsinline muted preload="auto" disablepictureinpicture controlslist="nodownload"></video>`;
-    })
-    .catch((e) => {
-      console.warn('Entdecken Video', e);
-      el._loading = null;
-      const box = el.querySelector('.hub-media');
-      if (box) box.innerHTML = '<p class="hub-gone">Dieses GIF konnte nicht geladen werden 😕</p>';
+  const p = (s.blob ? viaBlob(s, el, it) : viaStream(s, el, it).catch(() => {
+    if (s.dead || !el.isConnected) return Promise.reject(new Error('weg'));
+    return viaBlob(s, el, it).then(() => {
+      // Streamen klappt auf diesem Gerät offenbar nicht → ab jetzt gleich herunterladen
+      if (++s.streamFails >= 2) { s.blob = true; lsSet(BLOB_KEY, '1'); }
     });
-  return el._loading;
+  })).catch((e) => {
+    if (s.dead || !el.isConnected) return;
+    console.warn('Entdecken Video', e);
+    el._loading = null;
+    const box = el.querySelector('.hub-media');
+    if (box) box.innerHTML = '<div class="hub-gone"><p>Dieses GIF konnte nicht geladen werden 😕</p><button type="button" class="btn ghost" data-d="retry">Nochmal versuchen</button></div>';
+  });
+  el._loading = p;
+  return p;
+}
+function mountVideo(el, src) {
+  const box = el.querySelector('.hub-media');
+  box.querySelector('video')?.remove();
+  const v = document.createElement('video');
+  v.className = 'disc-video';
+  v.loop = true; v.muted = true; v.playsInline = true; v.preload = 'auto';
+  v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+  v.setAttribute('disablepictureinpicture', ''); v.setAttribute('controlslist', 'nodownload');
+  // Ladekreis nur, solange wirklich gewartet wird
+  v.addEventListener('waiting', () => el.classList.add('buffering'));
+  v.addEventListener('playing', () => { el.classList.remove('buffering'); el.classList.add('ready'); });
+  v.src = src;
+  box.appendChild(v);
+  return v;
+}
+function viaStream(s, el, it) {
+  return new Promise((resolve, reject) => {
+    const v = mountVideo(el, it.sd);
+    let done = false;
+    const end = (ok) => {
+      if (done) return;
+      done = true; clearTimeout(t);
+      v.removeEventListener('loadeddata', onOk); v.removeEventListener('error', onErr);
+      if (ok) { el.classList.add('ready'); resolve(); } else { v.remove(); reject(new Error('Stream')); }
+    };
+    const onOk = () => end(true), onErr = () => end(false);
+    const t = setTimeout(() => end(v.readyState >= 2), TIMEOUT);
+    v.addEventListener('loadeddata', onOk);
+    v.addEventListener('error', onErr);
+    if (v.readyState >= 2) end(true);
+    // iPhones laden ohne Abspielen nichts vor: kurz stumm anspielen, dann (falls nicht dran) wieder anhalten
+    if (s.current !== el) v.play().then(() => { if (s.current !== el) v.pause(); }).catch(() => {});
+  });
+}
+async function viaBlob(s, el, it) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), TIMEOUT * 2);
+  try {
+    const r = await fetch(it.sd, { referrerPolicy: 'no-referrer', mode: 'cors', signal: ctl.signal });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const b = await r.blob();
+    if (s.dead || !el.isConnected) return;
+    const url = URL.createObjectURL(b);
+    el._url = url; s.urls.set(el.dataset.id, url);
+    mountVideo(el, url);
+    el.classList.add('ready');
+  } finally { clearTimeout(t); }
+}
+
+/* ── Herz und Reaktionen ── */
+async function loadReacts(s, el) {
+  if (el._r) return paint(s, el);
+  if (el._rLoading) return;
+  el._rLoading = true;
+  try { el._r = (await s.api.reacts(el._it.id)) || {}; } catch (e) { console.warn('Entdecken Reaktionen', e); el._r = {}; }
+  el._rLoading = false;
+  if (!s.dead) paint(s, el);
+}
+function paint(s, el) {
+  const me = s.api.me(), r = el._r || {}, id = el._it.id;
+  const likes = { ...(r.likes || {}) };
+  if (s.api.liked().has(id)) likes[me] = true; else delete likes[me];
+  const liked = !!likes[me], nL = Object.keys(likes).length;
+  const lb = el.querySelector('[data-d="like"]');
+  lb.classList.toggle('on', liked);
+  lb.querySelector('.i').textContent = liked ? '❤️' : '🤍';
+  lb.querySelector('.n').textContent = nL || '';
+  const mine = r.reactions?.[me], nR = Object.keys(r.reactions || {}).length;
+  const rb = el.querySelector('[data-d="react"]');
+  rb.classList.toggle('on', !!mine);
+  rb.querySelector('.i').textContent = mine || '😈';
+  rb.querySelector('.n').textContent = nR || '';
+  const box = el.querySelector('.hub-reacts');
+  if (box) box.innerHTML = reactSummary(r.reactions);
+}
+async function toggleLike(s, el, force) {
+  const it = el._it, me = s.api.me();
+  const on = force ?? !s.api.liked().has(it.id);
+  if (on === s.api.liked().has(it.id)) return;
+  const set = (v) => {
+    if (v) s.api.liked().set(it.id, { ...it, liked: Date.now() }); else s.api.liked().delete(it.id);
+    el._r = { ...(el._r || {}), likes: { ...(el._r?.likes || {}) } };
+    if (v) el._r.likes[me] = true; else delete el._r.likes[me];
+    paint(s, el);
+  };
+  set(on);
+  navigator.vibrate?.(10);
+  try { await Promise.all([s.api.setLike(it, on), s.api.react(it.id, { like: on })]); } catch (e) {
+    console.warn(e);
+    set(!on);
+    s.api.toast('⚠️ Das Herz konnte nicht gespeichert werden');
+  }
+}
+async function setReaction(s, el, emo) {
+  const me = s.api.me();
+  el._r = { ...(el._r || {}), reactions: { ...(el._r?.reactions || {}) } };
+  const before = el._r.reactions[me] || null;
+  const next = before === emo ? null : emo;
+  if (next) el._r.reactions[me] = next; else delete el._r.reactions[me];
+  paint(s, el);
+  if (next) burst(el, next);
+  try { await s.api.react(el._it.id, { emo: next }); } catch (e) {
+    console.warn(e);
+    if (before) el._r.reactions[me] = before; else delete el._r.reactions[me];
+    paint(s, el);
+    s.api.toast('⚠️ Die Reaktion konnte nicht gespeichert werden');
+  }
+}
+function closeEmo() { st?.feed.querySelectorAll('.hub-emo').forEach((x) => x.remove()); }
+function openEmo(s, el) {
+  closeEmo();
+  const mine = el._r?.reactions?.[s.api.me()];
+  const m = document.createElement('div');
+  m.className = 'hub-emo';
+  m.setAttribute('role', 'menu');
+  m.innerHTML = EMOS.map((e) => `<button type="button" role="menuitem" data-d="emo" data-emo="${e}" class="${e === mine ? 'on' : ''}" aria-label="Mit ${e} reagieren">${e}</button>`).join('');
+  el.appendChild(m);
+  navigator.vibrate?.(8);
+}
+function burst(el, emo, e) {
+  const r = el.getBoundingClientRect();
+  const h = document.createElement('span');
+  h.className = 'hub-burst'; h.textContent = emo;
+  h.style.left = e?.clientX ? `${e.clientX - r.left}px` : '50%';
+  h.style.top = e?.clientY ? `${e.clientY - r.top}px` : '45%';
+  el.appendChild(h);
+  setTimeout(() => h.remove(), 900);
+}
+
+/** Antippen im Entdecken-Feed. true = erledigt (der GoonHub macht dann nichts mehr damit) */
+export function discoverTap(e) {
+  const s = st;
+  if (!s) return false;
+  const b = e.target.closest('[data-d]');
+  const el = e.target.closest('.hub-post.disc');
+  if (!e.target.closest('.hub-emo') && b?.dataset.d !== 'react') closeEmo();
+  if (b) {
+    const d = b.dataset.d;
+    if (d === 'reload') { listCache.clear(); renderDiscover(s.feed, { cats: s.cats, topic: s.topic, sound: s.sound, api: s.api }); return true; }
+    if (!el) return true;
+    if (d === 'like') { toggleLike(s, el); if (!b.classList.contains('on')) burst(el, '❤️'); return true; }
+    if (d === 'react') { if (el.querySelector('.hub-emo')) closeEmo(); else openEmo(s, el); return true; }
+    if (d === 'emo') { closeEmo(); setReaction(s, el, b.dataset.emo); return true; }
+    if (d === 'retry') { el._loading = null; el.querySelector('.hub-media').innerHTML = posterHtml(el._it); play(s, el); return true; }
+    return true;
+  }
+  if (!el || e.target.closest('[data-h]') || e.target.closest('.hub-info')) return false;
+  // Doppeltippen = Herz, einfaches Tippen = Pause/weiter
+  const now = Date.now();
+  if (now - s.lastTap.t < 320 && s.lastTap.id === el.dataset.id) {
+    clearTimeout(s.tapTimer);
+    s.lastTap = { t: 0, id: '' };
+    burst(el, '❤️', e);
+    toggleLike(s, el, true);
+    return true;
+  }
+  s.lastTap = { t: now, id: el.dataset.id };
+  const v = el.querySelector('video');
+  clearTimeout(s.tapTimer);
+  if (v) s.tapTimer = setTimeout(() => { if (v.paused) v.play().catch(() => {}); else v.pause(); }, 320);
+  return true;
 }

@@ -803,3 +803,33 @@ export async function loadDiscover(cat, topic) {
   const s = await fs.getDoc(fs.doc(db, 'discover', `${cat}_${topic}`));
   return s.exists() ? s.data() : null;
 }
+
+// GoonHub › Entdecken: Herz und Reaktionen (für alle sichtbar), gelikte GIFs nur für einen selbst
+// discoverReacts/{id}: { likes: { uid: true }, reactions: { uid: '🍆' } }
+// users/{uid}/private/discover: { likes: { id: { …GIF, liked } } }
+export async function loadDiscoverReacts(id) {
+  await ready;
+  const s = await fs.getDoc(fs.doc(db, 'discoverReacts', id));
+  return s.exists() ? s.data() : {};
+}
+export async function setDiscoverReact(id, uid, { like, emo }) {
+  await ready;
+  const data = {};
+  if (like !== undefined) data.likes = { [uid]: like ? true : fs.deleteField() };
+  if (emo !== undefined) data.reactions = { [uid]: emo || fs.deleteField() };
+  await fs.setDoc(fs.doc(db, 'discoverReacts', id), data, { merge: true });
+}
+const discLikesRef = (uid) => fs.doc(db, 'users', uid, 'private', 'discover');
+export async function loadDiscoverLikes(uid) {
+  await ready;
+  const s = await fs.getDoc(discLikesRef(uid));
+  return s.exists() ? (s.data().likes || {}) : {};
+}
+export async function saveDiscoverLike(uid, item, on) {
+  await ready;
+  const keep = on ? {
+    id: String(item.id), w: item.w || 9, h: item.h || 16, dur: item.dur || 0, audio: !!item.audio, sd: item.sd, poster: item.poster || '',
+    tags: (item.tags || []).slice(0, 5), user: item.user || '', at: item.at || 0, liked: Date.now(),
+  } : fs.deleteField();
+  await fs.setDoc(discLikesRef(uid), { likes: { [String(item.id)]: keep } }, { merge: true });
+}

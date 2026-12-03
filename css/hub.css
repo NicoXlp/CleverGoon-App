@@ -263,15 +263,36 @@ html.hub-lock, html.hub-lock body { overflow: hidden; }
 .hub-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(0, 0, 0, .4); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .hub-tabs button { border: 0; font: inherit; font-size: 14px; font-weight: 800; padding: 7px 14px; border-radius: 999px; background: none; color: rgba(255, 255, 255, .65); cursor: pointer; }
 .hub-tabs button.on { background: #fff; color: #111; }
-.hub-topics { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px; }
-.hub-topics::-webkit-scrollbar { display: none; }
+.hub-topics { position: relative; display: grid; justify-items: center; width: 100%; max-width: 440px; }
 .hub-topics[hidden] { display: none; }
-.hub-topics button { flex: none; border: 0; font: inherit; font-size: 12.5px; font-weight: 700; padding: 6px 11px; border-radius: 999px; cursor: pointer; white-space: nowrap;
-  background: rgba(0, 0, 0, .35); color: rgba(255, 255, 255, .75); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.hub-topics button.on { background: #ff3b5c; color: #fff; }
+.hub-topicbtn { border: 0; font: inherit; font-size: 13.5px; font-weight: 800; padding: 7px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px; background: #ff3b5c; color: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
+.hub-topicbtn .chev { font-size: 11px; transition: transform .2s; }
+.hub-topicbtn.open .chev { transform: rotate(180deg); }
+.hub-topicgrid { margin-top: 8px; width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; padding: 8px; border-radius: 20px;
+  background: rgba(20, 20, 24, .9); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+  animation: hub-pop .18s var(--spring, ease); transform-origin: top center; }
+.hub-topicgrid[hidden] { display: none; }
+.hub-topicgrid button { border: 0; font: inherit; font-size: 13.5px; font-weight: 700; padding: 10px 8px; border-radius: 14px; cursor: pointer; white-space: nowrap;
+  background: rgba(255, 255, 255, .08); color: #fff; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hub-topicgrid button.on { background: #ff3b5c; }
+.hub-tops .hub-filter { max-width: 100%; }
 /* Entdecken: Hintergrund und Vorschaubild als <img> (ohne Referer) */
 .hub-bgimg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(30px) brightness(.5); }
 .hub-post.disc .hub-media { position: relative; }
 .disc-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .hub-post.disc .hub-media .spinner { position: relative; z-index: 1; }
 .disc-new { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: #ff3b5c; color: #fff; }
+/* Entdecken: Video liegt über dem Vorschaubild, Ladekreis nur solange gewartet wird */
+.hub-post.disc .disc-video { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; background: transparent; }
+.hub-post.disc .hub-media .spinner { position: relative; z-index: 2; transition: opacity .2s; }
+.hub-post.disc.ready .hub-media .spinner { opacity: 0; }
+.hub-post.disc.ready.buffering .hub-media .spinner { opacity: 1; }
+.hub-post.disc .hub-gone { position: relative; z-index: 2; display: grid; justify-items: center; gap: 12px; padding: 18px 22px; border-radius: 18px; background: rgba(0, 0, 0, .5); }
+.hub-post.disc .hub-gone p { margin: 0; }
+.hub-post.disc .hub-info { padding-right: 84px; }
+/* Freie Sicht: nach ein paar Sekunden ohne Antippen blendet sich die Oberfläche aus */
+.hub-bar, .hub-tops, .hub-side, .hub-info { transition: opacity .45s ease; }
+.hub.idle .hub-bar, .hub.idle .hub-tops, .hub.idle .hub-side, .hub.idle .hub-info { opacity: 0; }
+.hub.idle .hub-bar, .hub.idle .hub-bar *, .hub.idle .hub-tops, .hub.idle .hub-tops *, .hub.idle .hub-side, .hub.idle .hub-side * { pointer-events: none !important; }
+@media (prefers-reduced-motion: reduce) { .hub-bar, .hub-tops, .hub-side, .hub-info { transition: none; } }
