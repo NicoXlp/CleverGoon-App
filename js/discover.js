@@ -12,7 +12,7 @@ const KEEP = 3;       // weiter entfernte Videos wieder freigeben (Speicher)
 const TIMEOUT = 8000;
 // Ladeweg je Gerät: 'direct' (direkt von RedGIFs), 'proxy' (über den Push-Dienst, ohne Referer) oder 'blob' (ganz herunterladen)
 const MODE_KEY = 'cg.discMode';
-const LIST_KEY = 'cg.discLists';
+const LIST_KEY = 'cg.discLists2'; // Nummer erhöhen, wenn alte gespeicherte Listen nicht mehr gezeigt werden sollen
 const RG_PROXY = `${PUSH_WORKER_URL}/rg/`;
 const viaProxy = (u) => RG_PROXY + u.replace(/^https:\/\/media\.redgifs\.com\//, '');
 const DEFAULT_REF = 'strict-origin-when-cross-origin';
