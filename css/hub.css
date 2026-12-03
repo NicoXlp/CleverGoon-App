@@ -341,10 +341,18 @@ html.hub-lock, html.hub-lock body { overflow: hidden; }
   box-shadow: inset 0 1px 2px rgba(255, 255, 255, .95), inset 0 -2px 3px rgba(255, 255, 255, .35), inset 0 0 16px rgba(255, 255, 255, .35), 0 8px 24px rgba(0, 0, 0, .25);
 }
 .lens-drag > button.lens-hover { color: #fff; transform: scale(1.06); }
-/* Thema als Auswahlmenü (auf dem iPhone die Scroll-Auswahl) */
-.hub-topicsel { position: relative; padding: 0; gap: 0; }
-.hub-topicsel select { -webkit-appearance: none; appearance: none; border: 0; background: none; color: inherit; font: inherit; text-shadow: inherit;
-  padding: 7px 34px 7px 16px; border-radius: 999px; cursor: pointer; outline: none; max-width: calc(100vw - 48px); }
-.hub-topicsel select:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, .6); }
-.hub-topicsel select option { color: #111; background: #fff; }
-.hub-topicsel .chev { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 12px; color: #fff; opacity: .85; }
+/* Themen: Liste mit Häkchen, mehrere gleichzeitig (gleich große Zeilen, scrollbar) */
+.hub-topiclist { margin-top: 8px; width: 100%; display: grid; gap: 8px; padding: 8px; border-radius: 20px;
+  background: rgba(20, 20, 24, .92); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+  animation: hub-pop .18s var(--spring, ease); transform-origin: top center; }
+.hub-topichint { margin: 2px 6px 0; font-size: 12.5px; color: rgba(255, 255, 255, .6); }
+.hub-topicrows { display: grid; gap: 4px; grid-auto-rows: 46px; max-height: calc(100dvh - var(--safe-t, 0px) - var(--safe-b, 0px) - 300px); min-height: 140px;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 12px; }
+.hub-topicrows button { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px; border: 0; border-radius: 12px;
+  background: rgba(255, 255, 255, .06); color: #fff; font: inherit; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer; min-width: 0; }
+.hub-topicrows button .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-topicrows button .ck { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .3); }
+.hub-topicrows button.on { background: rgba(255, 59, 92, .28); }
+.hub-topicrows button.on .ck { background: #ff3b5c; box-shadow: none; }
+.hub-topicdone { border: 0; border-radius: 14px; padding: 12px; font: inherit; font-weight: 800; font-size: 15px; background: #ff3b5c; color: #fff; cursor: pointer; }

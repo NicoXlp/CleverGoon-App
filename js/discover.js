@@ -39,6 +39,17 @@ const FEMALE_RE = /(^|[^a-z])(pussy|tits|titties|boobs?|girls?|girlfriends?|wom[
 const hasFemale = (it) => (it?.tags || []).some((t) => FEMALE_RE.test(String(t).replace(/boy[ -]?pussy|man[ -]?tits|moobs/gi, '')));
 const isAi = (it) => (it?.tags || []).some((t) => AI_RE.test(String(t)) || BLOCK_RE.test(String(t)));
 export const LIKED = ['liked', '❤️ Gefällt mir'];
+/** Hashtags je Thema: bei mehreren Themen zählt ein GIF auch dann zu einem Thema, wenn es passende Hashtags hat */
+export const TOPIC_TAGS = {
+  cumshot: /cum/i, cum: /cum/i, mencum: /cum|orgasm/i, facecum: /facial|face/i, bukkake: /bukkake/i,
+  muscle: /muscle|muscular|bodybuild|hunk|jacked|beefy/i, shredded: /ripped|shredded|abs|fitness|\bfit\b/i, sixpack: /abs|six ?pack/i,
+  suit: /suit|office|business/i, bigdick: /(big|huge|thick) ?(dick|cock)|hung|bbc/i, hairychest: /hairy ?chest/i, hairy: /hairy|bear/i,
+  blowjob: /blow ?job|suck|oral|deepthroat/i, jerkoff: /jerk|stroking|masturbat|wank/i, anal: /anal|bareback|fuck/i, solo: /solo/i,
+  gangbang: /gang ?bang|group|orgy/i, uniform: /uniform|military|police|cop|army|soldier/i, police: /police|cop\b/i, fireman: /fire ?(fighter|man)/i,
+  german: /german/i, germanmuscle: /german/i, americanmuscle: /american|usa/i, americancum: /american|usa/i,
+  canadianmuscle: /canad/i, canadiancum: /canad/i, sauna: /sauna|steam/i, gym: /gym|locker/i,
+  outdoor: /outdoor|outside|nature|public|forest|beach/i, mutualjerk: /mutual|circle ?jerk|jerking together/i,
+};
 /** Themen, die zu den gewählten Kategorien passen (Muscle und Anzüge nur bei Gay). „Gefällt mir“ ist ein eigener Reiter. */
 export const topicsFor = (cats) => TOPICS.filter((t) => !t[2] || t[2].some((c) => cats.includes(c)));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
