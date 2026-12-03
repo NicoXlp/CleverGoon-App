@@ -39,7 +39,7 @@ jobs:
           - cat: hetero
             topics: popular,cumshot,blowjob,jerkoff,anal,solo,gangbang,bukkake,facecum,cum,uniform,incar,carsolo,driving,german,americancum,canadiancum
           - cat: hetero
-            topics: solomen,heteromensolo,heterocarsolo
+            topics: heteromensolo,heterocarsolo
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
