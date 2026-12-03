@@ -8,6 +8,17 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-03-neu',
+    date: '2026-12-03',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '🔥', title: 'GoonHub Entdecken', text: 'Im GoonHub gibt es neben „Buddys“ jetzt den Reiter „Entdecken“. Dort wischst du durch Porn GIFs aus dem Internet, passend zu deiner Kategorie Gay, Bi oder Hetero. Oben wählst du ein Thema, zum Beispiel Cumshot, Blowjob, Wichsen, Anal oder Solo, bei Gay zusätzlich Muscle und Anzüge. Jeden Tag kommen frische GIFs dazu, ältere fallen heraus. Die Videos starten jetzt deutlich schneller.', hub: true, btn: 'Zum GoonHub' },
+      { icon: '❤️', title: 'Liken, reagieren und Gelikt', text: 'Jedes GIF in Entdecken kannst du mit dem Herz oder per Doppeltippen liken und mit versauten Emojis reagieren. Alles, was du gelikt hast, findest du in der Themenauswahl unter „❤️ Gelikt“ wieder. Diese Liste siehst nur du.', hub: true, btn: 'Ausprobieren' },
+      { icon: '👀', title: 'Freie Sicht im GoonHub', text: 'Nach ein paar Sekunden blenden sich Knöpfe und Texte im GoonHub aus, damit du das Video ungestört siehst. Einmal antippen holt alles zurück, ohne dass das Video anhält.' },
+      { icon: '🙈', title: 'NSFW Inhalte ausschalten', text: 'Wer generell keine NSFW Inhalte sehen will, kann sie unter Profil › Inhalte ausschalten. Dann verschwinden der GoonHub und alle Körperbilder, auch das eigene. Du kannst sie jederzeit wieder anschalten.', go: 'profile', btn: 'Zur Einstellung' },
+    ],
+  },
+  {
     id: '2026-12-02-neu-2',
     date: '2026-12-02',
     label: '✨ Neue Funktionen',
