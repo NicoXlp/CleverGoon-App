@@ -33,6 +33,9 @@ jobs:
           - cat: gay
             topics: americanmuscle,americancum,canadianmuscle,canadiancum
           - cat: bi
+            topics: popular,cumshot,blowjob,jerkoff,anal,solo,hairychest,hairy
+          - cat: bi
+            topics: gangbang,bukkake,facecum,cum,uniform,german,americancum,canadiancum
           - cat: hetero
     steps:
       - uses: actions/checkout@v5
