@@ -1326,3 +1326,6 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 .src-view p { margin: 0; padding: 18px; color: #fff; text-align: center; font-size: 14px; }
 .item .src-card.mini { margin-left: 8px; }
 .stat.tap { cursor: pointer; }
+/* Rückblicke: lange Namen (z. B. Datum der Woche) umbrechen statt die Seite zu verbreitern */
+.rv-item { width: 100%; min-width: 0; }
+.rv-item .name { white-space: normal; overflow-wrap: anywhere; }
