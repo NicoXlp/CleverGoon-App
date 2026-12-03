@@ -26,16 +26,16 @@ export const TOPICS = [
   ['blowjob', '👄 Blowjob'], ['jerkoff', '✊ Wichsen'], ['anal', '🍑 Anal'], ['solo', '🙋 Solo'],
   ['gangbang', '👥 Gang Bang'], ['bukkake', '🌊 Bukkake'], ['facecum', '😮 Facecum'], ['cum', '💧 Cum'], ['mencum', '👨 Men Cum', ['gay']],
 ];
-// KI-erstellte GIFs nie zeigen (die Listen sind schon gefiltert, das hier fängt ältere Listen und Gelikt ab)
+// KI-erstellte GIFs nie zeigen (die Listen sind schon gefiltert, das hier fängt ältere Listen und „Gefällt mir“ ab)
 const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b/i;
 // Transgender, Furry, Femboy und Asia ausblenden, wenn es ausdrücklich in den Hashtags steht
 const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?|girl ?dick|girl ?cock|futa|futanari|asians?|asia|japan|japanese|jav|chinese|china|korean?s?|thai|thailand|filipin[ao]s?|pinay|pinoy|vietnam(ese)?|indonesian?|malaysian?|cambodian|taiwan(ese)?|hong ?kong)([^a-z]|$)/i;
 const FEMALE_RE = /(^|[^a-z])(pussy|tits|titties|boobs?|girls?|girlfriends?|wom[ae]n|milfs?|wife|wives|hotwife|lesbians?|straight|str8|hetero|females?|ffm|mmf|latinas?|babes?|stepmom|stepsis(ter)?|schoolgirls?|cougars?|bbw|futa|futanari)([^a-z]|$)/i;
 const hasFemale = (it) => (it?.tags || []).some((t) => FEMALE_RE.test(String(t).replace(/boy[ -]?pussy|man[ -]?tits|moobs/gi, '')));
 const isAi = (it) => (it?.tags || []).some((t) => AI_RE.test(String(t)) || BLOCK_RE.test(String(t)));
-export const LIKED = ['liked', '❤️ Gelikt'];
-/** Themen, die zu den gewählten Kategorien passen (Muscle und Anzüge nur bei Gay), dazu „Gelikt“ */
-export const topicsFor = (cats) => [...TOPICS.filter((t) => !t[2] || t[2].some((c) => cats.includes(c))), LIKED];
+export const LIKED = ['liked', '❤️ Gefällt mir'];
+/** Themen, die zu den gewählten Kategorien passen (Muscle und Anzüge nur bei Gay). „Gefällt mir“ ist ein eigener Reiter. */
+export const topicsFor = (cats) => TOPICS.filter((t) => !t[2] || t[2].some((c) => cats.includes(c)));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const okUrl = (u) => (typeof u === 'string' && /^https:\/\/media\.redgifs\.com\//.test(u) ? u : '');
 /** kleines Vorschaubild (rund 60 KB statt 190 KB beim großen Poster) */
@@ -131,7 +131,7 @@ export function stopDiscover() {
 }
 
 /**
- * Feed füllen. cats = ['gay', 'bi', 'hetero'] (bei „Gelikt“: ['liked']), topic = TOPICS-id, sound() = Ton an?
+ * Feed füllen. cats = ['gay', 'bi', 'hetero'] (bei „Gefällt mir“: ['liked']), topic = TOPICS-id, sound() = Ton an?
  * api: { me, load(cat, topic), liked() → Map id→GIF, setLike(item, on), react(id, { like } | { emo }), reacts(id), toast }
  */
 export function renderDiscover(feed, { cats, topic, sound = () => false, api }) {
@@ -224,7 +224,7 @@ async function loadMore(s) {
   if (first) s.feed.innerHTML = '';
   if (first && !add.length) {
     s.feed.innerHTML = s.topic === 'liked'
-      ? '<div class="hub-gate"><span class="big">🤍</span><h3>Noch nichts gelikt</h3><p>Tipp doppelt auf ein GIF oder auf das Herz, dann findest du es hier wieder.</p></div>'
+      ? '<div class="hub-gate"><span class="big">🤍</span><h3>Noch nichts dabei</h3><p>Tipp doppelt auf ein GIF oder auf das Herz, dann findest du es hier wieder.</p></div>'
       : lists.every((l) => l === null)
         ? '<div class="hub-gate"><span class="big">😕</span><h3>Gerade nicht erreichbar</h3><p>Die GIFs konnten nicht geladen werden. Versuch es gleich noch einmal.</p><button type="button" class="btn" data-d="reload">Nochmal versuchen</button></div>'
         : '<div class="hub-gate"><span class="big">🔎</span><h3>Nichts gefunden</h3><p>Probier ein anderes Thema oder eine weitere Kategorie.</p></div>';

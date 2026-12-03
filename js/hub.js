@@ -72,7 +72,7 @@ export function openHub() {
       <button type="button" class="hub-btn off" data-h="add" aria-label="Posten">＋</button>
     </header>
     <div class="hub-tops" hidden>
-      <div class="hub-tabs" role="tablist"><button type="button" role="tab" data-h="mode" data-mode="buddies">👥 Buddys</button><button type="button" role="tab" data-h="mode" data-mode="discover">🔥 Entdecken</button></div>
+      <div class="hub-tabs" role="tablist"><button type="button" role="tab" data-h="mode" data-mode="buddies">👥 Buddys</button><button type="button" role="tab" data-h="mode" data-mode="discover">🔥 Entdecken</button><button type="button" role="tab" data-h="mode" data-mode="liked">❤️ Gefällt mir</button></div>
       <div class="hub-filter" role="group" aria-label="Kategorien" hidden></div>
       <div class="hub-topics" role="group" aria-label="Themen" hidden></div>
     </div>
@@ -161,9 +161,12 @@ function gate() {
 }
 
 /* ── Feed ── */
-/* ── Reiter: Buddys (Beiträge der Buddys) und Entdecken (RedGIFs) ── */
+/* ── Reiter: Buddys (Beiträge der Buddys), Entdecken (RedGIFs) und Gefällt mir (eigene Herzen aus Entdecken) ── */
 const MODE_KEY = 'cg.hubMode', TOPIC_KEY = 'cg.hubTopic';
 let mode = 'buddies', postsLoaded = false;
+const MODES = ['buddies', 'discover', 'liked'];
+const asMode = (m) => (MODES.includes(m) ? m : 'buddies');
+const isDisc = () => mode === 'discover' || mode === 'liked'; // beide laufen über den Entdecken-Player
 const topic = () => { const t = lsGet(TOPIC_KEY); return topicsFor(catFilter()).some((x) => x[0] === t) ? t : 'cumshot'; };
 const DISC_CAT = { gay: 'gay', bi: 'bi', hetero: 'hetero' };
 let discLiked = new Map(), likedP = null, likedReady = false; // gelikte Inhalte aus Entdecken (id → GIF)
@@ -171,7 +174,7 @@ function loadLiked() {
   if (likedP) return likedP;
   likedP = Promise.resolve(C.discLikes()).then((m) => {
     Object.entries(m || {}).forEach(([k, v]) => { if (!discLiked.has(k)) discLiked.set(k, v); });
-  }).catch((e) => console.warn('Gelikt', e)).finally(() => { likedReady = true; repaintDiscover(); });
+  }).catch((e) => console.warn('Gefällt mir', e)).finally(() => { likedReady = true; repaintDiscover(); });
   return likedP;
 }
 async function start() {
@@ -182,12 +185,12 @@ async function start() {
   // Entdecken-Liste schon jetzt holen, auch wenn erst Buddys offen ist
   {
     const t = topic();
-    if (t !== 'liked') prefetchDiscover((c, tp) => C.loadDiscover(c, tp), catFilter().map((c) => DISC_CAT[c]).filter(Boolean)
+    prefetchDiscover((c, tp) => C.loadDiscover(c, tp), catFilter().map((c) => DISC_CAT[c]).filter(Boolean)
       .filter((c) => { const o = topicsFor([c]).some((x) => x[0] === t); return o; }), t);
   }
   $('.hub-tops', hub).hidden = false;
   paintFilter();
-  mode = lsGet(MODE_KEY) === 'discover' ? 'discover' : 'buddies';
+  mode = asMode(lsGet(MODE_KEY));
   showMode();
 }
 async function showMode() {
@@ -196,23 +199,26 @@ async function showMode() {
   $('[data-h="add"]', hub).classList.toggle('off', mode !== 'buddies');
   const tp = $('.hub-topics', hub);
   tp.hidden = mode !== 'discover';
+  // „Gefällt mir“ zeigt alles, was man gelikt hat, ohne Kategorien
+  $('.hub-filter', hub).hidden = mode === 'liked';
   const feed = $('.hub-feed', hub);
-  if (mode === 'discover') {
+  if (isDisc()) {
     io?.disconnect();
-    paintTopics();
+    if (mode === 'discover') paintTopics();
     loadLiked();
-    const t = tagView ? `tag:${tagView}` : topic();
-    // nur „Gelikt“ muss auf die eigenen Herzen warten, alles andere startet sofort
+    const t = mode === 'liked' ? 'liked' : tagView ? `tag:${tagView}` : topic();
+    // nur „Gefällt mir“ muss auf die eigenen Herzen warten, alles andere startet sofort
     if (t === 'liked' && !likedReady) {
+      stopDiscover();
       feed.innerHTML = '<div class="hub-load"><div class="spinner"></div></div>';
       await likedP;
-      if (!hub || mode !== 'discover') return;
+      if (!hub || mode !== 'liked') return;
     }
     renderDiscover(feed, {
       cats: t === 'liked' ? ['liked'] : catFilter().map((c) => DISC_CAT[c]).filter(Boolean), topic: t, sound: () => soundOn,
       api: {
         me: () => C.me().uid, toast: C.toast, liked: () => discLiked, reacts: C.discReacts, react: C.discReact, setLike: C.discSetLike,
-        onTag: (tag) => { tagView = tag; $('.hub-feed', hub).scrollTop = 0; showMode(); },
+        onTag: (tag) => { tagView = tag; if (mode === 'liked') { mode = 'discover'; lsSet(MODE_KEY, mode); } $('.hub-feed', hub).scrollTop = 0; showMode(); },
         load: (cat, tp2) => (tp2 === 'liked'
           ? { items: [...discLiked.values()].sort((a, b) => (b.liked || 0) - (a.liked || 0)) }
           : tp2.startsWith('tag:') ? loadTag(cat, tp2.slice(4)) : C.loadDiscover(cat, tp2)),
@@ -360,7 +366,7 @@ function load(el) {
 /* ── Antippen ── */
 let lastTap = { t: 0, id: '' };
 async function onClick(e) {
-  if (mode === 'discover' && discoverTap(e)) return;
+  if (isDisc() && discoverTap(e)) return;
   const b = e.target.closest('[data-h]');
   if (b?.dataset.h !== 'topics' && !e.target.closest('.hub-topicgrid') && $('.hub-topicgrid:not([hidden])', hub)) paintTopics(false);
   const art = e.target.closest('.hub-post');
@@ -373,13 +379,14 @@ async function onClick(e) {
       if (!next.length) return C.toast('Mindestens eine Kategorie muss an sein');
       lsSet(CAT_KEY, JSON.stringify(CATS.map((c) => c.id).filter((x) => next.includes(x))));
       paintFilter();
-      if (mode === 'discover') showMode(); else { renderFeed(); $('.hub-feed', hub).scrollTop = 0; }
+      if (mode === 'discover') showMode(); else if (mode === 'buddies') { renderFeed(); $('.hub-feed', hub).scrollTop = 0; }
       return;
     }
     if (h === 'mode') {
       if (b.dataset.mode === mode) return;
-      mode = b.dataset.mode === 'discover' ? 'discover' : 'buddies';
+      mode = asMode(b.dataset.mode);
       lsSet(MODE_KEY, mode);
+      $('.hub-feed', hub).scrollTop = 0;
       return showMode();
     }
     if (h === 'untag') { tagView = null; return showMode(); }
@@ -836,7 +843,7 @@ function compose() {
       const post = await C.addPost({ caption: form.cap.value.trim().slice(0, 300), media, people, tags, cat });
       tagList.forEach((t) => C.notify?.(t.uid, '🔞 hat dich in einem GoonHub-Beitrag markiert'));
       posts = [post, ...posts.filter((x) => x.id !== post.id)];
-      if (mode !== 'buddies') { mode = 'buddies'; lsSet(MODE_KEY, mode); stopDiscover(); $$('[data-h="mode"]', hub).forEach((x) => x.classList.toggle('on', x.dataset.mode === 'buddies')); $('.hub-topics', hub).hidden = true; }
+      if (mode !== 'buddies') { mode = 'buddies'; lsSet(MODE_KEY, mode); stopDiscover(); $$('[data-h="mode"]', hub).forEach((x) => x.classList.toggle('on', x.dataset.mode === 'buddies')); $('.hub-topics', hub).hidden = true; $('.hub-filter', hub).hidden = false; }
       busy = false; close();
       renderFeed();
       $('.hub-feed', hub).scrollTop = 0;

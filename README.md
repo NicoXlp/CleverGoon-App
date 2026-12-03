@@ -27,12 +27,12 @@ CleverGoon ist eine kleine Web-App für dich und deine Freunde:
   - In GoonHub-Kommentaren über den Knopf „GIF“: suchen oder ein eigenes GIF vom Handy (bis 8 MB) wählen.
   - Eigene GIFs bleiben animiert und werden am Dateiinhalt erkannt, auch wenn das iPhone sie mit anderem Namen liefert. GIFs aus der Suche werden nicht hochgeladen, gespeichert wird nur der Link.
 - **🔞 GoonHub (ab 18):** Vollbild-Feed zum Durchwischen, wie man es von Kurzvideo-Apps kennt, mit Nacktfotos, GIFs und Goon-Videos. Zu finden als Kachel auf der Startseite. Beim ersten Öffnen wird das Alter abgefragt, gespeichert wird nur die Bestätigung „18+“, nicht das Geburtsdatum.
-  - **Zwei Reiter:** „👥 Buddys“ zeigt, was man selbst und die bestätigten Buddys posten, sonst niemand. „🔥 Entdecken“ zeigt Porn-GIFs aus dem Internet (von RedGIFs).
-  - **Kategorien:** Oben lässt sich 🏳️‍🌈 Gay, 💜 Bi und ❤️ Hetero an- und abwählen. Voreingestellt ist, was zur eigenen Sexualität passt, damit z. B. eine schwule Person keinen Hetero-Content bekommt. Der Filter gilt für beide Reiter.
+  - **Drei Reiter:** „👥 Buddys“ zeigt, was man selbst und die bestätigten Buddys posten, sonst niemand. „🔥 Entdecken“ zeigt Porn-GIFs aus dem Internet (von RedGIFs). „❤️ Gefällt mir“ sammelt alle GIFs aus Entdecken, die man gelikt hat.
+  - **Kategorien:** Oben lässt sich 🏳️‍🌈 Gay, 💜 Bi und ❤️ Hetero an- und abwählen. Voreingestellt ist, was zur eigenen Sexualität passt, damit z. B. eine schwule Person keinen Hetero-Content bekommt. Der Filter gilt für Buddys und Entdecken.
   - **Posten (Buddys):** Über ＋ ein Foto, GIF oder Video (bis 1 Minute) mit Beschreibung, Pflicht-Kategorie und Tags zum Inhalt (Solo Gooning, Sexstellungen, zu zweit). Beim Posten bestätigt man, dass nur einverstandene Erwachsene zu sehen sind. Sind andere Personen zu sehen, muss man sie markieren, als Buddy oder als „Person ohne CleverGoon, die informiert wurde“. Markierte bekommen Bescheid und können den Beitrag für alle entfernen.
   - **Mitmachen (Buddys):** Herz per Knopf oder Doppeltippen, Reaktionen mit Emojis, Kommentare mit Antworten, Likes, Reaktionen und GIFs. Beiträge verschwinden wie alle Fotos und Videos nach 4 Wochen von selbst.
   - **Entdecken:** Ein Thema wählen, z. B. 💦 Cumshot (Standard), 🔥 Beliebt, 👄 Blowjob, ✊ Wichsen, 🍑 Anal oder 🙋 Solo. Bei Gay und Bi zusätzlich 🐻 Hairy Chest und 🧔 Hairy, nur bei Gay 💪 Muscle, 👔 Anzüge, ⚡ Shredded, 🍫 Sixpack und 🍆 Big Dick. Zweimal täglich kommen die besten GIFs der letzten 7 Tage dazu, ältere fallen heraus. KI-erstellte GIFs werden aussortiert.
-  - **Liken und wiederfinden (Entdecken):** Herz per Knopf oder Doppeltippen, Reaktionen mit Emojis. Gelikte GIFs bleiben dauerhaft unter „❤️ Gelikt“, nur für einen selbst. Ein Tipp auf einen Hashtag zeigt alle passenden GIFs, ein Tipp auf den Namen öffnet das Profil des Creators.
+  - **Liken und wiederfinden (Entdecken):** Herz per Knopf oder Doppeltippen, Reaktionen mit Emojis. Gelikte GIFs bleiben dauerhaft im Reiter „❤️ Gefällt mir“, nur für einen selbst. Ein Tipp auf einen Hashtag zeigt alle passenden GIFs, ein Tipp auf den Namen öffnet das Profil des Creators.
   - **Freie Sicht:** Nach ein paar Sekunden blenden sich Knöpfe und Texte aus, ein Tipp holt sie zurück. Die Bedienelemente sind durchsichtig wie die Kacheln auf der Startseite.
   - **Abschaltbar:** Unter Profil → Inhalte → „🔞 NSFW-Inhalte anzeigen“ lassen sich GoonHub und Körperbilder komplett ausblenden und jederzeit wieder anschalten.
 - **🆘 Goon-Hilfe:** Im Privatchat kann man über den SOS-Knopf bei einem Buddy Goon-Hilfe anfragen. Der Buddy kann ein Dickpic oder ein Goon-Video schicken oder die Anfrage ablehnen. Goon-Hilfe lässt sich nur ein einziges Mal ansehen und wird sofort nach dem Schließen gelöscht (ohne Vorschaubild, nicht speicherbar). Bildschirmfotos lassen sich technisch allerdings nicht verhindern.
@@ -107,7 +107,7 @@ npm test    # testet die Streak- und Ziel-Logik
 | `js/review.js` | Monats- und Jahresrückblicke mit Bilanz (ohne Firebase, getestet in `test/review.test.mjs`) |
 | `js/chat.js`, `css/chat.css` | Privatchats mit Sprachnachrichten, Stickern, Fotos/Videos, GIFs, Treffen und Goon-Hilfe |
 | `js/hub.js`, `css/hub.css` | GoonHub: Feed, Posten, Markieren, Kategorien, Reaktionen und Kommentare |
-| `js/discover.js` | GoonHub › Entdecken: GIFs streamen, Herz, Reaktionen, Gelikt, Hashtags |
+| `js/discover.js` | GoonHub › Entdecken: GIFs streamen, Herz, Reaktionen, Gefällt mir, Hashtags |
 | `scripts/discover-sync.mjs` | Holt zweimal täglich die Entdecken-Listen von RedGIFs, ohne KI-GIFs (`.github/workflows/discover.yml`) |
 | `js/giphy.js` | GIF-Suche (über den Push-Dienst, der den GIPHY-Schlüssel geheim hält) |
 | `js/media.js`, `js/video.js` | Fotos, GIFs und Videos verkleinern, in Stücken speichern und laden |
