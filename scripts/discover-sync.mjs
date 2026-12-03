@@ -99,6 +99,12 @@ export async function collect(rg, cat, topic) {
     const wider = (await run('top28', 3)).filter((x) => !have.has(x.id));
     if (wider.length) { items = [...items, ...wider].slice(0, MAX_ITEMS); order = items.length && have.size ? 'top7+28' : 'top28'; }
   }
+  // seltene Themen (z. B. Gay Bukkake) tauchen in den Bestenlisten gar nicht auf → mit den neuesten auffüllen
+  if (items.length < MIN_FRESH) {
+    const have = new Set(items.map((x) => x.id));
+    const newest = (await run('latest', 3)).filter((x) => !have.has(x.id));
+    if (newest.length) { items = [...items, ...newest].slice(0, MAX_ITEMS); order = have.size ? `${order}+neu` : 'latest'; }
+  }
   return { items, order };
 }
 
