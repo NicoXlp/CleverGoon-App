@@ -142,6 +142,23 @@ async function gifs(url, env, cors, fetchImpl) {
   return new Response(JSON.stringify({ data }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', ...cors } });
 }
 
+/** Datei von media.redgifs.com streamen (mit Range, damit Videos sofort starten), nur Video- und Bilddateien */
+const RG_FILE = /^[A-Za-z0-9]{3,80}(-mobile|-silent|-poster)?\.(mp4|jpg)$/;
+async function rgMedia(request, url, fetchImpl) {
+  const name = url.pathname.slice(4);
+  if (!RG_FILE.test(name)) return new Response('not found', { status: 404 });
+  const headers = { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' };
+  const range = request.headers.get('Range');
+  if (range) headers.Range = range;
+  const r = await fetchImpl(`https://media.redgifs.com/${name}`, { headers });
+  const out = new Headers();
+  for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified']) { const v = r.headers.get(k); if (v) out.set(k, v); }
+  out.set('Cache-Control', 'public, max-age=86400');
+  out.set('Access-Control-Allow-Origin', '*');
+  out.set('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges');
+  return new Response(r.body, { status: r.status, headers: out });
+}
+
 export default {
   async fetch(request, env, ctx, { fetchImpl = fetch } = {}) {
     const cors = corsFor(request, env);
@@ -152,6 +169,8 @@ export default {
     if (request.method === 'GET' && url.pathname === '/gifs') return gifs(url, env, cors, fetchImpl);
     // Entdecken im GoonHub: Erwachsenen-GIFs von RedGIFs (nur für die App)
     if (request.method === 'GET' && url.pathname === '/discover') return discover(url, cors, fetchImpl);
+    // Entdecken: Videos und Vorschaubilder ohne Referer weiterreichen (Ausweichweg, falls das Handy den Referer mitschickt)
+    if (request.method === 'GET' && url.pathname.startsWith('/rg/')) return rgMedia(request, url, fetchImpl);
     if (request.method !== 'POST' || !['/notify', '/feedback', '/dm'].includes(url.pathname)) return json({ error: 'not found' }, 404, cors);
 
     const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
