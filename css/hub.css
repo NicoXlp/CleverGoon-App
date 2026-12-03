@@ -261,9 +261,10 @@ html.hub-lock, html.hub-lock body { overflow: hidden; }
 .hub-tops > * { pointer-events: auto; }
 .hub-tops .hub-filter { position: static; transform: none; left: auto; top: auto; }
 .hub-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(0, 0, 0, .4); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-.hub-tabs button { border: 0; font: inherit; font-size: 14px; font-weight: 800; padding: 7px 12px; white-space: nowrap; border-radius: 999px; background: none; color: rgba(255, 255, 255, .65); cursor: pointer; }
+.hub-tabs button { border: 0; font: inherit; font-size: 13.5px; font-weight: 800; padding: 7px 9px; white-space: nowrap; border-radius: 999px; background: none; color: rgba(255, 255, 255, .65); cursor: pointer; }
 .hub-tabs button.on { background: #fff; color: #111; }
-@media (max-width: 360px) { .hub-tabs button { font-size: 13px; padding: 7px 8px; } }
+@media (max-width: 400px) { .hub-tabs button { font-size: 13px; padding: 7px 7px; } }
+@media (max-width: 360px) { .hub-tabs button { font-size: 12.5px; padding: 7px 8px; } .hub-tabs button .e { display: none; } }
 .hub-topics { position: relative; display: grid; justify-items: center; width: 100%; max-width: 440px; }
 .hub-topics[hidden] { display: none; }
 .hub-topicbtn { border: 0; font: inherit; font-size: 13.5px; font-weight: 800; padding: 7px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap;

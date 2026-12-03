@@ -73,7 +73,7 @@ export function openHub() {
       <button type="button" class="hub-btn off" data-h="add" aria-label="Posten">＋</button>
     </header>
     <div class="hub-tops" hidden>
-      <div class="hub-tabs" role="tablist"><button type="button" role="tab" data-h="mode" data-mode="buddies">👥 Buddys</button><button type="button" role="tab" data-h="mode" data-mode="discover">🔥 Entdecken</button><button type="button" role="tab" data-h="mode" data-mode="liked">❤️ Gefällt mir</button></div>
+      <div class="hub-tabs" role="tablist"><button type="button" role="tab" data-h="mode" data-mode="buddies"><span class="e">👥</span> Buddys</button><button type="button" role="tab" data-h="mode" data-mode="discover"><span class="e">🔥</span> Entdecken</button><button type="button" role="tab" data-h="mode" data-mode="new"><span class="e">🆕</span> Neu</button><button type="button" role="tab" data-h="mode" data-mode="liked"><span class="e">❤️</span> Gefällt mir</button></div>
       <div class="hub-filter" role="group" aria-label="Kategorien" hidden></div>
       <div class="hub-topics" role="group" aria-label="Themen" hidden></div>
     </div>
@@ -169,9 +169,9 @@ function gate() {
 /* ── Reiter: Buddys (Beiträge der Buddys), Entdecken (RedGIFs) und Gefällt mir (eigene Herzen aus Entdecken) ── */
 const MODE_KEY = 'cg.hubMode', TOPIC_KEY = 'cg.hubTopic';
 let mode = 'buddies', postsLoaded = false;
-const MODES = ['buddies', 'discover', 'liked'];
+const MODES = ['buddies', 'discover', 'new', 'liked'];
 const asMode = (m) => (MODES.includes(m) ? m : 'buddies');
-const isDisc = () => mode === 'discover' || mode === 'liked'; // beide laufen über den Entdecken-Player
+const isDisc = () => mode === 'discover' || mode === 'new' || mode === 'liked'; // laufen alle über den Entdecken-Player
 // Mehrere Themen gleichzeitig: es werden nur GIFs gezeigt, die zu allen gewählten passen (genauere Suche)
 const MAX_TOPICS = 4;
 const topics = () => {
@@ -222,7 +222,8 @@ async function showMode() {
     io?.disconnect();
     if (mode === 'discover') paintTopics();
     loadLiked();
-    const t = mode === 'liked' ? 'liked' : tagView ? `tag:${tagView}` : topic();
+    // „Neu“: die neuesten Videos je Kategorie, ohne Thema
+    const t = mode === 'liked' ? 'liked' : mode === 'new' ? 'newest' : tagView ? `tag:${tagView}` : topic();
     // nur „Gefällt mir“ muss auf die eigenen Herzen warten, alles andere startet sofort
     if (t === 'liked' && !likedReady) {
       stopDiscover();
@@ -240,7 +241,7 @@ async function showMode() {
       cats, topic: t, sound: () => soundOn,
       api: {
         me: () => C.me().uid, toast: C.toast, liked: () => discLiked, reacts: C.discReacts, react: C.discReact, setLike: C.discSetLike,
-        onTag: (tag) => { tagView = tag; if (mode === 'liked') { mode = 'discover'; lsSet(MODE_KEY, mode); } $('.hub-feed', hub).scrollTop = 0; showMode(); },
+        onTag: (tag) => { tagView = tag; if (mode !== 'discover') { mode = 'discover'; lsSet(MODE_KEY, mode); } $('.hub-feed', hub).scrollTop = 0; showMode(); },
         load: (cat, tp2) => (tp2 === 'liked'
           ? { items: [...discLiked.values()].sort((a, b) => (b.liked || 0) - (a.liked || 0)) }
           : tp2.startsWith('tag:') ? loadTag(cat, tp2.slice(4))

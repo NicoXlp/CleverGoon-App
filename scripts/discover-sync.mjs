@@ -11,7 +11,7 @@ import admin from 'firebase-admin';
 const RG = 'https://api.redgifs.com/v2';
 const UA = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', Accept: 'application/json' };
 export const TOPICS = {
-  popular: '', cumshot: 'Cumshot', blowjob: 'Blowjob', jerkoff: 'Jerk Off', anal: 'Anal', solo: 'Solo Male', muscle: 'Muscle', suit: 'Suit|Office|Business',
+  popular: '', newest: '', cumshot: 'Cumshot', blowjob: 'Blowjob', jerkoff: 'Jerk Off', anal: 'Anal', solo: 'Solo Male', muscle: 'Muscle', suit: 'Suit|Office|Business',
   hairychest: 'Hairy Chest', hairy: 'Hairy', shredded: 'Ripped|Abs|Fitness', bigdick: 'Big Dick', sixpack: 'Abs',
   gangbang: 'Gangbang|Gang Bang', bukkake: 'Bukkake', facecum: 'Facial|Cum On Face', cum: 'Cum', mencum: 'Cumming|Male Orgasm',
   german: 'German', germanmuscle: 'German,Muscles|German,Muscle|German,Abs|German',
@@ -97,7 +97,7 @@ export function client(fetchImpl = fetch, { pause = 1200 } = {}) {
 /** Liste für eine Kategorie und ein Thema */
 export async function collect(rg, cat, topic) {
   const c = CATS[cat];
-  const variants = topic === 'popular' ? [c.popular] : TOPICS[topic].split('|').map((t) => [RAW[topic] ? '' : c.tag, t].filter(Boolean).join(','));
+  const variants = topic === 'popular' || topic === 'newest' ? [c.popular] : TOPICS[topic].split('|').map((t) => [RAW[topic] ? '' : c.tag, t].filter(Boolean).join(','));
   const match = MATCH[topic] || (() => true);
   const keep = KEEP[topic] || c.keep;
   // Wer KI-Inhalte postet (oder bei Gay Frauen und Hetero), fliegt mit allen seinen GIFs raus
@@ -125,6 +125,8 @@ export async function collect(rg, cat, topic) {
     }
     return items.slice(0, MAX_ITEMS);
   };
+  // Reiter „Neu“: einfach die neuesten Videos der Kategorie
+  if (topic === 'newest') return { items: await run('latest', 3), order: 'latest' };
   let order = 'top7';
   let items = await run(order, 3);
   if (items.length < MIN_FRESH) {

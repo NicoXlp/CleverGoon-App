@@ -29,17 +29,17 @@ jobs:
           - cat: gay
             topics: sauna,gym,outdoor,mutualjerk,uniform,incar,driving,carsolo
           - cat: gay
-            topics: police,fireman
+            topics: police,fireman,newest
           - cat: gay
             topics: americanmuscle,americancum,canadianmuscle,canadiancum
           - cat: bi
-            topics: popular,cumshot,blowjob,jerkoff,anal,solo,hairychest,hairy,incar,driving
+            topics: popular,cumshot,blowjob,jerkoff,anal,solo,hairychest,hairy,incar,driving,newest
           - cat: bi
             topics: gangbang,bukkake,facecum,cum,uniform,german,americancum,canadiancum,carsolo
           - cat: hetero
             topics: popular,cumshot,blowjob,jerkoff,anal,solo,gangbang,bukkake,facecum,cum,uniform,incar,carsolo,driving,german,americancum,canadiancum
           - cat: hetero
-            topics: heteromensolo,heterocarsolo
+            topics: heteromensolo,heterocarsolo,newest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
