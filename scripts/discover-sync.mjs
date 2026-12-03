@@ -19,9 +19,9 @@ export const TOPICS = {
 export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], mencum: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
 /** KI-erstellte GIFs erkennen (Tags, Nischen oder Beschreibung), die werden nie gezeigt */
 export const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|\bkünstliche intelligenz\b/i;
-// Ausgeblendet, wenn es ausdrücklich in den Hashtags steht: Transgender, Furry, Femboy
-export const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?|girl ?dick|girl ?cock|futa|futanari)([^a-z]|$)/i;
-export const isBlocked = (g) => (g?.tags || []).some((t) => BLOCK_RE.test(String(t)));
+// Ausgeblendet, wenn es ausdrücklich in den Hashtags steht: Transgender, Furry, Femboy, Asia
+export const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?|girl ?dick|girl ?cock|futa|futanari|asians?|asia|japan|japanese|jav|chinese|china|korean?s?|thai|thailand|filipin[ao]s?|pinay|pinoy|vietnam(ese)?|indonesian?|malaysian?|cambodian|taiwan(ese)?|hong ?kong)([^a-z]|$)/i;
+export const isBlocked = (g) => [...(g?.tags || []), ...(g?.niches || [])].some((t) => BLOCK_RE.test(String(t)));
 // Bei Gay: nichts mit Frauen oder Hetero-Bezug (auch wenn RedGIFs es als gay einordnet)
 export const FEMALE_RE = /(^|[^a-z])(pussy|tits|titties|boobs?|girls?|girlfriends?|wom[ae]n|milfs?|wife|wives|hotwife|lesbians?|straight|str8|hetero|females?|ffm|mmf|latinas?|babes?|stepmom|stepsis(ter)?|schoolgirls?|cougars?|bbw|futa|futanari)([^a-z]|$)/i;
 const maleOnly = (t) => String(t).replace(/boy[ -]?pussy|man[ -]?tits|moobs/gi, '');

@@ -12,7 +12,7 @@ const KEEP = 3;       // weiter entfernte Videos wieder freigeben (Speicher)
 const TIMEOUT = 8000;
 // Ladeweg je Gerät: 'direct' (direkt von RedGIFs), 'proxy' (über den Push-Dienst, ohne Referer) oder 'blob' (ganz herunterladen)
 const MODE_KEY = 'cg.discMode';
-const LIST_KEY = 'cg.discLists2'; // Nummer erhöhen, wenn alte gespeicherte Listen nicht mehr gezeigt werden sollen
+const LIST_KEY = 'cg.discLists3'; // Nummer erhöhen, wenn alte gespeicherte Listen nicht mehr gezeigt werden sollen
 const RG_PROXY = `${PUSH_WORKER_URL}/rg/`;
 const viaProxy = (u) => RG_PROXY + u.replace(/^https:\/\/media\.redgifs\.com\//, '');
 const DEFAULT_REF = 'strict-origin-when-cross-origin';
@@ -24,12 +24,12 @@ export const TOPICS = [
   ['shredded', '⚡ Shredded', ['gay']], ['sixpack', '🍫 Sixpack', ['gay']], ['bigdick', '🍆 Big Dick', ['gay']],
   ['hairychest', '🐻 Hairy Chest', ['gay', 'bi']], ['hairy', '🧔 Hairy', ['gay', 'bi']],
   ['blowjob', '👄 Blowjob'], ['jerkoff', '✊ Wichsen'], ['anal', '🍑 Anal'], ['solo', '🙋 Solo'],
-  ['gangbang', '👥 Gang Bang'], ['bukkake', '🌊 Bukkake'], ['facecum', '😮 Facecum'], ['cum', '💧 Cum'], ['mencum', '♂️ Men Cum', ['gay']],
+  ['gangbang', '👥 Gang Bang'], ['bukkake', '🌊 Bukkake'], ['facecum', '😮 Facecum'], ['cum', '💧 Cum'], ['mencum', '👨 Men Cum', ['gay']],
 ];
 // KI-erstellte GIFs nie zeigen (die Listen sind schon gefiltert, das hier fängt ältere Listen und Gelikt ab)
 const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b/i;
-// Transgender, Furry und Femboy ausblenden, wenn es ausdrücklich in den Hashtags steht
-const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?|girl ?dick|girl ?cock|futa|futanari)([^a-z]|$)/i;
+// Transgender, Furry, Femboy und Asia ausblenden, wenn es ausdrücklich in den Hashtags steht
+const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?|girl ?dick|girl ?cock|futa|futanari|asians?|asia|japan|japanese|jav|chinese|china|korean?s?|thai|thailand|filipin[ao]s?|pinay|pinoy|vietnam(ese)?|indonesian?|malaysian?|cambodian|taiwan(ese)?|hong ?kong)([^a-z]|$)/i;
 const FEMALE_RE = /(^|[^a-z])(pussy|tits|titties|boobs?|girls?|girlfriends?|wom[ae]n|milfs?|wife|wives|hotwife|lesbians?|straight|str8|hetero|females?|ffm|mmf|latinas?|babes?|stepmom|stepsis(ter)?|schoolgirls?|cougars?|bbw|futa|futanari)([^a-z]|$)/i;
 const hasFemale = (it) => (it?.tags || []).some((t) => FEMALE_RE.test(String(t).replace(/boy[ -]?pussy|man[ -]?tits|moobs/gi, '')));
 const isAi = (it) => (it?.tags || []).some((t) => AI_RE.test(String(t)) || BLOCK_RE.test(String(t)));
