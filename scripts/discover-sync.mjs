@@ -41,6 +41,9 @@ export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick
 export const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|ai ?(art|porn|girls?|boys?|guys?|men|model|hunks?|muscle|gay|nsfw|video|animation|creat\w*)|(^|[^a-z])(aiart|aiporn|aigenerated|aigen|aigay|nsfwai|unstable ?diffusion|sdxl|comfyui|dall-?e|novelai|faceswap|face ?swap|synthetic|hentai|anime|cartoons?|animated|animation|3d|cgi|rendered|render|sfm|blender|rule ?34|koikatsu|daz ?3d|virt-?a-?mate|vam|honey ?select|digital ?art|fake)([^a-z]|$)|\bkünstliche intelligenz\b/i;
 // Ausgeblendet, wenn es ausdrücklich in den Hashtags steht: Transgender, Furry, Femboy, Asia
 export const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?|girl ?dick|girl ?cock|futa|futanari|asians?|asia|japan|japanese|jav|chinese|china|korean?s?|thai|thailand|filipin[ao]s?|pinay|pinoy|vietnam(ese)?|indonesian?|malaysian?|cambodian|taiwan(ese)?|hong ?kong)([^a-z]|$)/i;
+// Für immer gesperrte Accounts (klein geschrieben), muss zu BANNED_USERS in js/discover.js passen
+export const BANNED_USERS = new Set(['mydirtylife']);
+export const isBanned = (g) => BANNED_USERS.has(String(g?.userName || '').toLowerCase());
 export const isBlocked = (g) => [...(g?.tags || []), ...(g?.niches || [])].some((t) => BLOCK_RE.test(String(t)));
 // Bei Gay: nichts mit Frauen oder Hetero-Bezug (auch wenn RedGIFs es als gay einordnet)
 export const FEMALE_RE = /(^|[^a-z])(pussy|tits|titties|boobs?|girls?|girlfriends?|wom[ae]n|milfs?|wife|wives|hotwife|lesbians?|straight|str8|hetero|females?|ffm|mmf|latinas?|babes?|stepmom|stepsis(ter)?|schoolgirls?|cougars?|bbw|futa|futanari|busty|curvy|petite|pawg|thicc|cowgirl|squirt(s|ing)?|booty|blondes?|brunettes?|redheads?|her|she|gf|wifey|camgirls?|e-?girls?|goddess|mistress|dominatrix|femdom|pegging|strap ?on|tribbing|scissoring|cuckqueen|hotwifing|vixen|bimbo|nympho|slutwife|creampie ?pussy)([^a-z]|$)/i;
@@ -112,7 +115,7 @@ export async function collect(rg, cat, topic) {
           any = true;
           const sx = g.sexuality || [];
           if (g.userName && (isAi(g) || (cat === 'gay' && (hasFemale(g) || sx.includes('straight') || sx.includes('lesbian'))))) badUsers.add(String(g.userName));
-          if (g.type !== 1 || seen.has(g.id) || !keep(g.sexuality || [], g) || !okUrl(g.urls?.sd) || isAi(g) || isBlocked(g) || !match(g)) continue;
+          if (isBanned(g) || g.type !== 1 || seen.has(g.id) || !keep(g.sexuality || [], g) || !okUrl(g.urls?.sd) || isAi(g) || isBlocked(g) || !match(g)) continue;
           seen.add(g.id);
           items.push({
             id: String(g.id), w: g.width || 9, h: g.height || 16, dur: g.duration || 0, audio: !!g.hasAudio,

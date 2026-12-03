@@ -38,7 +38,9 @@ const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intel
 const BLOCK_RE = /(^|[^a-z])(trans|transgender|transsexual|trans ?(wom[ae]n|m[ae]n|girls?|guys?)|tgirls?|ts|shemales?|ladyboys?|tranny|ftm|mtf|furry|furries|yiff|femboys?|fembois?|girl ?dick|girl ?cock|futa|futanari|asians?|asia|japan|japanese|jav|chinese|china|korean?s?|thai|thailand|filipin[ao]s?|pinay|pinoy|vietnam(ese)?|indonesian?|malaysian?|cambodian|taiwan(ese)?|hong ?kong)([^a-z]|$)/i;
 const FEMALE_RE = /(^|[^a-z])(pussy|tits|titties|boobs?|girls?|girlfriends?|wom[ae]n|milfs?|wife|wives|hotwife|lesbians?|straight|str8|hetero|females?|ffm|mmf|latinas?|babes?|stepmom|stepsis(ter)?|schoolgirls?|cougars?|bbw|futa|futanari|busty|curvy|petite|pawg|thicc|cowgirl|squirt(s|ing)?|booty|blondes?|brunettes?|redheads?|her|she|gf|wifey|camgirls?|e-?girls?|goddess|mistress|dominatrix|femdom|pegging|strap ?on|tribbing|scissoring|cuckqueen|hotwifing|vixen|bimbo|nympho|slutwife|creampie ?pussy)([^a-z]|$)/i;
 const hasFemale = (it) => (it?.tags || []).some((t) => FEMALE_RE.test(String(t).replace(/boy[ -]?pussy|man[ -]?tits|moobs/gi, '')));
-const isAi = (it) => (it?.tags || []).some((t) => AI_RE.test(String(t)) || BLOCK_RE.test(String(t)));
+// Für immer gesperrte Accounts (klein geschrieben), ihre GIFs werden nie gezeigt
+export const BANNED_USERS = new Set(['mydirtylife']);
+const isAi = (it) => BANNED_USERS.has(String(it?.user || '').toLowerCase()) || (it?.tags || []).some((t) => AI_RE.test(String(t)) || BLOCK_RE.test(String(t)));
 export const LIKED = ['liked', '❤️ Gefällt mir'];
 /** Hashtags je Thema: bei mehreren Themen zählt ein GIF auch dann zu einem Thema, wenn es passende Hashtags hat */
 export const TOPIC_TAGS = {
