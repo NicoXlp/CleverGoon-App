@@ -28,6 +28,7 @@ export const TOPICS = [
   ['gangbang', '👥 Gang Bang'], ['bukkake', '🌊 Bukkake'], ['facecum', '😮 Facecum'], ['cum', '💧 Cum'], ['mencum', '👨 Men Cum', ['gay']], ['uniform', '🎖️ Uniform'],
   ['german', '🇩🇪 German'], ['germanmuscle', '🇩🇪 German Muscle', ['gay']],
   ['americanmuscle', '🇺🇸 American Muscle', ['gay']], ['americancum', '🇺🇸 American Cum'],
+  ['canadianmuscle', '🇨🇦 Canadian Muscle', ['gay']], ['canadiancum', '🇨🇦 Canadian Cum'],
   ['sauna', '🧖 Sauna', ['gay']], ['gym', '🏋️ Gym', ['gay']], ['outdoor', '🌳 Outdoor', ['gay']], ['mutualjerk', '🤝 Gemeinsames Wichsen', ['gay']],
 ];
 // KI-erstellte GIFs nie zeigen (die Listen sind schon gefiltert, das hier fängt ältere Listen und „Gefällt mir“ ab)
