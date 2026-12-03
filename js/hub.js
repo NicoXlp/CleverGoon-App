@@ -82,6 +82,7 @@ export function openHub() {
   document.documentElement.classList.add('hub-lock');
   requestAnimationFrame(() => hub?.classList.add('open'));
   hub.addEventListener('click', onClick);
+  hub.addEventListener('change', onTopicChange);
   // Glas-Linsen in Reitern, Kategorien und Posten-Auswahl: gleiten und lassen sich ziehen
   hub._unlens = watchLenses(hub);
   hub.addEventListener('hublensmove', onLensMove);
@@ -122,7 +123,7 @@ function poke() {
 function goIdle() {
   if (!hub) return;
   // nicht ausblenden, solange etwas offen ist oder gar kein Beitrag zu sehen ist
-  if ($('.hub-sheet, .hub-emo, .hub-topicgrid:not([hidden])', hub) || !$('.hub-post', hub)) return poke();
+  if ($('.hub-sheet, .hub-emo', hub) || document.activeElement?.matches?.('.hub-topicsel select') || !$('.hub-post', hub)) return poke();
   hub.classList.add('idle');
 }
 
@@ -257,16 +258,38 @@ async function loadTag(cat, tag) {
   items.sort((a, b) => (b.at || 0) - (a.at || 0));
   return { items };
 }
-function paintTopics(open = false) {
+/** Thema: ein Auswahlmenü (auf dem iPhone die Scroll-Auswahl), alle Einträge gleich groß */
+function paintTopics() {
   const tp = $('.hub-topics', hub);
   if (tagView) {
     tp.innerHTML = `<button type="button" class="hub-topicbtn tag" data-h="untag" aria-label="Hashtag-Filter beenden">#${esc(tagView.replace(/\s+/g, ''))}<span class="chev">✕</span></button>`;
     return;
   }
   const list = topicsFor(catFilter()), cur = topic();
-  const label = list.find((x) => x[0] === cur)?.[1] || '';
-  tp.innerHTML = `<button type="button" class="hub-topicbtn ${open ? 'open' : ''}" data-h="topics" aria-expanded="${open}">${label}<span class="chev">▾</span></button>
-    <div class="hub-topicgrid" role="group" aria-label="Themen" ${open ? '' : 'hidden'}>${list.map(([id, l]) => `<button type="button" data-h="topic" data-topic="${id}" class="${id === cur ? 'on' : ''}" aria-pressed="${id === cur}">${l}</button>`).join('')}</div>`;
+  tp.innerHTML = `<label class="hub-topicbtn hub-topicsel"><select aria-label="Thema">${list.map(([id, l]) => `<option value="${id}"${id === cur ? ' selected' : ''}>${l}</option>`).join('')}</select><span class="chev" aria-hidden="true">▾</span></label>`;
+  fitSel($('select', tp));
+}
+/** Auswahlmenü so breit wie das gewählte Thema (sonst wäre es so breit wie das längste) */
+function fitSel(sel) {
+  if (!sel) return;
+  const m = document.createElement('span');
+  const cs = getComputedStyle(sel);
+  m.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${cs.font};letter-spacing:${cs.letterSpacing}`;
+  m.textContent = sel.selectedOptions[0]?.textContent || '';
+  document.body.appendChild(m);
+  sel.style.width = `${Math.ceil(m.getBoundingClientRect().width) + 46}px`;
+  m.remove();
+}
+/** anderes Thema im Auswahlmenü gewählt */
+function onTopicChange(e) {
+  const sel = e.target.closest?.('.hub-topicsel select');
+  if (!sel || !hub) return;
+  poke();
+  tagView = null;
+  fitSel(sel);
+  if (sel.value === topic()) return;
+  lsSet(TOPIC_KEY, sel.value);
+  showMode();
 }
 
 function renderFeed() {
@@ -383,7 +406,6 @@ let lastTap = { t: 0, id: '' };
 async function onClick(e) {
   if (isDisc() && discoverTap(e)) return;
   const b = e.target.closest('[data-h]');
-  if (b?.dataset.h !== 'topics' && !e.target.closest('.hub-topicgrid') && $('.hub-topicgrid:not([hidden])', hub)) paintTopics(false);
   const art = e.target.closest('.hub-post');
   if (!e.target.closest('.hub-emo') && b?.dataset.h !== 'react') closePicker();
   if (b) {
@@ -405,13 +427,6 @@ async function onClick(e) {
       return showMode();
     }
     if (h === 'untag') { tagView = null; return showMode(); }
-    if (h === 'topics') return paintTopics(!b.classList.contains('open'));
-    if (h === 'topic') {
-      tagView = null;
-      if (b.dataset.topic === topic()) return paintTopics(false);
-      lsSet(TOPIC_KEY, b.dataset.topic);
-      return showMode();
-    }
     if (h === 'react' && art) return $('.hub-emo', art) ? closePicker() : openPicker(art);
     if (h === 'emo' && art) { closePicker(); return setReaction(art, b.dataset.emo); }
     if (h === 'comments' && art) { const p = posts.find((x) => x.id === art.dataset.id); return p && openComments(p, art); }

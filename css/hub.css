@@ -341,5 +341,10 @@ html.hub-lock, html.hub-lock body { overflow: hidden; }
   box-shadow: inset 0 1px 2px rgba(255, 255, 255, .95), inset 0 -2px 3px rgba(255, 255, 255, .35), inset 0 0 16px rgba(255, 255, 255, .35), 0 8px 24px rgba(0, 0, 0, .25);
 }
 .lens-drag > button.lens-hover { color: #fff; transform: scale(1.06); }
-.hub-topicgrid button { white-space: normal; line-height: 1.2; text-overflow: clip; }
-.hub-topicgrid { grid-auto-rows: max-content; align-content: start; max-height: calc(100dvh - var(--safe-t, 0px) - var(--safe-b, 0px) - 220px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* Thema als Auswahlmenü (auf dem iPhone die Scroll-Auswahl) */
+.hub-topicsel { position: relative; padding: 0; gap: 0; }
+.hub-topicsel select { -webkit-appearance: none; appearance: none; border: 0; background: none; color: inherit; font: inherit; text-shadow: inherit;
+  padding: 7px 34px 7px 16px; border-radius: 999px; cursor: pointer; outline: none; max-width: calc(100vw - 48px); }
+.hub-topicsel select:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, .6); }
+.hub-topicsel select option { color: #111; background: #fff; }
+.hub-topicsel .chev { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 12px; color: #fff; opacity: .85; }
