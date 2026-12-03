@@ -14,9 +14,13 @@ export const TOPICS = {
   popular: '', cumshot: 'Cumshot', blowjob: 'Blowjob', jerkoff: 'Jerk Off', anal: 'Anal', solo: 'Solo Male', muscle: 'Muscle', suit: 'Suit|Office|Business',
   hairychest: 'Hairy Chest', hairy: 'Hairy', shredded: 'Ripped|Abs|Fitness', bigdick: 'Big Dick', sixpack: 'Abs',
   gangbang: 'Gangbang|Gang Bang', bukkake: 'Bukkake', facecum: 'Facial|Cum On Face', cum: 'Cum', mencum: 'Cumming|Male Orgasm',
-  german: 'German', germanmuscle: 'German,Muscle',
+  german: 'German', germanmuscle: 'German,Muscles|German,Muscle|German,Muscular|German,Abs|German,Hunk|German,Bodybuilder|German',
 };
 // Themen nur für bestimmte Kategorien (Rest für alle)
+// Seltene Themen: ohne Kategorie-Tag suchen (der Kategorie-Filter sortiert trotzdem streng aus) und nur Treffer mit passenden Tags behalten
+export const RAW = { germanmuscle: true };
+const MUSCLE_RE = /muscle|muscular|bodybuild|hunk|ripped|abs|six ?pack|beefy|jacked|buff|gym|fitness/i;
+export const MATCH = { germanmuscle: (g) => (g.tags || []).some((t) => MUSCLE_RE.test(t)) && (g.tags || []).some((t) => /german/i.test(t)) };
 export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], mencum: ['gay'], germanmuscle: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
 /** KI-erstellte GIFs erkennen (Tags, Nischen oder Beschreibung), die werden nie gezeigt */
 export const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|\bkünstliche intelligenz\b/i;
@@ -70,7 +74,8 @@ export function client(fetchImpl = fetch, { pause = 1200 } = {}) {
 /** Liste für eine Kategorie und ein Thema */
 export async function collect(rg, cat, topic) {
   const c = CATS[cat];
-  const variants = topic === 'popular' ? [c.popular] : TOPICS[topic].split('|').map((t) => [c.tag, t].filter(Boolean).join(','));
+  const variants = topic === 'popular' ? [c.popular] : TOPICS[topic].split('|').map((t) => [RAW[topic] ? '' : c.tag, t].filter(Boolean).join(','));
+  const match = MATCH[topic] || (() => true);
   const run = async (order, pages) => {
     const seen = new Set(), items = [];
     for (let page = 1; page <= pages && items.length < MAX_ITEMS; page++) {
@@ -79,7 +84,7 @@ export async function collect(rg, cat, topic) {
         const b = await rg.search(tags, order, page);
         for (const g of b?.gifs || []) {
           any = true;
-          if (g.type !== 1 || seen.has(g.id) || !c.keep(g.sexuality || [], g) || !okUrl(g.urls?.sd) || isAi(g) || isBlocked(g)) continue;
+          if (g.type !== 1 || seen.has(g.id) || !c.keep(g.sexuality || [], g) || !okUrl(g.urls?.sd) || isAi(g) || isBlocked(g) || !match(g)) continue;
           seen.add(g.id);
           items.push({
             id: String(g.id), w: g.width || 9, h: g.height || 16, dur: g.duration || 0, audio: !!g.hasAudio,
