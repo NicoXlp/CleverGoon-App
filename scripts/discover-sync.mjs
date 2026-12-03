@@ -15,14 +15,14 @@ export const TOPICS = {
   hairychest: 'Hairy Chest', hairy: 'Hairy', shredded: 'Ripped|Abs|Fitness', bigdick: 'Big Dick', sixpack: 'Abs',
   gangbang: 'Gangbang|Gang Bang', bukkake: 'Bukkake', facecum: 'Facial|Cum On Face', cum: 'Cum', mencum: 'Cumming|Male Orgasm',
   german: 'German', germanmuscle: 'German,Muscles|German,Muscle|German,Abs|German',
-  uniform: 'Uniform|Military|Police', police: 'Police|Cop|Policeman', fireman: 'Firefighter|Fireman',
+  uniform: 'Uniform|Military|Police', police: 'Police|Cop|Policeman', fireman: 'Firefighter|Fireman|Fire Fighter|Firemen|Firefighters|Gay,Firefighter|Gay,Fireman',
   americanmuscle: 'American,Muscles|American,Muscle|American,Abs|American', americancum: 'American,Cum|American,Cumshot|American',
   canadianmuscle: 'Canadian,Muscles|Canadian,Muscle|Canadian,Abs|Canadian', canadiancum: 'Canadian,Cum|Canadian,Cumshot|Canadian',
   sauna: 'Sauna|Steam Room', gym: 'Gym|Locker Room', outdoor: 'Outdoor|Outside|Nature', mutualjerk: 'Mutual Masturbation|Circle Jerk|Jerking Together',
 };
 // Themen nur für bestimmte Kategorien (Rest für alle)
 // Seltene Themen: ohne Kategorie-Tag suchen (der Kategorie-Filter sortiert trotzdem streng aus) und nur Treffer mit passenden Tags behalten
-export const RAW = { germanmuscle: true, americanmuscle: true, americancum: true, canadianmuscle: true, canadiancum: true };
+export const RAW = { germanmuscle: true, americanmuscle: true, americancum: true, canadianmuscle: true, canadiancum: true, fireman: true };
 const MUSCLE_RE = /muscle|muscular|bodybuild|hunk|ripped|abs|six ?pack|beefy|jacked|buff|gym|fitness/i;
 const has = (g, re) => (g.tags || []).some((t) => re.test(t));
 export const MATCH = {
@@ -31,6 +31,7 @@ export const MATCH = {
   americancum: (g) => has(g, /cum|jizz|load|orgasm/i) && has(g, /american|usa/i),
   canadianmuscle: (g) => has(g, MUSCLE_RE) && has(g, /canad/i),
   canadiancum: (g) => has(g, /cum|jizz|load|orgasm/i) && has(g, /canad/i),
+  fireman: (g) => has(g, /fire ?(fighter|man|men)|feuerwehr/i),
 };
 export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], mencum: ['gay'], germanmuscle: ['gay'], sauna: ['gay'], gym: ['gay'], outdoor: ['gay'], mutualjerk: ['gay'], americanmuscle: ['gay'], canadianmuscle: ['gay'], police: ['gay'], fireman: ['gay'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
 /** KI-erstellte GIFs erkennen (Tags, Nischen oder Beschreibung), die werden nie gezeigt */
