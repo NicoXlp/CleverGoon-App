@@ -42,7 +42,7 @@ export async function renderReviewCard(r, { theme = 'nacht', scale = 1, type = '
   const T = themeById(theme);
   const ink = (a = 1) => `rgba(${T.ink},${a})`;
   const year = r.kind === 'year', week = r.kind === 'week';
-  const H = year || week ? 1720 : 1350;
+  const H = (year || week ? 1720 : 1350) + (r.disc?.n ? 150 : 0);
   const c = document.createElement('canvas');
   c.width = Math.round(W * scale); c.height = Math.round(H * scale);
   const ctx = c.getContext('2d');
@@ -124,6 +124,17 @@ export async function renderReviewCard(r, { theme = 'nacht', scale = 1, type = '
     y += ch + 100;
   }
 
+  // Entdecken: wie viele Beiträge, und was man damit gemacht hat (nur Zahlen, keine Bilder)
+  const d = r.disc;
+  if (d?.n) {
+    const parts = [d.likes && `❤️ ${d.likes}`, d.reacts && `😈 ${d.reacts}`, d.goons && `💦 ${d.goons}`, d.horny && `🥵 ${d.horny}`].filter(Boolean).join('   ');
+    rr(ctx, P, y, W - 2 * P, 120, 30); ctx.fillStyle = tile; ctx.fill();
+    ctx.fillStyle = ink(1); ctx.font = `800 40px ${FONT}`;
+    ctx.fillText(`🔥 ${d.n} ${d.n === 1 ? 'Beitrag' : 'Beiträge'} in Entdecken`, P + 32, y + 54);
+    ctx.fillStyle = ink(0.7); ctx.font = `600 30px ${FONT}`;
+    ctx.fillText(parts, P + 32, y + 96);
+    y += 150;
+  }
   // Ein Höhepunkt
   const tip = v.tips[0];
   if (tip) {

@@ -1329,3 +1329,18 @@ html[data-theme=light] #snow .sn { background-image: var(--l); }
 /* Rückblicke: lange Namen (z. B. Datum der Woche) umbrechen statt die Seite zu verbreitern */
 .rv-item { width: 100%; min-width: 0; }
 .rv-item .name { white-space: normal; overflow-wrap: anywhere; }
+
+/* Rückblick: Beiträge aus Entdecken */
+.rv-disc { display: grid; gap: 8px; }
+.rv-disc p { margin: 0; }
+.rv-disc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.rv-disc-t { position: relative; aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #111; cursor: pointer; }
+.rv-disc-t img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rv-disc-t > span { display: grid; place-items: center; height: 100%; font-size: 22px; }
+.rv-disc-t i { position: absolute; left: 4px; right: 4px; bottom: 4px; font-style: normal; font-size: 12px; line-height: 1.2; text-align: left; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rv-disc-t.on { outline: 3px solid var(--accent); outline-offset: -3px; }
+.rv-disc-view { border-radius: 16px; overflow: hidden; background: #000; }
+.rv-disc-view video { display: block; width: 100%; max-height: 60vh; object-fit: contain; }
+.rv-disc-view p { margin: 0; padding: 18px; color: #fff; text-align: center; }
+.rv-disc-cap { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; padding: 10px 12px; color: #fff; font-size: 13.5px; }
+.rv-disc-cap span { opacity: .8; }

@@ -24,6 +24,17 @@ service cloud.firestore {
 
     // Profile: für alle angemeldeten Nutzer lesbar (Buddy-Suche, Streaks der Buddys)
     // Gelikte GIFs aus Entdecken: nur für einen selbst, ohne Obergrenze, nie automatisch gelöscht
+    // Eigene Reaktionen auf GIFs aus Entdecken (für die Rückblicke): nur für einen selbst
+    match /users/{uid}/discoverActs/{gid} {
+      allow read, delete: if isMe(uid);
+      allow create, update: if isMe(uid) && gid.matches('^[a-z0-9]{3,100}$')
+        && request.resource.data.keys().hasOnly(['id', 'w', 'h', 'sd', 'poster', 'tags', 'user', 'emo', 'acted'])
+        && request.resource.data.id == gid
+        && request.resource.data.sd is string && request.resource.data.sd.matches('^https://media[.]redgifs[.]com/.*')
+        && request.resource.data.emo is string && request.resource.data.emo.size() <= 16
+        && request.resource.data.acted is int
+        && request.resource.data.tags is list && request.resource.data.tags.size() <= 5;
+    }
     match /users/{uid}/discoverLikes/{gid} {
       allow read, delete: if isMe(uid);
       allow create, update: if isMe(uid) && gid.matches('^[a-z0-9]{3,100}$')

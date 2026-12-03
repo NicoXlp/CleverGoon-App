@@ -604,7 +604,7 @@ function startData() {
     deletePost: (p) => db.deleteHubPost(p), like: (id, on) => db.likeHubPost(uid, id, on), setAdult: () => db.setAdult(uid),
     react: (id, emo) => db.reactHubPost(id, uid, emo), loadDiscover: (cat, topic) => db.loadDiscover(cat, topic),
     discLikes: () => db.loadDiscoverLikes(uid), discSetLike: (item, on) => db.saveDiscoverLike(uid, item, on),
-    discReacts: (id) => db.loadDiscoverReacts(id), discReact: (id, ch) => db.setDiscoverReact(id, uid, ch), sexuality: () => S.priv?.sexuality || null, myName: () => S.me?.displayName || '@' + (S.me?.username || ''),
+    discReacts: (id) => db.loadDiscoverReacts(id), discReact: (id, ch) => db.setDiscoverReact(id, uid, ch), discReacted: (item, emo) => db.saveDiscoverAct(uid, item, emo), sexuality: () => S.priv?.sexuality || null, myName: () => S.me?.displayName || '@' + (S.me?.username || ''),
     watchComments: (pid, cb) => db.watchHubComments(pid, cb), addComment: (pid, c) => db.addHubComment(pid, c),
     deleteComment: (pid, cid) => db.deleteHubComment(pid, cid), likeComment: (pid, cid, on) => db.likeHubComment(pid, cid, uid, on),
     reactComment: (pid, cid, emo) => db.reactHubComment(pid, cid, uid, emo),
@@ -2611,9 +2611,72 @@ async function openReview(key, { fresh = false } = {}) {
   if (!$dialog.open || !$('.dlg.review', $dialog)) return;
   const first = [firstGoonDay(), ...data.goons.map((g) => g.day)].filter(Boolean).sort()[0] || null;
   const r = computeReview(key, data.goons, data.horny, { today, firstDay: first, prevGoons: data.goons });
+  if (nsfwOn()) r.disc = await discoverInReview(p, data).catch((e) => { console.warn('Rückblick Entdecken', e); return null; });
+  if (!$dialog.open || !$('.dlg.review', $dialog)) return;
   $dialog.innerHTML = reviewHtml(r, fresh);
+  bindReviewDisc(r);
   $('#rvClose', $dialog).onclick = () => closeDialog();
   $('#rvShare', $dialog).onclick = () => openCardPicker(r);
+}
+/** Alle Beiträge aus Entdecken, mit denen man im Zeitraum etwas gemacht hat: Herz, Reaktion, Goon-Session, Horny */
+async function discoverInReview(p, data) {
+  const inP = (t) => { if (!t) return false; const d = dayKey(t); return d >= p.start && d <= p.end; };
+  const [likes, acts] = await Promise.all([db.loadDiscoverLikes(S.user.uid).catch(() => ({})), db.loadDiscoverActs(S.user.uid).catch(() => [])]);
+  const map = new Map();
+  const get = (it) => {
+    if (!it?.id) return null;
+    if (!map.has(it.id)) map.set(it.id, { id: it.id, sd: it.sd || '', poster: it.poster || '', user: it.user || '', w: it.w, h: it.h, liked: false, emo: '', goons: 0, horny: 0, last: 0 });
+    const x = map.get(it.id);
+    if (!x.sd && it.sd) x.sd = it.sd;
+    if (!x.poster && it.poster) x.poster = it.poster;
+    return x;
+  };
+  Object.values(likes || {}).forEach((it) => { if (inP(it.liked)) { const x = get(it); x.liked = true; x.last = Math.max(x.last, it.liked); } });
+  (acts || []).forEach((it) => { if (inP(it.acted)) { const x = get(it); x.emo = it.emo; x.last = Math.max(x.last, it.acted); } });
+  const inDay = (d) => d >= p.start && d <= p.end;
+  (data.goons || []).forEach((g) => { if (g.src?.k === 'disc' && inDay(g.day)) { const x = get(g.src); x.goons++; x.last = Math.max(x.last, g.at || 0); } });
+  (data.horny || []).forEach((h) => { if (h.src?.k === 'disc' && inDay(h.day)) { const x = get(h.src); x.horny++; x.last = Math.max(x.last, h.at || 0); } });
+  const items = [...map.values()].sort((a, b) => b.last - a.last);
+  const sum = (f) => items.reduce((n, x) => n + f(x), 0);
+  return { n: items.length, likes: sum((x) => (x.liked ? 1 : 0)), reacts: sum((x) => (x.emo ? 1 : 0)), goons: sum((x) => x.goons), horny: sum((x) => x.horny), items };
+}
+function reviewDiscHtml(d) {
+  if (!d?.n) return '';
+  const counts = [d.likes && `❤️ ${d.likes}`, d.reacts && `😈 ${d.reacts}`, d.goons && `💦 ${d.goons}`, d.horny && `🥵 ${d.horny}`].filter(Boolean).join(' · ');
+  const MAX = 60;
+  return `<div class="rv-disc">
+    <div class="row between"><b>🔥 Entdecken</b><span class="small muted">${plural(d.n, 'Beitrag', 'Beiträge')}</span></div>
+    <p class="small muted">${esc(counts)}</p>
+    <div class="rv-disc-grid">${d.items.slice(0, MAX).map((x, i) => {
+      const u = /^https:\/\//.test(x.poster) ? x.poster : '';
+      const badges = [x.liked && '❤️', x.emo, x.goons && (x.goons > 1 ? `💦${x.goons}` : '💦'), x.horny && (x.horny > 1 ? `🥵${x.horny}` : '🥵')].filter(Boolean).join('');
+      return `<button type="button" class="rv-disc-t" data-rvdisc="${i}" aria-label="GIF${x.user ? ` von @${esc(x.user)}` : ''} ansehen">${u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : '<span>🔥</span>'}<i>${esc(badges)}</i></button>`;
+    }).join('')}</div>
+    ${d.n > MAX ? `<p class="small muted">und ${d.n - MAX} weitere</p>` : ''}
+    <div class="rv-disc-view" hidden></div>
+  </div>`;
+}
+function bindReviewDisc(r) {
+  const box = $('.rv-disc', $dialog);
+  if (!box || !r.disc) return;
+  const view = $('.rv-disc-view', box);
+  let cur = -1;
+  box.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-rvdisc]');
+    if (!t) return;
+    const i = Number(t.dataset.rvdisc), x = r.disc.items[i];
+    $$('.rv-disc-t.on', box).forEach((b) => b.classList.remove('on'));
+    view.querySelector('video')?.pause();
+    if (cur === i || !x) { cur = -1; view.hidden = true; view.innerHTML = ''; return; }
+    cur = i; t.classList.add('on');
+    const what = [x.liked && '❤️ Herz gegeben', x.emo && `${x.emo} reagiert`, x.goons && `💦 ${plural(x.goons, 'Goon-Session', 'Goon-Sessions')}`, x.horny && `🥵 ${plural(x.horny, 'Horny-Moment', 'Horny-Momente')}`].filter(Boolean).join(' · ');
+    view.hidden = false;
+    view.innerHTML = `${/^https:\/\/media\.redgifs\.com\//.test(x.sd) ? `<video src="${esc(x.sd)}" ${x.poster ? `poster="${esc(x.poster)}"` : ''} autoplay loop muted playsinline webkit-playsinline controls disablepictureinpicture controlslist="nodownload"></video>` : '<p>Dieses GIF ist nicht mehr verfügbar 😕</p>'}
+      <div class="rv-disc-cap">${x.user ? `<b>@${esc(x.user)}</b>` : ''}<span>${esc(what)}</span></div>`;
+    const v = view.querySelector('video');
+    if (v) v.onerror = () => { v.outerHTML = '<p>Dieses GIF ist nicht mehr verfügbar 😕</p>'; };
+    view.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
 }
 /** Design fürs Rückblick-Bild wählen, groß ansehen, dann teilen oder speichern */
 function openCardPicker(r) {
@@ -2701,6 +2764,7 @@ function reviewHtml(r, fresh) {
     <div class="stats rv-stats">${stats.map(([i, n, l]) => `<div class="card stat"><b>${i} ${esc(String(n))}</b><span>${esc(l)}</span></div>`).join('')}</div>
     ${week ? `<div class="rv-chart" aria-label="Goon-Sessions pro Tag">${r.byDay.map((n, i) => `<div class="rv-bar"><span class="n">${n || ''}</span><i style="height:${Math.round((n / Math.max(1, ...r.byDay)) * 100)}%"></i><span class="m">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][i]}</span></div>`).join('')}</div>` : ''}
     ${year ? `<div class="rv-chart" aria-label="Goon-Sessions pro Monat">${r.byMonth.map((n, i) => `<div class="rv-bar"><span class="n">${n || ''}</span><i style="height:${Math.round((n / maxM) * 100)}%"></i><span class="m">${MON[i]}</span></div>`).join('')}</div>` : ''}
+    ${reviewDiscHtml(r.disc)}
     ${facts.length ? `<div class="card rv-facts">${facts.map(([l, x]) => `<div class="rv-fact"><span>${esc(l)}</span><b>${esc(x)}</b></div>`).join('')}</div>` : ''}
     <p class="small muted rv-note">Es gibt keine feste Grenze, ab der Goonen ungesund ist. Entscheidend ist, ob es dir guttut. Die Bilanz ist ein Richtwert.</p>
     <div class="actions"><button type="button" class="btn ghost" id="rvClose">Schließen</button><button type="button" class="btn" id="rvShare">📸 Als Bild teilen</button></div>

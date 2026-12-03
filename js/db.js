@@ -858,6 +858,23 @@ export async function loadDiscoverLikes(uid) {
   list.docs.forEach((d) => { out[d.id] = d.data(); });
   return out;
 }
+const discActCol = (uid) => fs.collection(db, 'users', uid, 'discoverActs');
+/** Eigene Reaktion auf ein GIF merken (für die Rückblicke), emo leer = entfernen */
+export async function saveDiscoverAct(uid, item, emo) {
+  await ready;
+  const id = String(item?.id || '');
+  if (!/^[a-z0-9]{3,100}$/.test(id)) return;
+  if (!emo) { await fs.deleteDoc(fs.doc(discActCol(uid), id)).catch(() => {}); return; }
+  if (!/^https:\/\/media\.redgifs\.com\//.test(item.sd || '')) return;
+  await fs.setDoc(fs.doc(discActCol(uid), id), {
+    id, w: item.w || 9, h: item.h || 16, sd: item.sd, poster: item.poster || '', tags: (item.tags || []).slice(0, 5).map(String), user: item.user || '', emo: String(emo).slice(0, 16), acted: Date.now(),
+  });
+}
+export async function loadDiscoverActs(uid) {
+  await ready;
+  const s = await fs.getDocs(discActCol(uid));
+  return s.docs.map((d) => d.data());
+}
 export async function saveDiscoverLike(uid, item, on) {
   await ready;
   const keep = on ? {

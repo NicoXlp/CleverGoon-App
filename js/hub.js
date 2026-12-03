@@ -241,6 +241,7 @@ async function showMode() {
       cats, topic: t, sound: () => soundOn,
       api: {
         me: () => C.me().uid, toast: C.toast, liked: () => discLiked, reacts: C.discReacts, react: C.discReact, setLike: C.discSetLike,
+        reacted: (item, emo) => Promise.resolve(C.discReacted?.(item, emo)).catch((e) => console.warn('Reaktion merken', e)),
         onTag: (tag) => { tagView = tag; if (mode !== 'discover') { mode = 'discover'; lsSet(MODE_KEY, mode); } $('.hub-feed', hub).scrollTop = 0; showMode(); },
         load: (cat, tp2) => (tp2 === 'liked'
           ? { items: [...discLiked.values()].sort((a, b) => (b.liked || 0) - (a.liked || 0)) }

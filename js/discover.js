@@ -489,7 +489,7 @@ async function setReaction(s, el, emo) {
   if (next) el._r.reactions[me] = next; else delete el._r.reactions[me];
   paint(s, el);
   if (next) burst(el, next);
-  try { await s.api.react(el._it.id, { emo: next }); } catch (e) {
+  try { await s.api.react(el._it.id, { emo: next }); s.api.reacted?.(el._it, next); } catch (e) {
     console.warn(e);
     if (before) el._r.reactions[me] = before; else delete el._r.reactions[me];
     paint(s, el);
