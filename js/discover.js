@@ -5,11 +5,16 @@
 // fremdem Referer, deshalb sendet die Seite keinen, solange Entdecken offen ist. Klappt das Streamen auf einem Gerät
 // nicht, lädt das Handy die Videos ohne Referer selbst herunter (wie vorher) und merkt sich das.
 // Herz und Reaktionen: discoverReacts/{id} (für alle sichtbar), gelikte GIFs privat und dauerhaft in users/{uid}/discoverLikes.
+import { PUSH_WORKER_URL } from './config.js';
 const PAGE = 15;
-const AHEAD = 2;      // so viele Videos im Voraus laden
+const AHEAD = 1;      // so viele Videos im Voraus laden (erst, wenn das aktuelle läuft, damit es die volle Leitung hat)
 const KEEP = 3;       // weiter entfernte Videos wieder freigeben (Speicher)
-const TIMEOUT = 15000;
-const BLOB_KEY = 'cg.discBlob';
+const TIMEOUT = 8000;
+// Ladeweg je Gerät: 'direct' (direkt von RedGIFs), 'proxy' (über den Push-Dienst, ohne Referer) oder 'blob' (ganz herunterladen)
+const MODE_KEY = 'cg.discMode';
+const LIST_KEY = 'cg.discLists';
+const RG_PROXY = `${PUSH_WORKER_URL}/rg/`;
+const viaProxy = (u) => RG_PROXY + u.replace(/^https:\/\/media\.redgifs\.com\//, '');
 const DEFAULT_REF = 'strict-origin-when-cross-origin';
 const EMOS = ['🍆', '💦', '🍑', '👅', '🥵', '😈', '🤤', '🔥'];
 
@@ -66,11 +71,43 @@ function preconnect() {
   const l = document.createElement('link');
   l.rel = 'preconnect'; l.href = 'https://media.redgifs.com'; l.crossOrigin = 'anonymous';
   document.head.appendChild(l);
+  const l2 = document.createElement('link');
+  l2.rel = 'preconnect'; l2.href = PUSH_WORKER_URL;
+  document.head.appendChild(l2);
 }
 
 // Listen kurz im Speicher behalten, damit Themenwechsel hin und zurück sofort geht
 const listCache = new Map();
 const LIST_TTL = 20 * 60 * 1000;
+// Auf dem Gerät gespeicherte Listen: Entdecken zeigt sofort die letzte Liste und holt im Hintergrund die neue
+function diskGet(key) {
+  try { return JSON.parse(localStorage.getItem(LIST_KEY) || '{}')[key] || null; } catch { return null; }
+}
+function diskSet(key, items) {
+  try {
+    const all = JSON.parse(localStorage.getItem(LIST_KEY) || '{}');
+    all[key] = { t: Date.now(), items };
+    // nur die zuletzt benutzten 8 Listen behalten
+    const keep = Object.entries(all).sort((a, b) => b[1].t - a[1].t).slice(0, 8);
+    localStorage.setItem(LIST_KEY, JSON.stringify(Object.fromEntries(keep)));
+  } catch { /* voll oder privat, egal */ }
+}
+/** Liste schon vorab laden (beim Öffnen des GoonHubs), damit Entdecken sofort da ist */
+export function prefetchDiscover(load, cats, topic) {
+  cats.forEach((c) => {
+    const key = `${c}_${topic}`;
+    if (c === 'liked' || topic.startsWith('tag:')) return;
+    const hit = listCache.get(key);
+    if (hit && Date.now() - hit.t < LIST_TTL) return;
+    Promise.resolve(load(c, topic)).then((d) => {
+      const items = d?.items || [];
+      listCache.set(key, { t: Date.now(), items });
+      diskSet(key, items);
+      const first = items[0];
+      if (first?.poster) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = okUrl(first.poster).replace(/-poster\.jpg$/, '-mobile.jpg'); }
+    }).catch(() => {});
+  });
+}
 
 let st = null;
 export const discoverActive = () => !!st;
@@ -99,7 +136,7 @@ export function renderDiscover(feed, { cats, topic, sound = () => false, api }) 
   const s = st = {
     feed, cats, topic, sound, api, lists: null, items: [], seen: new Set(), urls: new Map(), dead: false, loading: false,
     page: Object.fromEntries(cats.map((c) => [c, 1])), more: Object.fromEntries(cats.map((c) => [c, true])),
-    blob: lsGet(BLOB_KEY) === '1', streamFails: 0, current: null, lastTap: { t: 0, id: '' },
+    mode: ['direct', 'proxy', 'blob'].includes(lsGet(MODE_KEY)) ? lsGet(MODE_KEY) : 'direct', directFails: 0, current: null, lastTap: { t: 0, id: '' },
   };
   setReferrer('no-referrer');
   preconnect();
@@ -120,13 +157,23 @@ export function renderDiscover(feed, { cats, topic, sound = () => false, api }) 
 
 async function getList(s, c) {
   const key = `${c}_${s.topic}`;
+  const cacheable = c !== 'liked' && !s.topic.startsWith('tag:');
   const hit = listCache.get(key);
-  if (hit && Date.now() - hit.t < LIST_TTL && c !== 'liked') return hit.items;
+  if (hit && Date.now() - hit.t < LIST_TTL && cacheable) return hit.items;
+  // vom Gerät: sofort zeigen, neue Liste im Hintergrund holen (fürs nächste Mal)
+  const disk = cacheable && diskGet(key);
+  if (disk?.items?.length) {
+    listCache.set(key, { t: Date.now(), items: disk.items });
+    if (Date.now() - disk.t > 30 * 60 * 1000) {
+      Promise.resolve(s.api.load(c, s.topic)).then((d) => { if (d?.items?.length) { diskSet(key, d.items); listCache.set(key, { t: Date.now(), items: d.items }); } }).catch(() => {});
+    }
+    return disk.items;
+  }
   for (let i = 0; i < 2; i++) {
     try {
       const d = await s.api.load(c, s.topic);
       const items = d?.items || [];
-      if (c !== 'liked') listCache.set(key, { t: Date.now(), items });
+      if (cacheable) { listCache.set(key, { t: Date.now(), items }); diskSet(key, items); }
       return items;
     } catch (e) {
       console.warn('Entdecken', c, e);
@@ -228,7 +275,11 @@ function activate(s, el) {
   const kids = [...s.feed.children];
   const idx = kids.indexOf(el);
   play(s, el);
-  for (let i = 1; i <= AHEAD; i++) if (kids[idx + i]) load(s, kids[idx + i]);
+  // die nächsten erst vorladen, wenn das aktuelle läuft (oder spätestens nach 2,5 Sekunden)
+  const ahead = () => { if (s.current !== el || s.dead) return; for (let i = 1; i <= AHEAD; i++) if (kids[idx + i]) load(s, kids[idx + i]); };
+  clearTimeout(s.aheadT);
+  s.aheadT = setTimeout(ahead, 2500);
+  (el._loading || Promise.resolve()).then(() => { const v = el.querySelector('video'); if (!v) return; if (!v.paused && v.readyState >= 3) ahead(); else v.addEventListener('playing', ahead, { once: true }); });
   thumbs(s, s.items.indexOf(el._it));
   kids.forEach((x, i) => { if (Math.abs(i - idx) > KEEP) unload(s, x); });
   loadReacts(s, el);
@@ -259,13 +310,15 @@ function load(s, el) {
   if (el._loading) return el._loading;
   const it = el._it;
   if (!it) return Promise.resolve();
-  const p = (s.blob ? viaBlob(s, el, it) : viaStream(s, el, it).catch(() => {
-    if (s.dead || !el.isConnected) return Promise.reject(new Error('weg'));
-    return viaBlob(s, el, it).then(() => {
-      // Streamen klappt auf diesem Gerät offenbar nicht → ab jetzt gleich herunterladen
-      if (++s.streamFails >= 2) { s.blob = true; lsSet(BLOB_KEY, '1'); }
-    });
-  })).catch((e) => {
+  const gone = () => (s.dead || !el.isConnected ? Promise.reject(new Error('weg')) : null);
+  // direkt streamen → über den Push-Dienst streamen → ganz herunterladen
+  const viaProxyStream = () => gone() || viaStream(s, el, it, viaProxy(it.sd)).then(() => {
+    if (s.mode === 'direct' && ++s.directFails >= 2) { s.mode = 'proxy'; lsSet(MODE_KEY, 'proxy'); }
+  });
+  const p = (s.mode === 'blob' ? viaBlob(s, el, it)
+    : s.mode === 'proxy' ? viaStream(s, el, it, viaProxy(it.sd)).catch(() => gone() || viaBlob(s, el, it))
+      : viaStream(s, el, it, it.sd).catch(viaProxyStream).catch(() => gone() || viaBlob(s, el, it))
+  ).catch((e) => {
     if (s.dead || !el.isConnected) return;
     console.warn('Entdecken Video', e);
     el._loading = null;
@@ -290,9 +343,9 @@ function mountVideo(el, src) {
   box.appendChild(v);
   return v;
 }
-function viaStream(s, el, it) {
+function viaStream(s, el, it, src) {
   return new Promise((resolve, reject) => {
-    const v = mountVideo(el, it.sd);
+    const v = mountVideo(el, src);
     let done = false;
     const end = (ok) => {
       if (done) return;
@@ -301,7 +354,7 @@ function viaStream(s, el, it) {
       if (ok) { el.classList.add('ready'); resolve(); } else { v.remove(); reject(new Error('Stream')); }
     };
     const onOk = () => end(true), onErr = () => end(false);
-    const t = setTimeout(() => end(v.readyState >= 2), TIMEOUT);
+    const t = setTimeout(() => end(v.readyState >= 1 || v.networkState === 2), TIMEOUT);
     v.addEventListener('loadeddata', onOk);
     v.addEventListener('error', onErr);
     if (v.readyState >= 2) end(true);
@@ -442,4 +495,11 @@ export function discoverTap(e) {
   clearTimeout(s.tapTimer);
   if (v) s.tapTimer = setTimeout(() => { if (v.paused) v.play().catch(() => {}); else v.pause(); }, 320);
   return true;
+}
+
+/** Herzen neu zeichnen (z. B. wenn die eigenen Likes nachträglich geladen wurden) */
+export function repaintDiscover() {
+  const s = st;
+  if (!s) return;
+  s.feed.querySelectorAll('.hub-post.disc').forEach((el) => { if (el._it) paint(s, el); });
 }

@@ -4,7 +4,7 @@
 import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia, sniffGif } from './media.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText } from './video.js';
 import { giphyOn, openGiphy, giphyImg } from './giphy.js';
-import { renderDiscover, stopDiscover, discoverTap, topicsFor } from './discover.js';
+import { renderDiscover, stopDiscover, discoverTap, topicsFor, prefetchDiscover, repaintDiscover } from './discover.js';
 
 let C = null; // Verbindung zur App: me(), buddies(), nameFor, avatarFor, ago, toast, store, loadFeed, addPost, deletePost, like, setAdult
 export function initHub(ctx) { C = ctx; }
@@ -166,11 +166,25 @@ const MODE_KEY = 'cg.hubMode', TOPIC_KEY = 'cg.hubTopic';
 let mode = 'buddies', postsLoaded = false;
 const topic = () => { const t = lsGet(TOPIC_KEY); return topicsFor(catFilter()).some((x) => x[0] === t) ? t : 'cumshot'; };
 const DISC_CAT = { gay: 'gay', bi: 'bi', hetero: 'hetero' };
-let discLiked = null; // Map id → GIF (gelikte Inhalte aus Entdecken)
+let discLiked = new Map(), likedP = null, likedReady = false; // gelikte Inhalte aus Entdecken (id → GIF)
+function loadLiked() {
+  if (likedP) return likedP;
+  likedP = Promise.resolve(C.discLikes()).then((m) => {
+    Object.entries(m || {}).forEach(([k, v]) => { if (!discLiked.has(k)) discLiked.set(k, v); });
+  }).catch((e) => console.warn('Gelikt', e)).finally(() => { likedReady = true; repaintDiscover(); });
+  return likedP;
+}
 async function start() {
   if (!hub) return;
   tagView = null;
-  discLiked = null;
+  discLiked = new Map(); likedP = null; likedReady = false;
+  loadLiked();
+  // Entdecken-Liste schon jetzt holen, auch wenn erst Buddys offen ist
+  {
+    const t = topic();
+    if (t !== 'liked') prefetchDiscover((c, tp) => C.loadDiscover(c, tp), catFilter().map((c) => DISC_CAT[c]).filter(Boolean)
+      .filter((c) => { const o = topicsFor([c]).some((x) => x[0] === t); return o; }), t);
+  }
   $('.hub-tops', hub).hidden = false;
   paintFilter();
   mode = lsGet(MODE_KEY) === 'discover' ? 'discover' : 'buddies';
@@ -186,12 +200,14 @@ async function showMode() {
   if (mode === 'discover') {
     io?.disconnect();
     paintTopics();
-    if (!discLiked) {
+    loadLiked();
+    const t = tagView ? `tag:${tagView}` : topic();
+    // nur „Gelikt“ muss auf die eigenen Herzen warten, alles andere startet sofort
+    if (t === 'liked' && !likedReady) {
       feed.innerHTML = '<div class="hub-load"><div class="spinner"></div></div>';
-      try { discLiked = new Map(Object.entries((await C.discLikes()) || {})); } catch (e) { console.warn('Gelikt', e); discLiked = new Map(); }
+      await likedP;
       if (!hub || mode !== 'discover') return;
     }
-    const t = tagView ? `tag:${tagView}` : topic();
     renderDiscover(feed, {
       cats: t === 'liked' ? ['liked'] : catFilter().map((c) => DISC_CAT[c]).filter(Boolean), topic: t, sound: () => soundOn,
       api: {
