@@ -275,6 +275,11 @@ service cloud.firestore {
     }
     // GIFs in Kommentaren gehören zu einem Beitrag (post): sehen dürfen sie alle, die den Beitrag sehen dürfen
     function hubPostOwner(pid) { return get(/databases/$(database)/documents/hub/$(pid)).data.uid; }
+    // Entdecken: täglich von der GitHub Action geschrieben, lesen nur angemeldete Nutzer ab 18
+    match /discover/{id} {
+      allow read: if signedIn() && adult(request.auth.uid);
+      allow write: if false;
+    }
     match /hubChunks/{cid} {
       allow read: if signedIn() && adult(request.auth.uid) && (hubPeer(resource.data.author)
         || (resource.data.get('post', null) is string && hubPeer(hubPostOwner(resource.data.post))));

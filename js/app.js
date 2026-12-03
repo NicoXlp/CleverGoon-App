@@ -599,7 +599,7 @@ function startData() {
     avatarFor: (id, px) => `<span class="dm-av" style="--s:${px}px">${avatar(id === uid ? S.me : profile(id))}</span>`,
     store: db.hubStore(uid), loadFeed: (uids) => db.loadHubFeed(uids), addPost: (p) => db.addHubPost(uid, p),
     deletePost: (p) => db.deleteHubPost(p), like: (id, on) => db.likeHubPost(uid, id, on), setAdult: () => db.setAdult(uid),
-    react: (id, emo) => db.reactHubPost(id, uid, emo), sexuality: () => S.priv?.sexuality || null, myName: () => S.me?.displayName || '@' + (S.me?.username || ''),
+    react: (id, emo) => db.reactHubPost(id, uid, emo), loadDiscover: (cat, topic) => db.loadDiscover(cat, topic), sexuality: () => S.priv?.sexuality || null, myName: () => S.me?.displayName || '@' + (S.me?.username || ''),
     watchComments: (pid, cb) => db.watchHubComments(pid, cb), addComment: (pid, c) => db.addHubComment(pid, c),
     deleteComment: (pid, cid) => db.deleteHubComment(pid, cid), likeComment: (pid, cid, on) => db.likeHubComment(pid, cid, uid, on),
     reactComment: (pid, cid, emo) => db.reactHubComment(pid, cid, uid, emo),

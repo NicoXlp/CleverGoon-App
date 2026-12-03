@@ -161,7 +161,7 @@ async function showMode() {
   if (mode === 'discover') {
     io?.disconnect();
     tp.innerHTML = topicsFor(catFilter()).map(([id, l]) => `<button type="button" data-h="topic" data-topic="${id}" class="${id === topic() ? 'on' : ''}" aria-pressed="${id === topic()}">${l}</button>`).join('');
-    renderDiscover(feed, { cats: catFilter().map((c) => DISC_CAT[c]).filter(Boolean), topic: topic(), sound: () => soundOn });
+    renderDiscover(feed, { cats: catFilter().map((c) => DISC_CAT[c]).filter(Boolean), topic: topic(), sound: () => soundOn, load: C.loadDiscover });
     return;
   }
   stopDiscover();

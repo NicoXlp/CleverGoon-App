@@ -1,0 +1,100 @@
+// GoonHub › Entdecken: täglich frische Listen von RedGIFs holen und in Firestore ablegen.
+// Der Push-Dienst bei Cloudflare wird von RedGIFs gedrosselt (429), deshalb läuft das hier als GitHub Action
+// (.github/workflows/discover.yml). Gespeichert werden nur Links, Maße und Tags, keine Videos.
+// discover/{cat}_{topic}: { items: [{ id, w, h, dur, audio, sd, poster, tags, user, at }], order, at }
+// Im öffentlichen Protokoll stehen nur Anzahlen, keine Links.
+//
+// Benötigtes Secret: FIREBASE_SERVICE_ACCOUNT
+
+import admin from 'firebase-admin';
+
+const RG = 'https://api.redgifs.com/v2';
+const UA = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', Accept: 'application/json' };
+export const TOPICS = { popular: '', cumshot: 'Cumshot', blowjob: 'Blowjob', jerkoff: 'Jerk Off', anal: 'Anal', solo: 'Solo Male', muscle: 'Muscle', suit: 'Suit|Office|Business' };
+export const GAY_ONLY = ['muscle', 'suit'];
+export const CATS = {
+  gay: { tag: 'Gay', popular: 'Gay', keep: (s) => s.includes('gay') },
+  bi: { tag: 'Bisexual', popular: 'Bisexual', keep: (s) => s.includes('bisexual') },
+  hetero: { tag: '', popular: 'Straight', keep: (s) => s.includes('straight') && !s.includes('gay') },
+};
+const MAX_ITEMS = 120;
+const okUrl = (u) => (typeof u === 'string' && /^https:\/\/media\.redgifs\.com\//.test(u) ? u : null);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** RedGIFs-Zugang mit Neuversuchen (401 = neuer Schlüssel, 429 = warten) */
+export function client(fetchImpl = fetch, { pause = 1200 } = {}) {
+  let token = null;
+  const stats = { calls: 0, retries: 0 };
+  return {
+    stats,
+    async search(tags, order, page) {
+      for (let i = 0; i < 6; i++) {
+        if (!token) {
+          const t = await fetchImpl(`${RG}/auth/temporary`, { headers: UA });
+          token = (await t.json().catch(() => ({}))).token || null;
+          if (!token) { stats.retries++; await sleep(pause * 4); continue; }
+        }
+        await sleep(pause);
+        stats.calls++;
+        const r = await fetchImpl(`${RG}/gifs/search?tags=${encodeURIComponent(tags)}&order=${order}&count=40&page=${page}`, { headers: { ...UA, Authorization: `Bearer ${token}` } });
+        if (r.status === 401) { token = null; stats.retries++; continue; }
+        if (r.status === 429) { stats.retries++; await sleep(pause * 10 * (i + 1)); continue; }
+        if (!r.ok) return null;
+        return await r.json();
+      }
+      return null;
+    },
+  };
+}
+
+/** Liste für eine Kategorie und ein Thema */
+export async function collect(rg, cat, topic) {
+  const c = CATS[cat];
+  const variants = topic === 'popular' ? [c.popular] : TOPICS[topic].split('|').map((t) => [c.tag, t].filter(Boolean).join(','));
+  const run = async (order, pages) => {
+    const seen = new Set(), items = [];
+    for (let page = 1; page <= pages && items.length < MAX_ITEMS; page++) {
+      let any = false;
+      for (const tags of variants) {
+        const b = await rg.search(tags, order, page);
+        for (const g of b?.gifs || []) {
+          any = true;
+          if (g.type !== 1 || seen.has(g.id) || !c.keep(g.sexuality || []) || !okUrl(g.urls?.sd)) continue;
+          seen.add(g.id);
+          items.push({
+            id: String(g.id), w: g.width || 9, h: g.height || 16, dur: g.duration || 0, audio: !!g.hasAudio,
+            sd: okUrl(g.urls.sd), poster: okUrl(g.urls.poster) || okUrl(g.urls.thumbnail), tags: (g.tags || []).slice(0, 5).map(String),
+            user: String(g.userName || ''), at: Number(g.createDate) || 0,
+          });
+        }
+      }
+      if (!any) break;
+    }
+    return items.slice(0, MAX_ITEMS);
+  };
+  let order = 'top7';
+  let items = await run(order, 3);
+  if (items.length < 12) { const wider = await run('top28', 3); if (wider.length > items.length) { items = wider; order = 'top28'; } }
+  return { items, order };
+}
+
+// Direkt aufgerufen (nicht beim Import in Tests)
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const { FIREBASE_SERVICE_ACCOUNT } = process.env;
+  if (!FIREBASE_SERVICE_ACCOUNT) { console.log('Secret FIREBASE_SERVICE_ACCOUNT fehlt, nichts zu tun.'); process.exit(0); }
+  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(FIREBASE_SERVICE_ACCOUNT)) });
+  const db = admin.firestore();
+  const rg = client();
+  let failed = 0;
+  for (const cat of Object.keys(CATS)) {
+    for (const topic of Object.keys(TOPICS)) {
+      if (GAY_ONLY.includes(topic) && cat !== 'gay') continue;
+      const { items, order } = await collect(rg, cat, topic);
+      if (!items.length) { failed++; console.log(`${cat}/${topic}: keine Treffer (alte Liste bleibt)`); continue; }
+      await db.doc(`discover/${cat}_${topic}`).set({ items, order, at: Date.now() });
+      console.log(`${cat}/${topic}: ${items.length} GIFs (${order})`);
+    }
+  }
+  console.log(`Fertig. Anfragen ${rg.stats.calls}, Neuversuche ${rg.stats.retries}, leer ${failed}`);
+  process.exit(0);
+}

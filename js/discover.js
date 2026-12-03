@@ -1,7 +1,8 @@
 // GoonHub › Entdecken: Erwachsenen-GIFs von RedGIFs, nach Kategorie (Gay, Bi, Hetero) und Thema.
-// Die Liste kommt über den Push-Dienst (/discover), Videos und Vorschaubilder lädt das Handy selbst –
+// Die Listen holt zweimal täglich eine GitHub Action (scripts/discover-sync.mjs) und legt sie in Firestore ab
+// (die besten GIFs der letzten 7 Tage, ältere fallen dabei heraus). Videos und Vorschaubilder lädt das Handy selbst,
 // ohne Referer, sonst blockiert RedGIFs sie. Bereits gesehene Videos werden wieder freigegeben (Speicher).
-import { PUSH_WORKER_URL } from './config.js';
+const PAGE = 15;
 
 export const TOPICS = [
   ['cumshot', '💦 Cumshot'], ['popular', '🔥 Beliebt'], ['muscle', '💪 Muscle', 'gay'], ['suit', '👔 Anzüge', 'gay'],
@@ -34,12 +35,12 @@ export function stopDiscover() {
 }
 
 /** Feed füllen. cats = ['gay', 'bi', 'hetero'], topic = TOPICS-id, sound() = Ton an? */
-export function renderDiscover(feed, { cats, topic, sound = () => false }) {
+export function renderDiscover(feed, { cats, topic, sound = () => false, load }) {
   stopDiscover();
   const only = TOPICS.find((t) => t[0] === topic)?.[2];
   if (only) cats = cats.filter((c) => c === only); // Gay-Themen nur bei Gay abfragen
   const s = st = {
-    feed, cats, topic, sound, items: [], seen: new Set(), urls: new Map(), dead: false, loading: false,
+    feed, cats, topic, sound, load, lists: null, items: [], seen: new Set(), urls: new Map(), dead: false, loading: false,
     page: Object.fromEntries(cats.map((c) => [c, 1])), more: Object.fromEntries(cats.map((c) => [c, true])),
     order: {}, // je Kategorie: top7 (letzte 7 Tage) oder top28 (bei seltenen Themen), vom Push-Dienst festgelegt
   };
@@ -57,17 +58,22 @@ async function loadMore(s) {
   const cs = s.cats.filter((c) => s.more[c]);
   if (!cs.length) return;
   s.loading = true;
-  const lists = await Promise.all(cs.map(async (c) => {
-    try {
-      const r = await fetch(`${PUSH_WORKER_URL}/discover?cat=${c}&topic=${encodeURIComponent(s.topic)}&page=${s.page[c]}${s.order[c] ? `&order=${s.order[c]}` : ''}`);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const j = await r.json();
-      if (j.order) s.order[c] = j.order;
-      s.page[c]++;
-      s.more[c] = !!j.more && (j.items || []).length > 0;
-      return j.items || [];
-    } catch (e) { console.warn('Entdecken', c, e); s.more[c] = false; return null; }
-  }));
+  // ganze Listen einmal laden (je Kategorie ein Eintrag in der Datenbank), dann in Häppchen zeigen
+  if (!s.lists) {
+    s.lists = {};
+    await Promise.all(s.cats.map(async (c) => {
+      try { const d = await s.load(c, s.topic); s.lists[c] = d?.items || []; } catch (e) { console.warn('Entdecken', c, e); s.lists[c] = null; }
+    }));
+    if (s.dead) return;
+  }
+  const lists = cs.map((c) => {
+    const all = s.lists[c];
+    if (!all) { s.more[c] = false; return null; }
+    const from = (s.page[c] - 1) * PAGE;
+    s.page[c]++;
+    s.more[c] = from + PAGE < all.length;
+    return all.slice(from, from + PAGE);
+  });
   if (s.dead) return;
   // Kategorien abwechselnd mischen, doppelte weglassen
   const add = [];

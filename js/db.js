@@ -796,3 +796,10 @@ export async function loadMyRange(uid, from, to) {
   const [g, h] = await Promise.all([q(goonsCol(uid)), q(hornyCol(uid)).catch(() => ({ docs: [] }))]);
   return { goons: g.docs.map((d) => ({ id: d.id, ...d.data() })), horny: h.docs.map((d) => ({ id: d.id, ...d.data() })) };
 }
+
+// ─── GoonHub › Entdecken: täglich aktualisierte Listen (GitHub Action) ─────
+export async function loadDiscover(cat, topic) {
+  await ready;
+  const s = await fs.getDoc(fs.doc(db, 'discover', `${cat}_${topic}`));
+  return s.exists() ? s.data() : null;
+}
