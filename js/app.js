@@ -543,6 +543,19 @@ function hideSplash(now = false) {
   const min = matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 2250; // ab Seitenstart gezählt
   setTimeout(() => {
     document.documentElement.classList.remove('splashing'); // App darunter zeichnen, dann ausblenden
+    // Knopf der Animation genau auf den Goon-Knopf der Startseite schieben, dann nahtlos übergeben
+    const go = document.getElementById('goonBtn'), btn = el.querySelector('.sp-btn'), stage = el.querySelector('.sp-stage');
+    const a = go?.getBoundingClientRect(), b = btn?.getBoundingClientRect();
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduce && stage && a && b && a.width > 0 && b.width > 0 && a.bottom > 0 && a.top < innerHeight) {
+      const dx = a.left + a.width / 2 - (b.left + b.width / 2), dy = a.top + a.height / 2 - (b.top + b.height / 2);
+      el.classList.add('handoff');
+      requestAnimationFrame(() => { stage.style.transform = `translate(${dx}px, ${dy}px) scale(${a.width / b.width})`; });
+      setTimeout(() => el.classList.add('out'), 470);
+      setTimeout(() => el.remove(), 760);
+      return;
+    }
+    el.classList.add('zoom');
     requestAnimationFrame(() => el.classList.add('out'));
     setTimeout(() => el.remove(), 520);
   }, now ? 0 : Math.max(0, min - performance.now()));

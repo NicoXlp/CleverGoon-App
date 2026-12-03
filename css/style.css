@@ -998,10 +998,16 @@ html.splashing #app, html.splashing .dock, html.splashing .backdrop, html.splash
 .sp-b3 { width: 40vmax; height: 40vmax; top: 35%; left: 55%; background: radial-gradient(closest-side, var(--blob-3, #7fd6c2), transparent); opacity: .7; }
 @keyframes spBlob { from { opacity: 0; transform: scale(.85); } }
 
-.sp-stage { position: relative; width: 168px; height: 168px; }
+.sp-stage { position: relative; width: 168px; height: 168px; transition: transform .5s cubic-bezier(.3, .8, .25, 1); will-change: transform; }
 .sp-stage > * { position: absolute; }
 /* 1) Glasscheibe schwebt herein */
-.sp-zoom { inset: 0; z-index: 2; animation: spZoomOut .5s cubic-bezier(.6, 0, .9, .5) 1.95s forwards; will-change: transform, opacity; }
+.sp-zoom { inset: 0; z-index: 2; will-change: transform, opacity; }
+/* Ende: der Knopf fliegt genau auf den Goon-Knopf der Startseite und geht in ihn über (kein zweiter Kreis darüber) */
+.splash.handoff { background-color: transparent; transition: background-color .45s ease, opacity .22s ease; }
+.splash.handoff .sp-blob { opacity: 0; transition: opacity .4s ease; }
+.splash.handoff .sp-wave, .splash.handoff .sp-glow { animation: none; opacity: 0; }
+/* Notlösung, wenn die Startseite nicht offen ist: wie bisher in die App zoomen */
+.splash.zoom .sp-zoom { animation: spZoomOut .45s cubic-bezier(.6, 0, .9, .5) forwards; }
 @keyframes spZoomOut { to { transform: scale(7); opacity: 0; } }
 .sp-btn {
   position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center;
