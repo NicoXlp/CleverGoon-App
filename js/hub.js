@@ -4,6 +4,7 @@
 import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia, sniffGif } from './media.js';
 import { prepareVideo, unlockVideoAudio, videoErrorText } from './video.js';
 import { giphyOn, openGiphy, giphyImg } from './giphy.js';
+import { watchLenses } from './hublens.js';
 import { renderDiscover, stopDiscover, discoverTap, topicsFor, prefetchDiscover, repaintDiscover } from './discover.js';
 
 let C = null; // Verbindung zur App: me(), buddies(), nameFor, avatarFor, ago, toast, store, loadFeed, addPost, deletePost, like, setAdult
@@ -81,6 +82,9 @@ export function openHub() {
   document.documentElement.classList.add('hub-lock');
   requestAnimationFrame(() => hub?.classList.add('open'));
   hub.addEventListener('click', onClick);
+  // Glas-Linsen in Reitern, Kategorien und Posten-Auswahl: gleiten und lassen sich ziehen
+  hub._unlens = watchLenses(hub);
+  hub.addEventListener('hublensmove', onLensMove);
   hub.addEventListener('dblclick', (e) => e.preventDefault());
   // Freie Sicht: nach ein paar Sekunden blendet sich alles aus, Antippen holt es zurück
   hub.addEventListener('pointerdown', () => { if (hub?.classList.contains('idle')) wokeTap = true; poke(); }, true);
@@ -96,6 +100,7 @@ export function closeHub() {
   if (!hub) return;
   $$('[data-c="close"]', hub).forEach((x) => x.click());
   const el = hub; hub = null;
+  el._unlens?.();
   clearTimeout(idleT);
   io?.disconnect(); io = null;
   stopDiscover();
@@ -361,6 +366,16 @@ function load(el) {
     $('.hub-media', el).innerHTML = '<p class="hub-gone">Dieser Beitrag ist nicht mehr verfügbar 😕</p>';
   });
   return el._loading;
+}
+
+/** Kategorie-Linse auf eine andere Kategorie gezogen: Auswahl dorthin verschieben */
+function onLensMove(e) {
+  const { from, to } = e.detail || {};
+  if (!from?.dataset.cat || !to?.dataset.cat) return;
+  const next = [...catFilter().filter((x) => x !== from.dataset.cat), to.dataset.cat];
+  lsSet(CAT_KEY, JSON.stringify(CATS.map((c) => c.id).filter((x) => next.includes(x))));
+  paintFilter();
+  if (isDisc()) showMode(); else { renderFeed(); $('.hub-feed', hub).scrollTop = 0; }
 }
 
 /* ── Antippen ── */

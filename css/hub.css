@@ -319,3 +319,25 @@ html.hub-lock, html.hub-lock body { overflow: hidden; }
 .disc-tag { font-weight: 700; color: #ffd1da; }
 .disc-user:active, .disc-tag:active { opacity: .6; }
 .hub.idle .hub-post.disc .hub-who, .hub.idle .hub-post.disc .hub-hts { pointer-events: none; }
+/* Glas-Linse in Reitern, Kategorien und Posten-Auswahl: gleitet und lässt sich ziehen (wie die Navigationsleiste) */
+.hub-tabs, .hub-filter, .hub-seg { position: relative; touch-action: none; -webkit-user-select: none; user-select: none; }
+.hub-tabs > button, .hub-filter > button, .hub-seg > button { position: relative; z-index: 1; transition: color .2s, transform .25s var(--spring, ease); }
+.has-lens > button.on, .hub-tops .has-lens > button.on { background: none; box-shadow: none; }
+.hub-filter > button.lens-lifted { background: none !important; box-shadow: none !important; }
+.hub-lens { position: absolute; z-index: 0; top: 0; left: 0; pointer-events: none; will-change: transform;
+  transition: transform .5s cubic-bezier(.22, 1.16, .42, 1), width .35s cubic-bezier(.22, 1.16, .42, 1), opacity .2s; }
+.hub-lens.no-anim, .lens-drag > .hub-lens { transition: none; }
+.hub-lens-glass { position: absolute; inset: 0; border-radius: 999px; background: var(--hub-on, rgba(255, 255, 255, .3));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3), inset 0 1px 0 rgba(255, 255, 255, .35);
+  transition: transform .42s cubic-bezier(.22, 1.16, .42, 1), background .25s, box-shadow .25s; }
+.hub-seg > .hub-lens .hub-lens-glass { border-radius: 10px; background: #ff3b5c; box-shadow: none; }
+.lens-pressed:not(.lens-drag) > .hub-lens .hub-lens-glass { transform: scale(.95); }
+/* Beim Ziehen hebt die Linse ab, wird größer und durchsichtiger */
+.lens-drag > .hub-lens .hub-lens-glass {
+  transform: scale(1.12, 1.18);
+  background: rgba(255, 255, 255, .16);
+  -webkit-backdrop-filter: blur(1.5px) saturate(160%) brightness(1.1);
+  backdrop-filter: blur(1.5px) saturate(160%) brightness(1.1);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, .95), inset 0 -2px 3px rgba(255, 255, 255, .35), inset 0 0 16px rgba(255, 255, 255, .35), 0 8px 24px rgba(0, 0, 0, .25);
+}
+.lens-drag > button.lens-hover { color: #fff; transform: scale(1.06); }
