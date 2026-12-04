@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-title" content="CleverGoon">
   <link rel="manifest" href="manifest.webmanifest">
   <!-- Sofort in der Hintergrundfarbe der App, noch bevor die Styles geladen sind (kein schwarzes oder weißes Aufblitzen) -->
-  <style>html,body{background:#eef5f6}@media (prefers-color-scheme:dark){html:not([data-theme=light]),html:not([data-theme=light]) body{background:#060b0e}}html[data-theme=dark],html[data-theme=dark] body{background:#060b0e}</style>
+  <style>:where(body){background:#eef5f6}@media (prefers-color-scheme:dark){:where(html:not([data-theme=light]) body){background:#060b0e}}:where(html[data-theme=dark] body){background:#060b0e}</style>
   <script>
     // Handys (iPhone, Android-Handys) erkennen: Navigationsleiste bleibt unten.
     // Android-Tablets schicken kein „Mobile“ mit und bekommen die Leiste rechts.
@@ -155,6 +155,6 @@
     <div class="sheet-backdrop"></div>
     <div class="sheet" id="dialog" role="dialog" aria-modal="true"></div>
   </div>
-  <script type="module" src="js/app.js?v=136"></script>
+  <script type="module" src="js/app.js?v=137"></script>
 </body>
 </html>
