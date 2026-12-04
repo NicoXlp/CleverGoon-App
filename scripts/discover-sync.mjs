@@ -14,7 +14,7 @@ export const TOPICS = {
   popular: '', newest: '', cumshot: 'Cumshot', blowjob: 'Blowjob', jerkoff: 'Jerk Off', anal: 'Anal', solo: 'Solo Male', muscle: 'Muscle', suit: 'Suit|Office|Business',
   hairychest: 'Hairy Chest', hairy: 'Hairy', shredded: 'Ripped|Abs|Fitness', bigdick: 'Big Dick', sixpack: 'Abs',
   gangbang: 'Gangbang|Gang Bang', bukkake: 'Bukkake', facecum: 'Facial|Cum On Face', cum: 'Cum', mencum: 'Cumming|Male Orgasm',
-  german: 'German', germanmuscle: 'German,Muscles|German,Muscle|German,Abs|German',
+  german: 'German',
   incar: 'Car|Car Sex|Backseat', carsolo: 'Car,Solo Male|Car,Solo|Car,Jerk Off|Car,Masturbation|Car',driving: 'Driving|Jerking While Driving',
   american: 'American|USA|American Guy|American Men',
   canadian: 'Canadian|Canada',
@@ -22,13 +22,11 @@ export const TOPICS = {
 };
 // Themen nur für bestimmte Kategorien (Rest für alle)
 // Seltene Themen: ohne Kategorie-Tag suchen (der Kategorie-Filter sortiert trotzdem streng aus) und nur Treffer mit passenden Tags behalten
-export const RAW = { germanmuscle: true, carsolo: true, circlejerk: true, american: true };
-const MUSCLE_RE = /muscle|muscular|bodybuild|hunk|ripped|abs|six ?pack|beefy|jacked|buff|gym|fitness/i;
+export const RAW = { carsolo: true, circlejerk: true, american: true };
 const has = (g, re) => (g.tags || []).some((t) => re.test(t));
 export const MATCH = {
   circlejerk: (g) => has(g, /circle ?jerk|group ?jerk|jerking together|mutual (masturbation|jerk)/i),
   american: (g) => has(g, /american|usa|\bus\b/i),
-  germanmuscle: (g) => has(g, MUSCLE_RE) && has(g, /german/i),
   carsolo: (g) => has(g, /\bcar\b|in car|backseat|vehicle/i) && has(g, /solo|jerk|masturbat|stroking|wank/i) && !has(g, /couple|threesome|group|blowjob|fuck/i),
 };
 // Alle Kategorien haben dieselben Themen (bleibt für Ausnahmen, z. B. { muscle: ['gay'] })
