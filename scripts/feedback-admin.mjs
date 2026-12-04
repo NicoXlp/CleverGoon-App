@@ -28,8 +28,8 @@ if (MODE === 'export') {
   const ek = publicEncrypt({ key: pem, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, key);
   const enc = JSON.stringify({ key: ek.toString('base64'), iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), data: data.toString('base64') });
   writeFileSync('feedback.enc.json', enc);
-  // Zusätzlich als Anmerkungen (nur verschlüsselt, in Stücken), abrufbar über die GitHub-Schnittstelle
-  const b64 = Buffer.from(enc).toString('base64'), size = 50000, n = Math.ceil(b64.length / size);
+  // Zusätzlich als Anmerkungen (nur verschlüsselt, in kleinen Stücken, GitHub kürzt lange Anmerkungen), abrufbar über die GitHub-Schnittstelle
+  const b64 = Buffer.from(enc).toString('base64'), size = 2500, n = Math.ceil(b64.length / size);
   for (let i = 0; i < n; i++) console.log(`::notice title=fbexport ${i + 1}/${n}::${b64.slice(i * size, (i + 1) * size)}`);
   console.log(`${items.length} offene Meldung(en) verschlüsselt exportiert.`);
 } else if (MODE === 'gifcheck') {
