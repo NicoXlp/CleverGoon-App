@@ -23,23 +23,29 @@ jobs:
       matrix:
         include:
           - cat: gay
-            topics: popular,cumshot,blowjob,jerkoff,anal,solo,muscle,suit,hairychest,german,germanmuscle
+            topics: popular,cumshot,blowjob,jerkoff,anal,solo,muscle,suit,hairychest
           - cat: gay
-            topics: hairy,shredded,bigdick,sixpack,gangbang,bukkake,facecum,cum,mencum
+            topics: hairy,shredded,bigdick,sixpack,gangbang,bukkake,facecum,cum
           - cat: gay
-            topics: sauna,gym,outdoor,mutualjerk,uniform,incar,driving,carsolo
+            topics: mencum,german,germanmuscle,incar,carsolo,driving,american,americanmuscle
           - cat: gay
-            topics: police,fireman,newest
-          - cat: gay
-            topics: americanmuscle,americancum,canadianmuscle,canadiancum
+            topics: canadian,canadianmuscle,sauna,gym,outdoor,mutualjerk,circlejerk,newest
           - cat: bi
-            topics: popular,cumshot,blowjob,jerkoff,anal,solo,hairychest,hairy,incar,driving,newest
+            topics: popular,cumshot,blowjob,jerkoff,anal,solo,muscle,suit,hairychest
           - cat: bi
-            topics: gangbang,bukkake,facecum,cum,uniform,german,americancum,canadiancum,carsolo
+            topics: hairy,shredded,bigdick,sixpack,gangbang,bukkake,facecum,cum
+          - cat: bi
+            topics: mencum,german,germanmuscle,incar,carsolo,driving,american,americanmuscle
+          - cat: bi
+            topics: canadian,canadianmuscle,sauna,gym,outdoor,mutualjerk,circlejerk,newest
           - cat: hetero
-            topics: popular,cumshot,blowjob,jerkoff,anal,solo,gangbang,bukkake,facecum,cum,uniform,incar,carsolo,driving,german,americancum,canadiancum
+            topics: popular,cumshot,blowjob,jerkoff,anal,solo,muscle,suit,hairychest
           - cat: hetero
-            topics: heteromensolo,heterocarsolo,newest
+            topics: hairy,shredded,bigdick,sixpack,gangbang,bukkake,facecum,cum
+          - cat: hetero
+            topics: mencum,german,germanmuscle,incar,carsolo,driving,american,americanmuscle
+          - cat: hetero
+            topics: canadian,canadianmuscle,sauna,gym,outdoor,mutualjerk,circlejerk,newest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

@@ -21,16 +21,16 @@ const EMOS = ['🍆', '💦', '🍑', '👅', '🥵', '😈', '🤤', '🔥'];
 
 // [id, Beschriftung, nur für diese Kategorien]
 export const TOPICS = [
-  ['cumshot', '💦 Cumshot'], ['popular', '🔥 Beliebt'], ['muscle', '💪 Muscle', ['gay']], ['suit', '👔 Anzüge', ['gay']],
-  ['shredded', '⚡ Shredded', ['gay']], ['sixpack', '🍫 Sixpack', ['gay']], ['bigdick', '🍆 Big Dick', ['gay']],
-  ['hairychest', '🐻 Hairy Chest', ['gay', 'bi']], ['hairy', '🧔 Hairy', ['gay', 'bi']],
+  ['cumshot', '💦 Cumshot'], ['popular', '🔥 Beliebt'], ['muscle', '💪 Muscle'], ['suit', '👔 Anzüge'],
+  ['shredded', '⚡ Shredded'], ['sixpack', '🍫 Sixpack'], ['bigdick', '🍆 Big Dick'],
+  ['hairychest', '🐻 Hairy Chest'], ['hairy', '🧔 Hairy'],
   ['blowjob', '👄 Blowjob'], ['jerkoff', '✊ Wichsen'], ['anal', '🍑 Anal'], ['solo', '🙋 Solo'],
-  ['gangbang', '👥 Gang Bang'], ['bukkake', '🌊 Bukkake'], ['facecum', '😮 Facecum'], ['cum', '💧 Cum'], ['mencum', '👨 Men Cum', ['gay']], ['uniform', '🎖️ Uniform'], ['incar', '🚗 Im Auto'], ['carsolo', '🚙 Im Auto Solo'], ['driving', '🛣️ Beim Fahren'], ['police', '👮 Police', ['gay']], ['fireman', '🚒 Feuerwehrmann', ['gay']],
-  ['heteromensolo', '🙋‍♂️ Hetero Men Solo', ['hetero']], ['heterocarsolo', '🚘 Hetero Men im Auto Solo', ['hetero']],
-  ['german', '🇩🇪 German'], ['germanmuscle', '🇩🇪 German Muscle', ['gay']],
-  ['americanmuscle', '🇺🇸 American Muscle', ['gay']], ['americancum', '🇺🇸 American Cum'],
-  ['canadianmuscle', '🇨🇦 Canadian Muscle', ['gay']], ['canadiancum', '🇨🇦 Canadian Cum'],
-  ['sauna', '🧖 Sauna', ['gay']], ['gym', '🏋️ Gym', ['gay']], ['outdoor', '🌳 Outdoor', ['gay']], ['mutualjerk', '🤝 Gemeinsames Wichsen', ['gay']],
+  ['gangbang', '👥 Gang Bang'], ['bukkake', '🌊 Bukkake'], ['facecum', '😮 Facecum'], ['cum', '💧 Cum'], ['mencum', '👨 Men Cum'],
+  ['incar', '🚗 Im Auto'], ['carsolo', '🚙 Im Auto Solo'], ['driving', '🛣️ Beim Fahren'],
+  ['german', '🇩🇪 German'], ['germanmuscle', '🇩🇪 German Muscle'],
+  ['american', '🇺🇸 American'], ['americanmuscle', '🇺🇸 American Muscle'],
+  ['canadian', '🇨🇦 Canadian'], ['canadianmuscle', '🇨🇦 Canadian Muscle'],
+  ['sauna', '🧖 Sauna'], ['gym', '🏋️ Gym'], ['outdoor', '🌳 Outdoor'], ['mutualjerk', '🤝 Gemeinsames Wichsen'], ['circlejerk', '⭕ Circle Jerk'],
 ];
 // KI-erstellte GIFs nie zeigen (die Listen sind schon gefiltert, das hier fängt ältere Listen und „Gefällt mir“ ab)
 const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|ai ?(art|porn|girls?|boys?|guys?|men|model|hunks?|muscle|gay|nsfw|video|animation|creat\w*)|(^|[^a-z])(aiart|aiporn|aigenerated|aigen|aigay|nsfwai|unstable ?diffusion|sdxl|comfyui|dall-?e|novelai|faceswap|face ?swap|synthetic|hentai|anime|cartoons?|animated|animation|3d|cgi|rendered|render|sfm|blender|rule ?34|koikatsu|daz ?3d|virt-?a-?mate|vam|honey ?select|digital ?art|fake)([^a-z]|$)/i;
@@ -48,14 +48,13 @@ export const TOPIC_TAGS = {
   muscle: /muscle|muscular|bodybuild|hunk|jacked|beefy/i, shredded: /ripped|shredded|abs|fitness|\bfit\b/i, sixpack: /abs|six ?pack/i,
   suit: /suit|office|business/i, bigdick: /(big|huge|thick) ?(dick|cock)|hung|bbc/i, hairychest: /hairy ?chest/i, hairy: /hairy|bear/i,
   blowjob: /blow ?job|suck|oral|deepthroat/i, jerkoff: /jerk|stroking|masturbat|wank/i, anal: /anal|bareback|fuck/i, solo: /solo/i,
-  gangbang: /gang ?bang|group|orgy/i, uniform: /uniform|military|police|cop|army|soldier/i, police: /police|cop\b/i, fireman: /fire ?(fighter|man)/i,
-  german: /german/i, germanmuscle: /german/i, americanmuscle: /american|usa/i, americancum: /american|usa/i,
-  canadianmuscle: /canad/i, canadiancum: /canad/i, sauna: /sauna|steam/i, gym: /gym|locker/i,
+  gangbang: /gang ?bang|group|orgy/i,
+  german: /german/i, germanmuscle: /german/i, american: /american|usa/i, americanmuscle: /american|usa/i,
+  canadian: /canad/i, canadianmuscle: /canad/i, sauna: /sauna|steam/i, gym: /gym|locker/i,
   incar: /\bcar\b|in car|car sex|backseat|vehicle/i, carsolo: /\bcar\b|in car|backseat|vehicle/i, driving: /driving|driver/i,
-  heteromensolo: /solo|jerk|masturbat|stroking/i, heterocarsolo: /\bcar\b|in car|backseat|vehicle/i,
-  outdoor: /outdoor|outside|nature|public|forest|beach/i, mutualjerk: /mutual|circle ?jerk|jerking together/i,
+  outdoor: /outdoor|outside|nature|public|forest|beach/i, mutualjerk: /mutual|circle ?jerk|jerking together/i, circlejerk: /circle ?jerk/i,
 };
-/** Themen, die zu den gewählten Kategorien passen (Muscle und Anzüge nur bei Gay). „Gefällt mir“ ist ein eigener Reiter. */
+/** Themen für die gewählten Kategorien (alle Kategorien haben dieselben). „Gefällt mir“ ist ein eigener Reiter. */
 export const topicsFor = (cats) => TOPICS.filter((t) => !t[2] || t[2].some((c) => cats.includes(c)));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const okUrl = (u) => (typeof u === 'string' && /^https:\/\/media\.redgifs\.com\//.test(u) ? u : '');

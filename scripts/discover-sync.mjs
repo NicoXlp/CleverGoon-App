@@ -16,27 +16,23 @@ export const TOPICS = {
   gangbang: 'Gangbang|Gang Bang', bukkake: 'Bukkake', facecum: 'Facial|Cum On Face', cum: 'Cum', mencum: 'Cumming|Male Orgasm',
   german: 'German', germanmuscle: 'German,Muscles|German,Muscle|German,Abs|German',
   incar: 'Car|Car Sex|Backseat', carsolo: 'Car,Solo Male|Car,Solo|Car,Jerk Off|Car,Masturbation|Car',driving: 'Driving|Jerking While Driving',
-  uniform: 'Uniform|Military|Police', police: 'Police|Cop|Policeman', fireman: 'Gay,Firefighter|Gay,Fireman|Firefighter|Fireman',
-  americanmuscle: 'American,Muscles|American,Muscle|American,Abs|American', americancum: 'American,Cum|American,Cumshot|American',
-  canadianmuscle: 'Canadian,Muscles|Canadian,Muscle|Canadian,Abs|Canadian', canadiancum: 'Canadian,Cum|Canadian,Cumshot|Canadian',
-  heteromensolo: 'Straight Guy|Str8|Straight Male|Straight Men|Straight,Solo Male|Straight,Jerk Off|Solo Male',
-  heterocarsolo: 'Straight Guy,Car|Str8,Car|Straight,Car|Solo Male,Car|Car,Jerk Off|Car',
-  sauna: 'Sauna|Steam Room', gym: 'Gym|Locker Room', outdoor: 'Outdoor|Outside|Nature', mutualjerk: 'Mutual Masturbation|Circle Jerk|Jerking Together',
+  american: 'American|USA', americanmuscle: 'American,Muscles|American,Muscle|American,Abs|American',
+  canadian: 'Canadian|Canada', canadianmuscle: 'Canadian,Muscles|Canadian,Muscle|Canadian,Abs|Canadian',
+  sauna: 'Sauna|Steam Room', gym: 'Gym|Locker Room', outdoor: 'Outdoor|Outside|Nature', mutualjerk: 'Mutual Masturbation|Circle Jerk|Jerking Together', circlejerk: 'Circle Jerk|Circlejerk',
 };
 // Themen nur für bestimmte Kategorien (Rest für alle)
 // Seltene Themen: ohne Kategorie-Tag suchen (der Kategorie-Filter sortiert trotzdem streng aus) und nur Treffer mit passenden Tags behalten
-export const RAW = { germanmuscle: true, americanmuscle: true, americancum: true, canadianmuscle: true, canadiancum: true, fireman: true, carsolo: true, heteromensolo: true, heterocarsolo: true };
+export const RAW = { germanmuscle: true, americanmuscle: true, canadianmuscle: true, carsolo: true };
 const MUSCLE_RE = /muscle|muscular|bodybuild|hunk|ripped|abs|six ?pack|beefy|jacked|buff|gym|fitness/i;
 const has = (g, re) => (g.tags || []).some((t) => re.test(t));
 export const MATCH = {
   germanmuscle: (g) => has(g, MUSCLE_RE) && has(g, /german/i),
   americanmuscle: (g) => has(g, MUSCLE_RE) && has(g, /american|usa/i),
-  americancum: (g) => has(g, /cum|jizz|load|orgasm/i) && has(g, /american|usa/i),
   carsolo: (g) => has(g, /\bcar\b|in car|backseat|vehicle/i) && has(g, /solo|jerk|masturbat|stroking|wank/i) && !has(g, /couple|threesome|group|blowjob|fuck/i),
   canadianmuscle: (g) => has(g, MUSCLE_RE) && has(g, /canad/i),
-  canadiancum: (g) => has(g, /cum|jizz|load|orgasm/i) && has(g, /canad/i),
 };
-export const ONLY = { muscle: ['gay'], suit: ['gay'], shredded: ['gay'], bigdick: ['gay'], sixpack: ['gay'], mencum: ['gay'], germanmuscle: ['gay'], sauna: ['gay'], gym: ['gay'], outdoor: ['gay'], mutualjerk: ['gay'], americanmuscle: ['gay'], canadianmuscle: ['gay'], police: ['gay'], fireman: ['gay'], heteromensolo: ['hetero'], heterocarsolo: ['hetero'], hairychest: ['gay', 'bi'], hairy: ['gay', 'bi'] };
+// Alle Kategorien haben dieselben Themen (bleibt für Ausnahmen, z. B. { muscle: ['gay'] })
+export const ONLY = {};
 /** KI-erstellte GIFs erkennen (Tags, Nischen oder Beschreibung), die werden nie gezeigt */
 export const AI_RE = /(^|[^a-z])(ai|a\.i\.)([^a-z]|$)|ai[ -]?generated|artificial intelligence|stable ?diffusion|midjourney|deepfake|\bgenerated\b|ai ?(art|porn|girls?|boys?|guys?|men|model|hunks?|muscle|gay|nsfw|video|animation|creat\w*)|(^|[^a-z])(aiart|aiporn|aigenerated|aigen|aigay|nsfwai|unstable ?diffusion|sdxl|comfyui|dall-?e|novelai|faceswap|face ?swap|synthetic|hentai|anime|cartoons?|animated|animation|3d|cgi|rendered|render|sfm|blender|rule ?34|koikatsu|daz ?3d|virt-?a-?mate|vam|honey ?select|digital ?art|fake)([^a-z]|$)|\bkünstliche intelligenz\b/i;
 // Ausgeblendet, wenn es ausdrücklich in den Hashtags steht: Transgender, Furry, Femboy, Asia
@@ -50,14 +46,8 @@ export const FEMALE_RE = /(^|[^a-z])(pussy|tits|titties|boobs?|girls?|girlfriend
 const maleOnly = (t) => String(t).replace(/boy[ -]?pussy|man[ -]?tits|moobs/gi, '');
 export const hasFemale = (g) => [...(g?.tags || []), ...(g?.niches || []), g?.description || ''].some((t) => FEMALE_RE.test(maleOnly(t)))
   || /female/i.test(String(g?.contentType || ''));
-// Hetero-Männer solo: keine Frau zu sehen, ausdrücklich hetero (Sexualität oder Hashtag), nur ein Mann
-const noWoman = (g) => ![...(g?.tags || []), ...(g?.niches || []), g?.description || ''].some((t) => FEMALE_RE.test(maleOnly(t).replace(/straight|str8|hetero/gi, '')));
-const straightMan = (s, g) => !s.includes('lesbian') && noWoman(g) && (s.includes('straight') || has(g, /straight|str8|hetero/i))
-  && has(g, /solo|jerk|masturbat|stroking|wank|cock|dick|cum/i) && !has(g, /couple|threesome|group|blow ?job|fuck|gay|twink|bear|daddy/i);
-export const KEEP = {
-  heteromensolo: straightMan,
-  heterocarsolo: (s, g) => straightMan(s, g) && has(g, /\bcar\b|in car|backseat|vehicle/i),
-};
+// Eigene Regeln je Thema, wer behalten wird (sonst die der Kategorie)
+export const KEEP = {};
 export const isAi = (g) => [...(g?.tags || []), ...(g?.niches || []), g?.description || '', g?.contentType || ''].some((t) => AI_RE.test(String(t)));
 
 export const CATS = {

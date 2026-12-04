@@ -298,7 +298,7 @@ async function loadMulti(cat, ids) {
   return { items: items.map((x) => x.it) };
 }
 /** „Neu“ mit Thema: die Themenliste und passende Videos aus den neuesten der Kategorie, neueste zuerst */
-const NEW_NO_MIX = new Set(['popular', 'heteromensolo', 'heterocarsolo']); // hier reicht ein Hashtag nicht, um sicher zu passen
+const NEW_NO_MIX = new Set(['popular']); // hier reicht ein Hashtag nicht, um sicher zu passen
 async function loadNew(cat, ids) {
   const [base, fresh] = await Promise.all([
     ids.length === 1 ? C.loadDiscover(cat, ids[0]) : loadMulti(cat, ids),
