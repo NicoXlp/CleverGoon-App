@@ -1,3 +1,4 @@
+import { addScrub } from './scrub.js';
 // GoonHub › Entdecken: Erwachsenen-GIFs von RedGIFs, nach Kategorie (Gay, Bi, Hetero) und Thema.
 // Die Listen holt zweimal täglich eine GitHub Action (scripts/discover-sync.mjs) und legt sie in Firestore ab
 // (die besten GIFs der letzten 7 Tage, ältere fallen dabei heraus).
@@ -274,6 +275,7 @@ function itemHtml(s, it) {
     <div class="hub-side">
       <button type="button" class="hub-act ${liked ? 'on' : ''}" data-d="like" aria-label="Herz"><span class="i">${liked ? '❤️' : '🤍'}</span><span class="n"></span></button>
       <button type="button" class="hub-act" data-d="react" aria-label="Reagieren"><span class="i">😈</span><span class="n"></span></button>
+      <button type="button" class="hub-act" data-h="comments" aria-label="Kommentare"><span class="i">💬</span><span class="n"></span></button>
       <button type="button" class="hub-act" data-h="goon" aria-label="Goon-Session oder Horny bei diesem Beitrag" aria-haspopup="menu"><span class="i">💦</span></button>
       ${it.audio ? `<button type="button" class="hub-act" data-h="sound" aria-label="Ton"><span class="i">${s.sound() ? '🔊' : '🔇'}</span></button>` : ''}
     </div>
@@ -399,6 +401,7 @@ function mountVideo(el, src) {
   v.addEventListener('playing', () => { el.classList.remove('buffering'); el.classList.add('ready'); });
   v.src = src;
   box.appendChild(v);
+  addScrub(el, v);
   return v;
 }
 const OK_EVENTS = ['loadedmetadata', 'loadeddata', 'canplay', 'playing'];
@@ -463,6 +466,8 @@ function paint(s, el) {
   rb.querySelector('.n').textContent = nR || '';
   const box = el.querySelector('.hub-reacts');
   if (box) box.innerHTML = reactSummary(r.reactions);
+  const cn = el.querySelector('[data-h="comments"] .n');
+  if (cn) cn.textContent = r.nComments > 0 ? r.nComments : '';
 }
 async function toggleLike(s, el, force) {
   const it = el._it, me = s.api.me();

@@ -596,6 +596,9 @@ function startData() {
     watchComments: (pid, cb) => db.watchHubComments(pid, cb), addComment: (pid, c) => db.addHubComment(pid, c),
     deleteComment: (pid, cid) => db.deleteHubComment(pid, cid), likeComment: (pid, cid, on) => db.likeHubComment(pid, cid, uid, on),
     reactComment: (pid, cid, emo) => db.reactHubComment(pid, cid, uid, emo),
+    discWatchComments: (gid, cb) => db.watchDiscoverComments(gid, cb), discAddComment: (gid, c) => db.addDiscoverComment(gid, c),
+    discDelComment: (gid, cid) => db.deleteDiscoverComment(gid, cid), discLikeComment: (gid, cid, on) => db.likeDiscoverComment(gid, cid, uid, on),
+    discReactComment: (gid, cid, emo) => db.reactDiscoverComment(gid, cid, uid, emo),
     goonFrom: (src) => goonFromPost(src), hornyFrom: (src) => hornyFromPost(src),
     notify: (to, body) => sendDmPush({ to, title: `🔞 ${S.me?.displayName || '@' + (S.me?.username || '')}`, body, tag: `hub-${uid}` }),
   });

@@ -798,6 +798,43 @@ export async function loadDiscover(cat, topic) {
 // GoonHub › Entdecken: Herz und Reaktionen (für alle sichtbar), gelikte GIFs nur für einen selbst
 // discoverReacts/{id}: { likes: { uid: true }, reactions: { uid: '🍆' } }
 // users/{uid}/private/discover: { likes: { id: { …GIF, liked } } }
+// ─── Kommentare zu GIFs aus Entdecken ───
+// discoverComments/{gid}/comments/{cid}: { uid, name, text, replyTo, giphy?, createdAt, likes, reactions }
+// Der Zähler steht in discoverReacts/{gid}.nComments.
+const discComCol = (gid) => fs.collection(db, 'discoverComments', gid, 'comments');
+export function watchDiscoverComments(gid, cb) {
+  let stop = () => {};
+  ready.then(() => {
+    stop = fs.onSnapshot(discComCol(gid), (s) => cb(s.docs.map((d) => ({ ...d.data(), id: d.id }))),
+      (e) => { console.warn('Kommentare Entdecken', e.code || e); cb(null); });
+  });
+  return () => stop();
+}
+export async function addDiscoverComment(gid, c) {
+  await ready;
+  const ref = fs.doc(discComCol(gid));
+  const data = { uid: c.uid, name: c.name || '', text: c.text || '', replyTo: c.replyTo || null, ...(c.giphy ? { giphy: c.giphy } : {}), createdAt: Date.now(), likes: {}, reactions: {} };
+  const b = fs.writeBatch(db);
+  b.set(ref, data);
+  b.set(fs.doc(db, 'discoverReacts', gid), { nComments: fs.increment(1) }, { merge: true });
+  await b.commit();
+  return { ...data, id: ref.id };
+}
+export async function deleteDiscoverComment(gid, cid) {
+  await ready;
+  const b = fs.writeBatch(db);
+  b.delete(fs.doc(discComCol(gid), cid));
+  b.set(fs.doc(db, 'discoverReacts', gid), { nComments: fs.increment(-1) }, { merge: true });
+  await b.commit();
+}
+export async function likeDiscoverComment(gid, cid, uid, on) {
+  await ready;
+  await fs.updateDoc(fs.doc(discComCol(gid), cid), { [`likes.${uid}`]: on ? true : fs.deleteField() });
+}
+export async function reactDiscoverComment(gid, cid, uid, emoji) {
+  await ready;
+  await fs.updateDoc(fs.doc(discComCol(gid), cid), { [`reactions.${uid}`]: emoji || fs.deleteField() });
+}
 export async function loadDiscoverReacts(id) {
   await ready;
   const s = await fs.getDoc(fs.doc(db, 'discoverReacts', id));
