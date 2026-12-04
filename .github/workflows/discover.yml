@@ -27,25 +27,25 @@ jobs:
           - cat: gay
             topics: hairy,shredded,bigdick,sixpack,gangbang,bukkake,facecum,cum
           - cat: gay
-            topics: mencum,german,germanmuscle,incar,carsolo,driving,american,americanmuscle
+            topics: mencum,german,germanmuscle,incar,carsolo,driving,american
           - cat: gay
-            topics: canadian,canadianmuscle,sauna,gym,outdoor,mutualjerk,circlejerk,newest
+            topics: canadian,sauna,gym,outdoor,mutualjerk,circlejerk,newest
           - cat: bi
             topics: popular,cumshot,blowjob,jerkoff,anal,solo,muscle,suit,hairychest
           - cat: bi
             topics: hairy,shredded,bigdick,sixpack,gangbang,bukkake,facecum,cum
           - cat: bi
-            topics: mencum,german,germanmuscle,incar,carsolo,driving,american,americanmuscle
+            topics: mencum,german,germanmuscle,incar,carsolo,driving,american
           - cat: bi
-            topics: canadian,canadianmuscle,sauna,gym,outdoor,mutualjerk,circlejerk,newest
+            topics: canadian,sauna,gym,outdoor,mutualjerk,circlejerk,newest
           - cat: hetero
             topics: popular,cumshot,blowjob,jerkoff,anal,solo,muscle,suit,hairychest
           - cat: hetero
             topics: hairy,shredded,bigdick,sixpack,gangbang,bukkake,facecum,cum
           - cat: hetero
-            topics: mencum,german,germanmuscle,incar,carsolo,driving,american,americanmuscle
+            topics: mencum,german,germanmuscle,incar,carsolo,driving,american
           - cat: hetero
-            topics: canadian,canadianmuscle,sauna,gym,outdoor,mutualjerk,circlejerk,newest
+            topics: canadian,sauna,gym,outdoor,mutualjerk,circlejerk,newest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
